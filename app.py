@@ -17,7 +17,7 @@ BUNDLE_SHA256 = '370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e9
 BUNDLE_NAME = 'codigo_lro.zip'
 PACKAGE_ID = '0.9.73'
 ADDON_NAME = 'dg39_candidate.zip'
-ADDON_SHA256 = '68e5033ba0d8bdc3653cb54af6d76b8f0ec0e7447817462253db99639bee535c'
+ADDON_SHA256 = '171c95e6d49515080e22712eace84b9c68ce88a06c818a03d5ed12d04d55e559'
 
 
 @st.cache_resource(show_spinner=False)
@@ -58,14 +58,14 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest):
             seen_addon = set()
             for item in addon.infolist():
                 path = PurePosixPath(item.filename)
-                allowed = item.filename == 'app.py' or (len(path.parts) == 2 and path.parts[0] == 'dg39_top_column_candidate' and path.suffix == '.py')
+                allowed = item.filename in ('app.py', 'lro/catalogue_ui.py') or (len(path.parts) == 2 and path.parts[0] == 'dg39_top_column_candidate' and path.suffix == '.py')
                 if (not allowed or path.is_absolute() or '..' in path.parts
                         or '\\' in item.filename or ':' in item.filename
                         or item.filename in seen_addon
                         or (item.external_attr >> 16) & 0o170000 == 0o120000):
                     raise ValueError('Caminho inválido na extensão DG39.')
                 seen_addon.add(item.filename)
-            required_addon = {'app.py', 'dg39_top_column_candidate/__init__.py', 'dg39_top_column_candidate/ui.py', 'dg39_top_column_candidate/direct4e_route.py'}
+            required_addon = {'app.py', 'lro/catalogue_ui.py', 'dg39_top_column_candidate/__init__.py', 'dg39_top_column_candidate/ui.py', 'dg39_top_column_candidate/direct4e_route.py'}
             if not required_addon.issubset(seen_addon) or addon.testzip() is not None:
                 raise ValueError('Extensão DG39 incompleta ou corrompida.')
             addon.extractall(root)

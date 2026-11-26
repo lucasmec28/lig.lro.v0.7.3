@@ -1,13 +1,24 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
-Extraia os quatro arquivos na mesma pasta:
-app.py, codigo_lro.zip, requirements.txt e README.md.
+Mantenha os cinco arquivos na mesma pasta:
+app.py, codigo_lro.zip, dg39_candidate.zip, requirements.txt e README.md.
+Os dois ZIPs devem permanecer compactados; app.py valida e extrai o código ao iniciar.
 
 Instale e execute:
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 
-Candidata local de revisão. Não houve publicação online. As rotas e pacotes anteriores foram preservados.
+As rotas candidatas mantêm seus domínios e pendências de revisão indicados no aplicativo.
+
+CORREÇÃO DE NAVEGAÇÃO · 26/11/2026: novas sessões abrem no Catálogo, sem iniciar
+automaticamente a base nervurada. Escolha um cartão ou use “Tipo de ligação”
+para acessar um formulário. A opção “Catálogo” do menu reabre a página inicial.
+A galeria opcional das ligações existentes continua disponível. Os motores de
+cálculo não foram alterados. Para atualizar, envie app.py e dg39_candidate.zip
+juntos; o codigo_lro.zip permanece o mesmo. Entrada do Streamlit: app.py.
+
+Verificação desta correção: python -m pytest -q test_catalogue_home.py
+(requer pytest para executar os testes; não é dependência de produção).
 
 NOVO: contato direto placa–chumbador, com EN 1993-1-8 complementar; arruela não soldada somente axial. Sem atrito, sem engaste fictício e sem deslocamento total de ELS inventado. Materiais/roscas/As reais, sem equivalência automática A36/EN. Fatores EN, NBR e ACI separados.
 
