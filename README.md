@@ -1,5 +1,40 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+ATUALIZAÇÃO WWG-R01 · 26/11/2026
+
+O Catálogo inclui “Contraventamento W–gusset–coluna W”. A alma recortada da
+diagonal é parafusada a uma face do gusset, com filetes nos dois lados da chapa
+na mesa da coluna W. Tração e compressão são informadas em kN, já combinadas e
+majoradas. O arranjo permite alterar posições longitudinais e linhas na altura.
+Rosca no plano de corte é o padrão; o ajuste está no painel de materiais.
+
+O detalhe mantém as duas folgas de 10 mm, a borda inferior paralela a 20 mm,
+a borda superior a 35° do eixo e a altura total do W no trecho recortado.
+O croqui acompanha a geometria atual. O exemplo é hipotético e identificado.
+
+O Word resumido contém exatamente DUAS tabelas editáveis: entradas/propriedades
+e resultados governantes. O completo inclui casos, croqui e critérios. Alterar
+entradas exige recalcular antes de baixar um documento, evitando saída antiga.
+
+Base: ABNT NBR 8800:2024 / Errata 1:2025 fornecida pelo usuário. Idealização
+estática da extremidade por analogia a 6.1.8.2 adotada expressamente pelo
+responsável técnico, em 26/11/2026; a MC registra a excentricidade geométrica
+e essa decisão. A analogia não é apresentada como dispensa expressa para W.
+Para a faixa de Whitmore, referência complementar: Dowswell, Engineering
+Journal, 2006, p. 92: https://ej.aisc.org/index.php/engj/article/download/877/876
+
+Comprimentos efetivos e vínculos de compressão devem ser informados com sua
+referência. O módulo não deduz esses dados das folgas. Sem eles, mantém a
+verificação correspondente pendente e permite as demais verificações e a
+exportação. Avisos de detalhamento não bloqueiam todo o cálculo; uma geometria
+fisicamente inválida não recebe aprovação nas verificações dependentes.
+A verificação global permanece no Robot. Consulte docs/W_GUSSET_R01.md.
+
+Os arquivos editáveis desta atualização estão em w_gusset_overlay/. Após editar,
+execute python build_w_gusset_overlay.py e publique app.py e dg39_candidate.zip
+juntos. Esta implantação também atualiza o comentário de requirements.txt para
+reiniciar o processo e carregar os módulos novos. O pacote base permanece 0.9.73.
+
 Mantenha os cinco arquivos na mesma pasta:
 app.py, codigo_lro.zip, dg39_candidate.zip, requirements.txt e README.md.
 Os dois ZIPs devem permanecer compactados; app.py valida e extrai o código ao iniciar.
@@ -13,8 +48,8 @@ As rotas candidatas mantêm seus domínios e pendências de revisão indicados n
 CORREÇÃO DE NAVEGAÇÃO · 26/11/2026: novas sessões abrem no Catálogo, sem iniciar
 automaticamente a base nervurada. Escolha um cartão ou use “Tipo de ligação”
 para acessar um formulário. A opção “Catálogo” do menu reabre a página inicial.
-A galeria opcional das ligações existentes continua disponível. Os motores de
-cálculo não foram alterados. Para atualizar, envie app.py e dg39_candidate.zip
+A galeria opcional das ligações existentes continua disponível. Naquela correção,
+os motores de cálculo não foram alterados. Para atualizar, envie app.py e dg39_candidate.zip
 juntos; o codigo_lro.zip permanece o mesmo. Entrada do Streamlit: app.py.
 
 Verificação desta correção: python -m pytest -q test_catalogue_home.py

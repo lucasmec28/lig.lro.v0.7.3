@@ -1,0 +1,36 @@
+{
+  "revision": "WWG-R01",
+  "date": "2026-11-26",
+  "base_sha256": "370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e99",
+  "overlay_sha256": "29d964a24cf6576d85b3d6689d18d8ab553d4bfe1472053845813969debc1168",
+  "tests": {
+    "engine": 19,
+    "interface": 3,
+    "catalogue_navigation": 7,
+    "failures": 0
+  },
+  "word_visual_review": {
+    "summary_pages": 2,
+    "summary_native_tables": 2,
+    "full_pages": 5,
+    "example_only": true
+  },
+  "files": {
+    "README.md": "38ad0c7c6536f1d521726e117cf5793a9fa4657c894cc453306a8dc785885ae4",
+    "app.py": "b70ff7fa0c542944bf1e7a62b1e66ce10c2ff6e9b9cc658cd86f1aaedca9f8ea",
+    "dg39_candidate.zip": "29d964a24cf6576d85b3d6689d18d8ab553d4bfe1472053845813969debc1168",
+    "requirements.txt": "52d429f1b14cdc36eb965410fb97b7f43d4d8dc93474e425e4b47c17cac7024e",
+    "build_w_gusset_overlay.py": "8d23e07c24ec5b857acdb1f0c58d5b6e09643fc44eab41dc4a1479a51878df46",
+    "docs/W_GUSSET_R01.md": "30103582d4b4f448b8ef50fd9917199ca91535c5f2032040f585850287deeb2b",
+    "tests/test_w_gusset_engine.py": "fda36edd1753231f97cce11040dad1190ea57da6d6d4149bba524a2fb90b2ca7",
+    "tests/test_w_gusset_ui.py": "4805dac286b942baa842d6fa793600aa27c984a30e90660edad1d729484e13c9",
+    "w_gusset_overlay/app.py": "0cabac506d0599bb21803ea5f8315b2b3d22aa7454d450f34df100b6013e867f",
+    "w_gusset_overlay/data/catalogue_native/w_brace_gusset.png": "53fae549d4ff95c2ec0ad39cda57355039e3a4301164723bab74d048efe8e665",
+    "w_gusset_overlay/data/catalogue_native.json": "4082f26fd1f6816e327ff6f62e8e30d94117b712387632d6db7a4270cfbb7354",
+    "w_gusset_overlay/lro/guided_selection.py": "3873d254ea3f94627e6a47ee81b713469d1f5d97ad5da5db0e2fdb40af4420d2",
+    "w_gusset_overlay/lro/w_brace_gusset.py": "4e7c1e5be79d076ecde84ff85cef132a98cc1462ca95397c37840aea57163df4",
+    "w_gusset_overlay/lro/w_brace_gusset_drawing.py": "fa42624346e342a3b225c4abe3e63f162ae8bbaea090fb9e83fd361c9695fb39",
+    "w_gusset_overlay/lro/w_brace_gusset_report.py": "ed9a1b411549ee71359b516c67c265aa976af530a4e13dc55e01097062c57c35",
+    "w_gusset_overlay/lro/w_brace_gusset_ui.py": "e0ce744b206f08c8613af9f73b2c863e86ce8bb23aabd8f1c1633119d4324b50"
+  }
+}
