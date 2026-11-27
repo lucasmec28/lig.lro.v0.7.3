@@ -96,7 +96,9 @@ def figure(c):
         if c.kind=='pinned':
             header('Conferir a pendência específica indicada no resultado e na memória.',7.5,color='#a52b32')
         else:header('VERIFICAÇÃO LOCAL INCOMPLETA: conferir pendências no projeto e na memória.',8,color='#a52b32')
-    b=c.beam;s=c.support;top=-c.ext_top;bot=b.d+c.ext_bottom
+    b=c.beam;s=c.support;D=c.plate_depth;TF=c.plate_tf;top=-c.ext_top;bot=D+c.ext_bottom
+    inclined=c.kind=='pinned' and c.inclination!=0
+    slope=sin(radians(c.inclination))/c.angle_cos if inclined else 0.
     for a in (ax,side):a.set_aspect('equal');a.axis('off')
     def rect(a,x,y,w,h,fc,ec=INK,lw=1):a.add_patch(Rectangle((x,y),w,h,facecolor=fc,edgecolor=ec,linewidth=lw))
     def dim(a,x1,y1,x2,y2,text,vertical=False,below=False):
@@ -106,16 +108,16 @@ def figure(c):
                          pad=1,lw=.7,short_side=-1 if vertical or below else 1)
     rect(ax,-s.bf/2,top-40,s.bf,bot-top+80,'#f3f5f7','#c7cfd5',.6)
     rect(ax,-c.bp/2,top,c.bp,c.hp,'#d2eaf0',BLUE,1.5)
-    rect(ax,-b.bf/2,0,b.bf,b.tf,GRAY)
-    rect(ax,-b.tw/2,b.tf,b.tw,b.d-2*b.tf,GRAY)
-    rect(ax,-b.bf/2,b.d-b.tf,b.bf,b.tf,GRAY)
+    rect(ax,-b.bf/2,0,b.bf,TF,GRAY)
+    rect(ax,-b.tw/2,TF,b.tw,D-2*TF,GRAY)
+    rect(ax,-b.bf/2,D-TF,b.bf,TF,GRAY)
     if stiffened:
-        for y,h in [(top,c.ext_top),(b.d,c.ext_bottom)]:
+        for y,h in [(top,c.ext_top),(D,c.ext_bottom)]:
             rect(ax,-c.stiffener_t/2,y,c.stiffener_t,h,STIFFENER,BLUE,1)
             ax.patches[-1].set_gid('stiffener_front_upper' if y==top else 'stiffener_front_lower')
     if detail:
         for lower in rib_ends(c):
-            h=c.ext_bottom if lower else c.ext_top;y=b.d if lower else top
+            h=c.ext_bottom if lower else c.ext_top;y=D if lower else top
             rect(ax,-c.detail_rib_thickness/2,y,c.detail_rib_thickness,h,STIFFENER,BLUE,1)
             ax.patches[-1].set_gid('detail_rib_front_'+('lower' if lower else 'upper'))
     active_rows=(list(c.primary_rows[:4]) if c.M>0 else list(reversed(c.primary_rows[-4:]))) if eight and not zero_actions else []
@@ -135,7 +137,7 @@ def figure(c):
         # Transverse annotation lanes retain a minimum display-space separation.
         lane=max(25.,(bot-top+143)/210*18)
         dim(ax,c.bp/2+lane,-c.pfo,c.bp/2+lane,0,f"pfo = {display_format(c.pfo, 'g')}",True)
-        dim(ax,c.bp/2+2*lane,b.tf,c.bp/2+2*lane,b.tf+c.pfi,f"pfi = {display_format(c.pfi, 'g')}",True)
+        dim(ax,c.bp/2+2*lane,TF,c.bp/2+2*lane,TF+c.pfi,f"pfi = {display_format(c.pfi, 'g')}",True)
         if multi:
             for i,j in (((1,2),(3,4)) if mre else ((0,1),(2,3),(4,5),(6,7))):
                 _,label=dim(ax,c.bp/2+3*lane,c.primary_rows[i],c.bp/2+3*lane,c.primary_rows[j],f"pb = {display_format(c.pb, 'g')}",True)
@@ -144,37 +146,41 @@ def figure(c):
     fig.text(.23 if multi else .27,.145,f'{display_value(len(c.rows))} linhas × 2 parafusos'+(f' = {display_value(c.count)}' if multi else '')+f" · Ø {display_format(c.db, 'g')}"+(' · laranja: tração ativa' if multi and not zero_actions else ''),ha='center',fontsize=8)
     if c.intermediate_n:fig.text(.27,.115,f'{display_value(c.intermediate_n)} linha(s) central(is) sem crédito resistente',ha='center',fontsize=7,color=ORANGE)
     ax.set_xlim(-c.bp/2-60,c.bp/2+((3 if multi else 2)*lane+45 if c.kind=='moment' else 80));ax.set_ylim(bot+78,top-65)
-    ax.set_title('VISTA FRONTAL\nChapa e seção da viga',loc='left',fontsize=10,fontweight='bold',pad=12)
+    ax.set_title('VISTA FRONTAL\n'+('Corte oblíquo sobre a chapa' if inclined else 'Chapa e seção da viga'),loc='left',fontsize=10,fontweight='bold',pad=12)
     # Longitudinal slice of column; column depth is deliberately not dimensioned.
     stub=max(165.,c.stiffener_length+30.) if stiffened else max(165.,c.detail_rib_length+30.) if detail else 165.;colslice=65.
     rect(side,-s.tf,top-45,s.tf,bot-top+90,GRAY)
     rect(side,-s.tf-colslice,top-45,colslice,bot-top+90,'#f3f5f7','#c7cfd5',.6)
     rect(side,0,top,c.tp,c.hp,'#d2eaf0',BLUE,1.5)
-    rect(side,c.tp,0,stub,b.tf,GRAY);rect(side,c.tp,b.d-b.tf,stub,b.tf,GRAY)
-    rect(side,c.tp,b.tf,stub,b.d-2*b.tf,'#edf1f4','#bcc8d0',.7)
+    if inclined:
+        for lo,hi,fc in [(0,TF,GRAY),(TF,D-TF,'#edf1f4'),(D-TF,D,GRAY)]:
+            side.add_patch(Polygon([(c.tp,lo),(c.tp+stub,lo-stub*slope),(c.tp+stub,hi-stub*slope),(c.tp,hi)],facecolor=fc,edgecolor=INK,lw=.8))
+    else:
+        rect(side,c.tp,0,stub,TF,GRAY);rect(side,c.tp,D-TF,stub,TF,GRAY)
+        rect(side,c.tp,TF,stub,D-2*TF,'#edf1f4','#bcc8d0',.7)
     for y in c.rows:
         rect(side,-s.tf-10,y-c.db/2,s.tf+c.tp+20,c.db,'#f1e1be',ORANGE,.8)
         rect(side,-s.tf-13,y-c.db*.7,7,c.db*1.4,ORANGE,ORANGE,.8)
         rect(side,c.tp+7,y-c.db*.7,7,c.db*1.4,ORANGE,ORANGE,.8)
     if c.kind=='pinned':
-        for y,sign in [(0,-1),(b.d,1)]:side.add_patch(Polygon([(c.tp,y),(c.tp+c.flange_weld_size,y),(c.tp,y+sign*c.flange_weld_size)],facecolor=BLUE))
+        for y,sign in [(0,-1),(D,1)]:side.add_patch(Polygon([(c.tp,y),(c.tp+c.flange_weld_size*c.angle_cos,y-c.flange_weld_size*sin(radians(c.inclination))),(c.tp,y+sign*c.flange_weld_size)],facecolor=BLUE))
     else:
-        for y in [b.tf/2,b.d-b.tf/2]:side.plot([c.tp,c.tp+6],[y-4,y+4],color=BLUE,lw=2)
+        for y in [TF/2,D-TF/2]:side.plot([c.tp,c.tp+6],[y-4,y+4],color=BLUE,lw=2)
     if stiffened:
         for lower in (False,True):
             suffix='lower' if lower else 'upper'
             patch=Polygon(stiffener_polygon(c,lower),facecolor=STIFFENER,edgecolor=BLUE,lw=1)
             patch.set_gid('stiffener_side_'+suffix);side.add_patch(patch)
-            sign=1 if lower else -1;base=b.d if lower else 0.;height=c.ext_bottom if lower else c.ext_top
+            sign=1 if lower else -1;base=D if lower else 0.;height=c.ext_bottom if lower else c.ext_top
             side.plot([c.tp,c.tp],[base+sign*c.stiffener_clip,base+sign*height],color=BLUE,lw=2.6,gid='stiffener_cjp_plate_'+suffix)
             side.plot([c.tp+c.stiffener_clip,c.tp+c.stiffener_length],[base,base],color=BLUE,lw=2.6,gid='stiffener_cjp_flange_'+suffix)
         dim(side,c.tp,top-22,c.tp+c.stiffener_length,top-22,f"Lst = {display_format(c.stiffener_length, 'g')}")
         dim(side,c.tp+stub+23,top,c.tp+stub+23,0,f"hst = {display_format(c.ext_top, 'g')}",True)
         side.annotate('CJP à chapa',xy=(c.tp,-(c.ext_top+c.stiffener_clip)/2),
-                      xytext=(c.tp+30,b.tf+60),fontsize=7,color=BLUE,
+                      xytext=(c.tp+30,TF+60),fontsize=7,color=BLUE,
                       arrowprops={'arrowstyle':'-','color':BLUE,'lw':.8},ha='left')
         side.annotate('CJP à mesa',xy=(c.tp+(c.stiffener_length+c.stiffener_clip)/2,0),
-                      xytext=(c.tp+75,b.tf+28),fontsize=7,color=BLUE,
+                      xytext=(c.tp+75,TF+28),fontsize=7,color=BLUE,
                       arrowprops={'arrowstyle':'-','color':BLUE,'lw':.8},ha='left')
     if detail:
         for lower in rib_ends(c):
@@ -182,16 +188,23 @@ def figure(c):
             patch.set_gid('detail_rib_side_'+('lower' if lower else 'upper'));side.add_patch(patch)
         dim(side,c.tp,top-22,c.tp+c.detail_rib_length,top-22,f"L = {display_format(c.detail_rib_length, 'g')}")
     dim(side,0,bot+30,c.tp,bot+30,f"tp = {display_format(c.tp, 'g')}",below=True)
-    dim(side,c.tp+stub+23,0,c.tp+stub+23,b.d,f"d = {display_format(b.d, 'g')}",True)
+    dim(side,c.tp+stub+23,-stub*slope,c.tp+stub+23,D-stub*slope,(f"dc = {display_format(D, 'g')}" if inclined else f"d = {display_format(D, 'g')}"),True)
     if multi and not zero_actions:
-        pivot=b.d-b.tf/2 if c.M>0 else b.tf/2
+        pivot=D-TF/2 if c.M>0 else TF/2
         side.plot([c.tp+stub,c.tp+stub+200],[pivot,pivot],color=ORANGE,lw=.7,ls='--',gid='compression_pivot')
         for i,(row,h) in enumerate(zip(active_rows,c.tension_arms),1):
             lane_x=c.tp+stub+65+42*(i-1)
             _,label=dim(side,lane_x,row,lane_x,pivot,f"h{display_value(i)} = {display_format(h, 'g')}",True)
             label.set_gid(f'tension_arm_h{display_value(i)}')
-    y=b.d/2
-    if c.kind=='pinned' or c.N!=0:
+    y=D/2
+    if inclined:
+        co=c.angle_cos;si=sin(radians(c.inclination));cx=c.tp+stub*.5;cy=D/2-stub*.5*slope
+        for name,dx,dy in [('N+',co,-si),('V+',si,co)]:
+            tip=(cx+50*dx,cy+50*dy)
+            side.annotate('',xy=tip,xytext=(cx,cy),arrowprops={'arrowstyle':'->','color':INK,'shrinkA':0,'shrinkB':0})
+            side.annotate(name,xy=tip,xytext=(6,-6),textcoords='offset points',fontsize=8)
+        side.text(.45,-.05,'α = '+display_format(c.inclination,'g')+'° · d = '+display_format(b.d,'g')+' mm',transform=side.transAxes,ha='center',fontsize=8,color=BLUE)
+    elif c.kind=='pinned' or c.N!=0:
         # Keep the positive-reference endpoints independent of the glyph box:
         # on the tall proportional view a combined Annotation clips the entire
         # short N arrow back into the N. A point-space label lane stays legible.
@@ -202,7 +215,7 @@ def figure(c):
         n_arrow._reference_label='N'
         side.annotate('N',xy=n_tip,xytext=(-6,-8),textcoords='offset points',
                       ha='center',va='top',fontsize=9,color=INK)
-    if c.kind=='pinned' or c.V!=0:side.annotate('V',(c.tp+stub-25,y+70),(c.tp+stub-25,y+15),arrowprops={'arrowstyle':'->','color':INK},ha='center',fontsize=9)
+    if not inclined and (c.kind=='pinned' or c.V!=0):side.annotate('V',(c.tp+stub-25,y+70),(c.tp+stub-25,y+15),arrowprops={'arrowstyle':'->','color':INK},ha='center',fontsize=9)
     if c.kind=='moment':
         side.add_patch(Arc((c.tp+70,y),65,65,theta1=80,theta2=290,color=ORANGE,lw=1.3))
         # Positive moment opens the upper interface: clockwise on this screen.
@@ -214,7 +227,7 @@ def figure(c):
                       'color':ORANGE,'lw':1.3,'mutation_scale':10,'shrinkA':0,'shrinkB':0})
         side.annotate('M',xy=(c.tp+70,y),xytext=(4,16),textcoords='offset points',
                       ha='center',va='bottom',color=ORANGE,fontsize=10)
-    side.set_xlim(-s.tf-colslice-20,c.tp+stub+(215 if multi else 60));side.set_ylim(bot+78,top-65)
+    side.set_xlim(-s.tf-colslice-20,c.tp+stub+(215 if multi else 60));side.set_ylim(max(bot,D-stub*slope)+78,min(top,-stub*slope)-65)
     side.set_title('CORTE LONGITUDINAL\nChapa parafusada à coluna',loc='left',fontsize=9,fontweight='bold',pad=12)
     side.text(-s.tf/2,top-52,'Mesa da coluna',ha='center',fontsize=8)
     fig.text(.75,.145,'CJP nas mesas e alma' if c.kind=='moment' else f"Filetes contínuos: alma w = {display_format(c.weld, 'g')} mm\nMesas w = {display_format(c.flange_weld_size, 'g')} mm",ha='center',fontsize=8,color=BLUE)
@@ -224,7 +237,7 @@ def figure(c):
         fig.text(.04,.073,'Soldar a viga à chapa antes das nervuras. Sem chapas de continuidade ou reforço da coluna.'+(' Estático no plano; sem qualificação sísmica/cíclica.' if multi else ''),fontsize=7.5,color=INK)
     if detail:fig.text(.04,.113,rendered_wrap(detail_description(c),fig.get_figwidth()*72*.9,7),fontsize=7,color=BLUE)
     if mre:fig.text(.04,.091,'Cortante: seis parafusos do lado comprimido; reações opostas na chapa e coluna. Nominal não é requisito adicional.',fontsize=7.5,color=INK)
-    if c.kind=='pinned':fig.text(.04,.057,f"Setas: sentidos positivos de referência. Entradas: N={display_format(c.N, 'g')} N; V={display_format(c.V, 'g')} N. N negativo = compressão.",fontsize=7.5,color=INK)
+    if c.kind=='pinned':fig.text(.04,.057,f"Setas locais: N paralelo e V perpendicular à barra. Entradas: N={display_format(c.N, 'g')} N; V={display_format(c.V, 'g')} N. N negativo = compressão.",fontsize=7.5,color=INK)
     if c.kind=='moment':fig.text(.04,.057,f"Sentidos positivos de referência. Entradas: N={display_format(c.N, 'g')} N; V={display_format(c.V, 'g')} N; M={display_format(c.M, 'g')} N·mm. N<0: compressão; M<0: tração inferior.",fontsize=7.1,color=INK)
     fig.text(.04,.032,'Dimensões em mm · furos padrão · desenho ilustrativo proporcional · coluna mostrada parcialmente',fontsize=8,color=INK)
     fig.text(.04,.012,'Entradas SHA-256: '+input_digest(c)+(' · revisão '+method_revision(c)),fontsize=6,color=INK)
@@ -233,3 +246,25 @@ def figure(c):
 
 def image_bytes(c,fmt='png'):
     fig=figure(c);out=BytesIO();fig.savefig(out,format=fmt,dpi=190,facecolor='white');plt.close(fig);return out.getvalue()
+
+
+def inclination_convention(angle):
+    """Small exact SVG: local loads on the beam at the plate, positive directions."""
+    from html import escape
+    co,si=cos(radians(angle)),sin(radians(angle))
+    cx,cy=210.,130.
+    x0,y0=cx-85*co,cy+85*si
+    x1,y1=cx+85*co,cy-85*si
+    nt=(cx+108*co,cy-108*si);vt=(cx+80*si,cy+80*co)
+    svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="500" height="280" viewBox="0 0 500 280">
++<rect width="500" height="280" rx="8" fill="#f5f9fc"/>
++<defs><marker id="head" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="#176b87"/></marker></defs>
++<rect x="{x0-20}" y="24" width="18" height="220" fill="#dce4e9" stroke="#243844"/>
++<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="#b8d0dc" stroke-width="22"/>
++<line x1="{cx}" y1="{cy}" x2="{nt[0]}" y2="{nt[1]}" stroke="#176b87" stroke-width="2" marker-end="url(#head)"/>
++<line x1="{cx}" y1="{cy}" x2="{vt[0]}" y2="{vt[1]}" stroke="#176b87" stroke-width="2" marker-end="url(#head)"/>
++<g font-family="Arial" font-size="15" fill="#18384b">
++<text x="{nt[0]+8}" y="{nt[1]-7}">N+</text><text x="{vt[0]+(-8 if si<0 else 8)}" y="{vt[1]+8}" text-anchor="{'end' if si<0 else 'start'}">V+</text>
++<text x="16" y="18">Sentidos positivos · α = {escape(format(angle,'g'))}°</text>
++<text x="16" y="269">N+: tração · V+: perpendicular, no sentido da seta</text></g></svg>'''
+    return svg.replace('\n+','\n').encode()

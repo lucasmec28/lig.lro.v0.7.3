@@ -4,6 +4,7 @@ from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from .models import STEELS, KGF
 from .end_plate_pinned_nv import CRITERION, SCOPE, REVISION
+from .end_plate_inclined import LOAD_NOTE, ANGLE_NOTE, PROCESSES, POSITIONS, AWS
 
 
 def fmt(x, digits=2):
@@ -39,11 +40,13 @@ def create_pinned_report(c,detailed=False):
                     'Esforços estáticos de cálculo. N positivo: tração; N negativo: compressão.')
     d.add_paragraph('Critério: V na alma e em suas soldas; N na seção completa. '+
                     'O esforço axial nas soldas é proporcional à área de cada parte da seção.')
+    d.add_paragraph('Convenção das entradas: N paralelo à barra (tração +; compressão −); V perpendicular à barra, no plano da alma. '+
+                    'V+ é o sentido obtido ao girar o eixo que se afasta da coluna 90° no sentido horário no croqui. Esforços já combinados e majorados; o app faz a decomposição.')
     a=r.geometry['actions'];share=a['section_shares'];b=c.beam;s=c.support
     def steel(k):
         m=STEELS[k];return f'{k}; fy={fmt(m.fy,0)}; fu={fmt(m.fu,0)} MPa'
     inputs=[
-        ('Esforços informados',f'V={fmt(c.V/KGF)} kgf; N={fmt(c.N/KGF)} kgf; M=0'),
+        ('Esforços locais informados',f'V={fmt(c.V/KGF)} kgf; N={fmt(c.N/KGF)} kgf; M=0'),
         ('Conferência mínima',f'Fator={fmt(r.minimum_factor,4)}; V={fmt(a["V"]/KGF)} kgf; N={fmt(a["N"]/KGF)} kgf; NBR 6.1.5.2' if c.norm_minimum else 'Desativada; dimensionamento com os esforços informados'),
         ('Viga',f'{b.name}; d={fmt(b.d)}; bf={fmt(b.bf)}; tw={fmt(b.tw)}; tf={fmt(b.tf)} mm; A={fmt(b.area)} mm²'),
         ('Aço da viga',steel(c.beam_steel)),
@@ -58,6 +61,22 @@ def create_pinned_report(c,detailed=False):
         ('Distribuição de N',f'Nalma={fmt(share["N_web"]/KGF)} kgf; Nmesa={fmt(share["N_flange"]/KGF)} kgf em cada mesa, no caso de dimensionamento'),
         ('Tração por linha', '; '.join(f'{i+1}: {fmt(F/KGF)} kgf' for i,F in enumerate(a['normal_rows']))+'; dois parafusos por linha'),
     ]
+    if c.inclination:
+        inputs.insert(1,('Inclinação e corte',f'α={fmt(c.inclination)}°; positivo sobe ao se afastar da coluna. dc=d/cosα={fmt(c.plate_depth)} mm; tfc={fmt(c.plate_tf)} mm; passo e sobras na vertical'))
+        inputs.insert(3,('Esforços na chapa',f'Nch={fmt(a["N_plate"]/KGF)} kgf; Vch={fmt(a["V_plate"]/KGF)} kgf, no caso de dimensionamento. Nch+ afasta da coluna; Vch+ desce'))
+        inputs.extend([
+            ('Decomposição', 'Nch=N cosα+V senα; Vch=V cosα−N senα. N e V locais preservados para viga e soldas'),
+            ('Cortes da chapa',f'Vcorte=|Vch,alma|+2|Vch,mesa|={fmt(a["plate_shear_path"]/KGF)} kgf; mantém o fluxo interno quando há cancelamento de componentes'),
+            ('Contato por linha','; '.join(f'{i+1}: {fmt(F/KGF)} kgf' for i,F in enumerate(a['compressive_rows']))+'; área total do corte='+fmt(a['contact_area'])+' mm²'),
+        ])
+        if abs(c.inclination)>30:
+            inputs.append(('Execução das soldas',PROCESSES[c.weld_process]+'; '+POSITIONS[c.weld_position]))
+        wg=a['weld_geometry'];gargantas=[]
+        for side,label in [('top','superior'),('bottom','inferior')]:
+            ext,inner=wg[side]
+            def throat(seg):return fmt(seg['throat'])+' mm' if seg['qualified'] else 'pendente'
+            gargantas.append(label+': externa '+throat(ext)+', internas '+throat(inner))
+        inputs.append(('Gargantas efetivas','Mesa '+'; mesa '.join(gargantas)+'. a=wcalc cos(ψ/2)−Z, ψ=90°±α'))
     d.add_paragraph('Entradas e propriedades geométricas',style='Heading 1')
     table(d,['Parâmetro','Valor adotado'],inputs,[1.35,5.7])
     d.add_paragraph('Resultados das verificações',style='Heading 1')
@@ -71,8 +90,10 @@ def create_pinned_report(c,detailed=False):
     table(d,['Verificação / componente','Solicitação','Resistência / limite','Unid.','Índice','Resultado'],result_rows,[2.35,.85,.95,.45,.5,1.95])
     d.add_paragraph('Quadro por componente: mostra a verificação de maior índice de cada grupo. '+
                     'Índices de espessura representam tnecessária/tinformada; não são frações da capacidade global da ligação.')
+    if any(not getattr(row,'source_qualified',True) for row in r.checks):
+        d.add_paragraph('Soldas das mesas: a resistência e o índice parciais consideram somente trechos com garganta definida. A conclusão permanece pendente; conferir os dados de execução e o detalhe do lado agudo.')
     d.add_paragraph(SCOPE)
-    if c.N<0:
+    if a['C']>0:
         d.add_paragraph('Compressão: especificar faces da chapa e da coluna usinadas e ajustadas para contato, conforme NBR 6.6.2. A área resistente adotada é limitada à projeção da seção da viga.')
     for issue in r.issues:
         d.add_paragraph('Aviso: '+issue.text+' ['+issue.reference+']')
@@ -80,6 +101,16 @@ def create_pinned_report(c,detailed=False):
         d.add_paragraph('Geometria da ligação',style='Heading 1').paragraph_format.page_break_before=True
         d.add_picture(BytesIO(image_bytes(c)),width=Inches(7.))
         d.add_paragraph('Desenho ilustrativo proporcional às entradas; complementar as informações de fabricação.')
+        d.add_paragraph('Como informar os esforços',style='Heading 1')
+        d.add_paragraph(LOAD_NOTE)
+        d.add_paragraph(ANGLE_NOTE)
+        if c.inclination:
+            d.add_paragraph('Transformação para a chapa',style='Heading 2')
+            d.add_paragraph(f'α={fmt(c.inclination)}°; cosα={fmt(c.angle_cos,6)}. Nch=N cosα+V senα={fmt(a["N_plate"])} N; Vch=V cosα−N senα={fmt(a["V_plate"])} N, no caso de dimensionamento.')
+            d.add_paragraph(f'Altura do corte dc=d/cosα={fmt(c.plate_depth)} mm; hp=dc+2×sobra={fmt(c.hp)} mm. Soldas oblíquas: '+AWS+'.')
+            for side,label in [('top','Mesa superior'),('bottom','Mesa inferior')]:
+                for seg,location in zip(a['weld_geometry'][side],['externa','internas (cada uma)']):
+                    d.add_paragraph(f'{label}, solda {location}: ψ={fmt(seg["angle"])}°; wcalc={fmt(seg["leg"])} mm; Lútil={fmt(seg["length"])} mm; Z='+('não definido' if seg['z_loss'] is None else fmt(seg['z_loss'])+' mm')+f'; aef={fmt(seg["throat"])} mm; Aef={fmt(seg["area"])} mm².'+(' Parcela sem crédito; conclusão pendente.' if not seg['qualified'] else ''))
         d.add_paragraph('Premissas e referências',style='Heading 1')
         for note in c.assumptions:d.add_paragraph(note)
         d.add_paragraph('Resistências: ABNT NBR 8800:2024, versão corrigida 2025. γa1=1,10; γa2=γw2=1,35. '+

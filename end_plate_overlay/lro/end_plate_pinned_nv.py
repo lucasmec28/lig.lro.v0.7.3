@@ -1,4 +1,4 @@
-"""Full-depth pinned end plate: declared nominal V/N model, EP-NV-R01.
+"""Full-depth pinned end plate: declared nominal V/N model, EP-NV-R03.
 
 Project criterion confirmed on 2026-11-27: V in web and web welds; N in
 the full beam section. N is shared by the web/flanges in proportion to area.
@@ -12,7 +12,7 @@ from .local_checks import grip_factor, web_shear
 from .column_checks import crippling_point
 from .end_plate_prying import available_tension, flexible_plate, tributary_widths
 
-REVISION = 'endplate-full-depth-nominal-nv-r02-20261127'
+REVISION = 'endplate-full-depth-nominal-nv-r03-20261127'
 NBR = 'ABNT NBR 8800:2024, versão corrigida 2025'
 CRITERION = ('Modelo nominal adotado: V integral na alma e nas soldas da alma; '
              'N na seção completa, distribuído entre alma e mesas proporcionalmente às áreas. '
@@ -41,7 +41,9 @@ def summary(rows):
         members=[r for r in rows if r.id in tuple('epnv_'+k for k in keys)]
         if not members:continue
         active=[r for r in members if r.applicable] or members
-        winner=max(active,key=lambda r:r.ratio)
+        failures=[r for r in active if r.category=='Resistência' and not r.passed]
+        pending=[r for r in members if not getattr(r,'source_qualified',True)]
+        winner=max(failures or pending or active,key=lambda r:r.ratio)
         out.append(replace(winner,name=name,variables=winner.variables+' Governante: '+winner.name+
                            '. Componentes: '+'; '.join(r.name+' (índice '+format(r.ratio,'.5g')+')' for r in members)))
     return out
@@ -65,6 +67,10 @@ def row_areas(c):
     adjacent end rows. It does not quietly assume equal bolt tension when
     the beam's flange forces dominate its axial resistance.
     """
+    if c.inclination:
+        from .end_plate_inclined import row_components
+        aw,af=row_components(c)
+        return [w+f for w,f in zip(aw,af)]
     b=c.beam
     bounds=[-c.ext_top]+[(a+d)/2 for a,d in zip(c.rows,c.rows[1:])]+[b.d+c.ext_bottom]
     web_area=b.area-2*b.bf*b.tf
@@ -84,12 +90,32 @@ def calculate(c,V,N,M,case):
         rows.append(PinnedEndPlateCheck('epnv_'+key,name,sd,rd,unit,ref,eq,sub,variables,case))
     b,s=c.beam,c.support
     sb,sc,sp=(STEELS[k] for k in (c.beam_steel,c.support_steel,c.plate_steel))
-    count=c.count;Vabs=abs(V);T=max(N,0.);C=max(-N,0.)
+    from .end_plate_inclined import plate_actions,row_components,weld_geometry
+    rotated=plate_actions(c.inclination,N,V)
+    Np,Vp=rotated['N_plate'],rotated['V_plate']
+    count=c.count;Vabs=abs(V);T=max(Np,0.);C=max(-Np,0.)
     share=section_shares(c,N)
     areas=row_areas(c)
-    normal_rows=[T*A/b.area for A in areas]
+    co=c.angle_cos;si=math.sin(math.radians(c.inclination))
+    nw=share['N_web']*co+V*si;nf=share['N_flange']*co
+    vw=V*co-share['N_web']*si;vf=-share['N_flange']*si
+    # Plate internal paths retain opposing component loads, even at Vp=0.
+    Vflow=abs(vw)+2*abs(vf)
+    if c.inclination:
+        aw,af=row_components(c)
+        web_rows=[nw*w/share['web_area'] for w in aw]
+        flange_rows=[N*co*f/b.area for f in af]
+        signed_normal=[w+f for w,f in zip(web_rows,flange_rows)]
+        # Do not cancel opposing web/flange paths, even inside one band.
+        normal_rows=[max(w,0.)+max(f,0.) for w,f in zip(web_rows,flange_rows)]
+        compressive_rows=[max(-w,0.)+max(-f,0.) for w,f in zip(web_rows,flange_rows)]
+    else:
+        signed_normal=[N*A/b.area for A in areas]
+        normal_rows=[T*A/b.area for A in areas]
+        compressive_rows=[max(-F,0.) for F in signed_normal]
+    if c.inclination:T=sum(normal_rows);C=sum(compressive_rows)
     bolt_tensions=[F/2 for F in normal_rows]
-    vbolt=Vabs/count
+    vbolt=abs(Vp)/count
     Ab=math.pi*c.db**2/4
     Ft=.75*Ab*BOLTS[c.bolt]/G2
     Fv=bolt_shear(c.db,BOLTS[c.bolt],c.threads)*grip_factor(c.tp+s.tf,c.db)
@@ -99,11 +125,11 @@ def calculate(c,V,N,M,case):
     add('bolts','Parafusos — tração e cisalhamento simultâneos',eta,1.,'—',NBR+', 6.3.3.1–6.3.3.4',
         '(Ft,0,Sd/Ft,Rd)²+(Fv,Sd/Fv,Rd)² ≤ 1',
         f'Ft,0,Sd,max={Tb:.6g} N; Fv,Sd={vbolt:.6g} N; Ft,Rd={Ft:.6g} N; Fv,Rd={Fv:.6g} N; η={eta:.6g}',
-        'Tração por linha conforme bandas tributárias da seção da viga; V uniforme no grupo. Efeito alavanca incluído nas duas verificações acopladas de chapa e parafusos abaixo.')
+        'Tração por linha conforme bandas tributárias do corte; Vch uniforme no grupo. Efeito alavanca incluído nas duas verificações acopladas de chapa e parafusos abaixo.')
     prying={}
     for key,t,fu,tw,width,label in [('plate',c.tp,sp.fu,b.tw,c.bp,'Chapa'),('column',s.tf,sc.fu,s.tw,s.bf,'Mesa da coluna')]:
         arm=(c.gauge-tw)/2
-        ps=tributary_widths(c.rows,-c.ext_top,b.d+c.ext_bottom,arm)
+        ps=tributary_widths(c.rows,-c.ext_top,c.plate_depth+c.ext_bottom,arm)
         out=[]
         for i,(force,p) in enumerate(zip(bolt_tensions,ps)):
             out.append(flexible_plate(tension=force,available_bolt_tension=Ft_available,
@@ -123,18 +149,12 @@ def calculate(c,V,N,M,case):
                 't ≥ √[4(b−0,5db)Ft,0,Sd γa1 / (p fu (1+delta alpha))]',
                 f'Linha {worst+1}: b={arm:.6g}; p={x.p:.6g}; delta={x.delta:.6g}; beta={x.beta}; alpha={x.alpha}; tmin={req:.6g}',
                 'Método de placa flexível com efeito alavanca implícito. Ft,Rd disponível=Ft,Rd√[max(0;1−(Fv,Sd/Fv,Rd)²)]. A espessura de alavanca nula é apenas referência, não exigência adicional.')
-    # Independent web/flange legs, each with its own useful lengths and throats.
+    # True web/flange loads, oblique-cut useful lengths and individual throats.
+    wg=weld_geometry(c)
     ww,wf=c.weld,c.flange_weld_size
-    root=max(0.,(b.d-2*b.tf-b.clear)/2)
-    Lweb=b.clear-2*ww
-    inner=(b.bf-b.tw)/2-root
-    Louter=b.bf-2*wf
-    Linner=max(0.,inner-2*wf)
-    wouter=min(wf,c.overhang,Louter/4)
-    winner=min(wf,Linner/4)
-    gw=min(ww,Lweb/4)/math.sqrt(2)
-    Afw=(wouter*Louter+2*winner*Linner)/math.sqrt(2)
-    Aww=2*gw*Lweb
+    Lweb,Louter,Linner=wg['web_length'],wg['outer_length'],wg['inner_length']
+    gw=wg['web_throat'];wouter=wg['outer_leg'];winner=wg['inner_leg']
+    Afw=wg['flange_area'];Aww=wg['web_area']
     Nw,Nf=share['N_web'],share['N_flange']
     add('weld_web','Soldas da alma — V e parcela de N',math.hypot(V,Nw),.6*c.fw*Aww/G2,'N',NBR+', 6.2.5 e Tabela 9',
         'R=√(V²+Nw²); Rw,Rd=0,6 fw · 2(wcalc,alma/√2)Lw / γw2',
@@ -142,13 +162,19 @@ def calculate(c,V,N,M,case):
         'V integral nos dois filetes da alma; Nw=N(A−2bf tf)/A. Sem ganho direcional da resistência da solda.')
     add('weld_flanges','Soldas das mesas — parcela de N',abs(Nf),.6*c.fw*Afw/G2,'N',NBR+', 6.2.5 e Tabela 9',
         'Nf=N bf tf/A; Rw,Rd=0,6 fw Aw,mesa/γw2',
-        f'Nf por mesa={Nf:.6g}; wmesas={wf:.6g}; Aw por mesa={Afw:.6g}; Lext={Louter:.6g}; Lint por lado={Linner:.6g}; wcalc,ext={wouter:.6g}; wcalc,int={winner:.6g}',
-        'Mesmo esforço e resistência em cada uma das duas mesas. Filetes externo e internos contínuos; comprimentos úteis descontam 2w em cada segmento. NBR 6.2.6.2.3: wcalc=min(w;L/4) em cada trecho. Mesas não recebem V no modelo adotado.')
-    base_web=min(.6*sb.fy*b.tw*Lweb/G1,.6*sb.fu*b.tw*Lweb/G2,
+        f'Nf por mesa={Nf:.6g}; wmesas={wf:.6g}; Aw governante={Afw:.6g}; Lext={Louter:.6g}; Lint por lado={Linner:.6g}; '+(f'Aw superior={wg["flange_areas"][0]:.6g}; Aw inferior={wg["flange_areas"][1]:.6g}; ψ=90°±α; a=wcalc cos(ψ/2)−Z' if c.inclination else f'wcalc,ext={wouter:.6g}; wcalc,int={winner:.6g}'),
+        'Mesmo esforço nas duas mesas; usa-se a menor resistência entre elas. Filetes externo e internos contínuos; comprimentos úteis descontam 2w em cada segmento. NBR 6.2.6.2.3: wcalc=min(w;L/4) em cada trecho. Mesas não recebem V local; sua parcela axial tem componentes normal e tangencial na chapa. Gargantas oblíquas: NBR 6.2.2.2b; AWS D1.1:2020 4.4.3/Tabela 4.2.')
+    if not wg['qualified']:
+        from .end_plate import PinnedWeldPendingCheck
+        data=asdict(rows[-1])
+        data['variables']+=' Resistência e índice exibidos são parciais, somente dos trechos com garganta definida; não concluem a verificação das soldas das mesas.'
+        rows[-1]=PinnedWeldPendingCheck(**data)
+    Lbase=min(b.clear-2*ww,Lweb)
+    base_web=min(.6*sb.fy*b.tw*Lbase/G1,.6*sb.fu*b.tw*Lbase/G2,
                  .6*sp.fy*2*c.tp*Lweb/G1,.6*sp.fu*2*c.tp*Lweb/G2)
     add('base_web','Metal-base junto às soldas da alma',math.hypot(V,Nw),base_web,'N',NBR+', 6.2.5, 6.5.5',
         'R ≤ min(0,6 fy Ag/γa1; 0,6 fu An/γa2)',
-        f'R={math.hypot(V,Nw):.6g}; Aweb={b.tw*Lweb:.6g}; Achapa={2*c.tp*Lweb:.6g}',
+        f'R={math.hypot(V,Nw):.6g}; Aweb={b.tw*Lbase:.6g}; Achapa={2*c.tp*Lweb:.6g}',
         'Resultante comparada conservadoramente à resistência ao cisalhamento; alma única e dois caminhos na chapa, sem furos nos caminhos junto à solda.')
     base_flange=min(sb.fy*b.bf*b.tf/G1,sb.fu*b.bf*b.tf/G2,
                     .6*sp.fy*c.tp*(Louter+2*Linner)/G1,.6*sp.fu*c.tp*(Louter+2*Linner)/G2)
@@ -171,7 +197,7 @@ def calculate(c,V,N,M,case):
         f'N/A={N/b.area:.6g}; τmax={1.5*V/(b.clear*b.tw):.6g}; σeq={eq:.6g}',
         'Axial uniforme na seção completa, cisalhamento na alma. Comparação elástica conservadora sem reserva plástica.')
     # Plate and support: every bolt bearing capacity, plus physical plate cuts.
-    for key,t,fy,fu,edge,label in [('plate',c.tp,sp.fy,sp.fu,min(c.rows[0]+c.ext_top,b.d+c.ext_bottom-c.rows[-1]),'Chapa'),
+    for key,t,fy,fu,edge,label in [('plate',c.tp,sp.fy,sp.fu,min(c.rows[0]+c.ext_top,c.plate_depth+c.ext_bottom-c.rows[-1]),'Chapa'),
                                   ('column',s.tf,sc.fy,sc.fu,None,'Mesa da coluna')]:
         lc=c.pitch-c.dh
         if edge is not None:lc=min(lc,edge-c.dh/2)
@@ -181,16 +207,16 @@ def calculate(c,V,N,M,case):
             'Menor capacidade individual aplicada a todos os parafusos. Coluna contínua, sem borda longitudinal próxima.')
     Ag=2*c.hp*c.tp;An=2*(c.hp-c.n*c.dn)*c.tp
     plate_v=min(.6*sp.fy*Ag/G1,.6*sp.fu*An/G2)
-    add('plate_shear','Chapa — cisalhamento bruto e líquido',Vabs,plate_v,'N',NBR+', 6.5.5',
+    add('plate_shear','Chapa — cisalhamento bruto e líquido',Vflow,plate_v,'N',NBR+', 6.5.5',
         'VRd=min(0,6 fy Ag/γa1;0,6 fu An/γa2)',f'Ag={Ag:.6g}; An={An:.6g}; VRd={plate_v:.6g}',
-        'Duas seções verticais atravessando as linhas de parafusos; dedução dos furos físicos da chapa.')
+        'Duas seções verticais atravessando as linhas de parafusos; dedução dos furos físicos. Solicitação conservadora Vcorte=|Vch,alma|+2|Vch,mesa|; não se elimina fluxo interno por cancelamento.')
     blocks=[]
     eh=(c.bp-c.gauge)/2
     for n in range(1,c.n+1):
-        L=min(c.rows[0]+c.ext_top,b.d+c.ext_bottom-c.rows[-1])+(n-1)*c.pitch
+        L=min(c.rows[0]+c.ext_top,c.plate_depth+c.ext_bottom-c.rows[-1])+(n-1)*c.pitch
         agv=2*L*c.tp;anv=2*(L-(n-.5)*c.dn)*c.tp;ant=2*(eh-c.dn/2)*c.tp
         rd=min(.6*sp.fu*anv,.6*sp.fy*agv)/G2+.5*sp.fu*ant/G2
-        sd=Vabs*n/c.n
+        sd=Vflow*n/c.n
         blocks.append((sd/rd,sd,rd,n,agv,anv,ant))
     _,sd,rd,n,agv,anv,ant=max(blocks)
     add('plate_block','Chapa — colapso por rasgamento',sd,rd,'N',NBR+', 6.5.6',
@@ -199,28 +225,36 @@ def calculate(c,V,N,M,case):
         'Envoltória dos blocos parciais e completo, duas laterais; Cts=0,5 conservador. Simetria permite ambos os sinais de V.')
     arm=(c.gauge-b.tw)/2
     Mn,lam=plate_ltb(c.hp,c.tp,arm,sp.fy,Cb=1.)
-    Mr=2*Mn/G1;Md=Vabs*arm
+    Mr=2*Mn/G1;Md=Vflow*arm
     # Strong-axis strip check is conservative: no flange restraint credit.
-    eta_vm=(Vabs/(.6*sp.fy*Ag/G1))**2+(Md/Mr)**2
+    eta_vm=(Vflow/(.6*sp.fy*Ag/G1))**2+(Md/Mr)**2
     add('plate_flexure','Chapa — flexão e cortante no plano',eta_vm,1.,'—',
         NBR+', 6.5.5; complemento AISC 360-16 F11 e Manual, Eq.10-5; γa1 NBR',
-        '(V/VRd,escoamento)²+(M/MRd)² ≤ 1; M=|V|(g−tw)/2',
-        f'M={Md:.6g}; MRd={Mr:.6g}; λ={lam:.6g}; Cb=1; η={eta_vm:.6g}',
-        'Duas faixas laterais; resistência nominal F11 dividida por γa1. Sem ganho do travamento pelas mesas. Flexão fora do plano sob tração contemplada no componente chapa/parafusos com alavanca.')
+        '(Vcorte/VRd,escoamento)²+(M/MRd)² ≤ 1; M=Vcorte(g−tw)/2',
+        f'Vcorte={Vflow:.6g}; M={Md:.6g}; MRd={Mr:.6g}; λ={lam:.6g}; Cb=1; η={eta_vm:.6g}',
+        'M=Vcorte(g−tw)/2, com Vcorte=|Vch,alma|+2|Vch,mesa|. Duas faixas laterais; resistência nominal F11 dividida por γa1. Sem ganho do travamento pelas mesas. Flexão fora do plano sob tração contemplada no componente chapa/parafusos com alavanca.')
     # Local column demands. Conservative end condition, no root-radius credit.
     ry=1.1*(2.5*s.tf+c.hp)*sc.fy*s.tw/G1
-    add('column_yield','Coluna — escoamento local da alma',abs(N),ry,'N',NBR+', 5.7.3.2(b)',
-        '|N| ≤ 1,10(2,5k+ln) fy tw/γa1',f'k=tf={s.tf:.6g}; ln=hp={c.hp:.6g}; Rd={ry:.6g}',
+    add('column_yield','Coluna — escoamento local da alma',abs(nw)+2*abs(nf) if c.inclination else abs(N),ry,'N',NBR+', 5.7.3.2(b)',
+        '|Nch,alma|+2|Nch,mesa| ≤ 1,10(2,5k+ln) fy tw/γa1',f'Nch,alma={nw:.6g}; Nch,mesa={nf:.6g}; k=tf={s.tf:.6g}; ln=hp={c.hp:.6g}; Rd={ry:.6g}',
         'Axial aplicado na mesa, centrado na alma da coluna; condição conservadora de extremidade.')
     add('column_crippling','Coluna — enrugamento da alma',C,crippling_point(s.tw,s.tf,sc.fy),'N',NBR+', 5.7.4.2(b)',
         'C ≤ 0,33 tw² √(E fy tf/tw)/γa1',f'C={C:.6g}; tw={s.tw:.6g}; tf={s.tf:.6g}',
         'Somente compressão. Limite conservador sem crédito ao comprimento carregado.')
-    contact_area=b.area
-    add('contact','Chapa e coluna — contato em compressão',C,1.8*min(sp.fy,sc.fy)*contact_area/G2,'N',
+    contact_area=b.area/co
+    # Largest compressive component pressure; no dilution by a tensile flange/web.
+    contact_demand=(max(0.,-nw/(share['web_area']/co),-nf/(share['flange_area']/co))*contact_area) if c.inclination else C
+    add('contact','Chapa e coluna — contato em compressão',contact_demand,1.8*min(sp.fy,sc.fy)*contact_area/G2,'N',
         NBR+', 6.6.2','CRd=1,8 Acontato min(fyp;fyc)/γa2',
-        f'Acontato={contact_area:.6g}; C={C:.6g}',
-        'Especificação de fabricação para compressão: faces usinadas e ajustadas para contato. Área limitada à projeção da seção da viga, sem espalhamento. A viga transmite N à chapa pelas soldas verificadas.')
-    actions=dict(V=V,N=N,M=0.,bolt_tension=Tb,bolt_tensions=bolt_tensions,bolt_shear=vbolt,
+        f'Acontato=A/cosα={contact_area:.6g}; C={C:.6g}; Ceq por pressão máxima={contact_demand:.6g}',
+        'Especificação de fabricação para compressão: faces usinadas e ajustadas para contato. Área limitada ao corte oblíquo da seção, sem espalhamento; usa-se a maior pressão das parcelas comprimidas de alma ou mesa, sem diluir por áreas tracionadas. A viga transmite N à chapa pelas soldas verificadas.')
+    actions=dict(V=V,N=N,M=0.,N_plate=Np,V_plate=Vp,inclination=c.inclination,
+                 decomposition=rotated,plate_shear_path=Vflow,
+                 web_plate_normal=nw,flange_plate_normal=nf,
+                 web_plate_shear=vw,flange_plate_shear=vf,
+                 signed_normal_rows=signed_normal,compressive_rows=compressive_rows,
+                 plate_depth=c.plate_depth,contact_area=contact_area,weld_geometry=wg,
+                 bolt_tension=Tb,bolt_tensions=bolt_tensions,bolt_shear=vbolt,
                  T=T,C=C,calculation_nb=count,detail_nb=count,effective_bp=c.bp,
                  section_shares=share,row_areas=areas,normal_rows=normal_rows,
                  prying=prying,weld_web_area=Aww,weld_flange_area=Afw,

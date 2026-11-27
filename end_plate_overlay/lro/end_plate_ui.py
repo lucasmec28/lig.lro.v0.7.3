@@ -24,7 +24,7 @@ MAX_PROJECT_BYTES=1_000_000
 _PINNED_UI_RANGES={
     'tp':(.1,100.),'bp':(1.,None),'gauge':(1.,None),'n':(2,10),
     'pitch':(1.,None),'overhang':(.1,None),'weld':(.1,None),'flange_weld_size':(.1,None),
-    'fw':(1.,None),'tool_radius':(1.,None),
+    'fw':(1.,None),'tool_radius':(1.,None),'inclination':(-89.9,89.9),
 }
 _PINNED_M_ZERO=1e-9  # N·mm; same numerical-zero tolerance as the engine.
 _MOMENT_UI_RANGES={
@@ -89,6 +89,9 @@ def pinned_import(c):
         if not math.isfinite(value) or value<lo or (hi is not None and value>hi):
             bound=f"{display_format(lo, 'g')} a {display_format(hi, 'g')}" if hi is not None else f"no mínimo {display_format(lo, 'g')}"
             raise ValueError(f'{display_value(key)}={value!r}: a interface aceita {display_value(bound)}. O projeto atual foi preservado.')
+    from .end_plate_inclined import PROCESSES,POSITIONS
+    if c.weld_process not in PROCESSES or c.weld_position not in POSITIONS:
+        raise ValueError('Processo ou posição de soldagem inválido. Projeto atual preservado.')
     if c.db not in DIAMETERS.values():
         raise ValueError(f'db={c.db!r}: a interface aceita somente os diâmetros exatos do catálogo. O projeto atual foi preservado.')
     # The pinned controls have no moment input. Make this normalization explicit,
@@ -230,7 +233,7 @@ def render(kind):
             from .end_plate_sci_ui import render as render_sci
             render_sci()
             return
-        st.caption('EP-NV-R02 · Chapa de altura total, soldada à alma e às mesas, com pernas independentes. V na alma; N na seção completa. Tração e compressão simultâneas ao cortante, em casos separados.')
+        st.caption('EP-NV-R03 · Chapa de altura total, soldada à alma e às mesas, com pernas independentes. V na alma; N na seção completa. Tração e compressão simultâneas ao cortante, em casos separados.')
     from .end_plate_report import create_report
     if st.session_state.get('ep_screen_kind')!=kind or 'ep_project' not in st.session_state:
         saved=st.session_state.get('_end_plate_projects',{}).get(kind)
@@ -245,6 +248,9 @@ def render(kind):
         st.divider();st.caption(BRAND);st.link_button('LinkedIn · Lucas Oliveira',LINK)
     # A loaded example can change the connection kind; the header tracks the object.
     k=st.session_state.ep_kind
+    for key,default in [('inclination',0.),('weld_process',''),('weld_position','')]:
+        st.session_state.ep_model.setdefault(key,default)
+        if 'ep_'+key not in st.session_state:st.session_state['ep_'+key]=st.session_state.ep_model[key]
     if 'flange_weld' not in st.session_state.ep_model:
         st.session_state.ep_model['flange_weld']=None
     if k=='pinned' and st.session_state.get('ep_flange_weld') is None:
@@ -266,13 +272,17 @@ def render(kind):
         st.selectbox('Viga',list(P),key='ep_beam_name',on_change=profile_change,args=('beam',))
         st.selectbox('Coluna',list(P),key='ep_support_name',on_change=profile_change,args=('support',))
         b=P[st.session_state.ep_beam_name];s=P[st.session_state.ep_support_name]
+        if k=='pinned':
+            from .end_plate_inclined import ANGLE_NOTE
+            number_input('Inclinação da barra α (°)',min_value=-89.9,max_value=89.9,step=1.,format='%.2f',key='ep_inclination',help=ANGLE_NOTE)
+            st.caption(ANGLE_NOTE)
         x,y=st.columns(2)
-        with x:V=number_input('V vertical (kgf)',key='ep_V_kgf',format='%.2f')*KGF
+        with x:V=number_input('V perpendicular à barra (kgf)' if k=='pinned' else 'V vertical (kgf)',key='ep_V_kgf',format='%.2f')*KGF
         with y:N=number_input('N axial (kgf)',key='ep_N_kgf',format='%.2f')*KGF
         M=number_input('M maior inércia (kgf·m)',key='ep_M_kgfm',format='%.2f')*1000*KGF if k=='moment' else 0.
         load_convention_slot = st.empty()
         st.caption('Esforços já majorados. N positivo: tração; N negativo: compressão.'+(' M positivo: tração na mesa superior; negativo: mesa inferior.' if k=='moment' else ' Sem momento externo.'))
-        if k=='pinned':st.caption('Importação: |M| ≤ 1e-9 N·mm é normalizado explicitamente para zero numérico. Valores maiores são rejeitados. A conversão N ↔ kgf pode diferir apenas por arredondamento de ponto flutuante.')
+
         st.subheader('Chapa e parafusos')
         if k=='moment':
             st.selectbox('Variante de end plate',['4E','4ES','8ES','MRE12_U'],key='ep_variant',on_change=variant_change,
@@ -300,7 +310,7 @@ def render(kind):
             with x:number_input('Linhas de parafusos',min_value=2,max_value=10,key='ep_n')
             with y:number_input('Passo p (mm)',min_value=1.,key='ep_pitch')
             number_input('Sobra acima e abaixo (mm)',min_value=.1,key='ep_overhang')
-            st.caption('Grupo centrado, duas colunas de parafusos entre as mesas da viga.')
+            st.caption('Grupo centrado no corte, duas colunas entre as mesas. Passo e sobras medidos na vertical da chapa; altura calculada a partir de d/cosα.')
         else:
             x,y=st.columns(2)
             with x:number_input('Mesa → linha externa pfo (mm)',min_value=1.,key='ep_pfo')
@@ -356,6 +366,11 @@ def render(kind):
                     st.caption('Detalhamento: '+display_format(fillet_minimum(min(b.tf,tp)),'g')+' a '+display_format(fillet_edge_maximum(b.tf,st.session_state.ep_reinforced_edge),'g')+' mm.')
                 st.caption('Alma: filetes nas duas faces. Mesas: mesma perna nos filetes internos e externos das duas mesas. Resistências verificadas com cada valor informado.')
                 st.checkbox('Bordas com reforço de solda',key='ep_reinforced_edge')
+                if abs(st.session_state.ep_inclination)>30:
+                    from .end_plate_inclined import PROCESSES,POSITIONS
+                    st.caption('O lado agudo exige conferir a perda de garganta Z. Informe a execução real das soldas das mesas; não é a posição da barra em serviço.')
+                    st.selectbox('Processo de soldagem das mesas',list(PROCESSES),format_func=PROCESSES.get,key='ep_weld_process')
+                    st.selectbox('Posição de soldagem das mesas',list(POSITIONS),format_func=POSITIONS.get,key='ep_weld_position')
             else:st.write('Mesas e alma da viga soldadas à chapa por juntas de penetração total, com metal de adição compatível.')
             if k=='moment' and st.session_state.ep_variant=='MRE12_U':
                 st.selectbox('Consumível CJP das mesas e alma',preserve_option(['E7018'],'ep_cjp_electrode'),key='ep_cjp_electrode')
@@ -398,7 +413,16 @@ def render(kind):
     st.session_state['_end_plate_projects']=projects
     if k=='moment':preserve_variant_draft()
     with load_convention_slot.container():
-        render_load_convention(st, 'end_plate_' + k, c.N)
+        if k=='pinned':
+            from .end_plate_inclined import LOAD_NOTE,plate_actions
+            from .end_plate_drawing import inclination_convention
+            st.info(LOAD_NOTE)
+            with st.expander('Sentidos positivos de N, V e α',expanded=c.inclination!=0):
+                st.image(inclination_convention(c.inclination).decode('utf-8'),width='stretch')
+            if abs(c.inclination)<90:
+                pa=plate_actions(c.inclination,c.N/KGF,c.V/KGF)
+                st.caption('Componentes da entrada na chapa: Nch='+number(pa['N_plate'],2)+' kgf; Vch='+number(pa['V_plate'],2)+' kgf. Nch positivo afasta da coluna; Vch positivo desce.')
+        else:render_load_convention(st, 'end_plate_' + k, c.N)
     r=evaluate(c);encoded=json.dumps(c.to_dict(),ensure_ascii=False,indent=2,allow_nan=False);digest=hashlib.sha256(encoded.encode()).hexdigest()
     summary=getattr(r,'summary_checks',r.checks)
     with right:
@@ -443,7 +467,7 @@ def render(kind):
         for line in summary_lines(r)[1:]:st.caption(line)
         if not r.checks:st.caption(summary_lines(r)[0])
         st.caption(getattr(r,'scope_notice',SCOPE_NOTICE))
-        if k=='pinned' and c.N<0:st.info('Compressão: este cálculo especifica faces da chapa e da coluna usinadas e ajustadas para contato, conforme NBR 6.6.2. Incluir no detalhe de fabricação.')
+        if k=='pinned' and r.geometry.get('actions',{}).get('C',max(-c.N,0))>0:st.info('Compressão: este cálculo especifica faces da chapa e da coluna usinadas e ajustadas para contato, conforme NBR 6.6.2. Incluir no detalhe de fabricação.')
         st.subheader('Salvar e exportar')
         st.download_button('Salvar projeto JSON',encoded,'Projeto_LRO_end_plate.json','application/json',use_container_width=True)
         st.download_button('Desenho vetorial SVG',image_bytes(c,'svg'),'End_plate_LRO.svg','image/svg+xml',use_container_width=True)

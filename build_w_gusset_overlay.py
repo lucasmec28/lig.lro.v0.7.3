@@ -26,11 +26,11 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/additional_checks.py','lro/report.py',
          'lro/end_plate.py','lro/end_plate_ui.py','lro/end_plate_report.py',
          'lro/end_plate_drawing.py','lro/end_plate_presentation.py',
-         'lro/end_plate_prying.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py')
+         'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R01 + SP-R01 + EP-NV-R02:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R01 + SP-R01 + EP-NV-R03:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())

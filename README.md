@@ -1,5 +1,19 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+END PLATE EP-NV-R03 · BARRA INCLINADA E CONVENÇÃO DOS ESFORÇOS · 27/11/2026
+
+A rotulada NBR admite inclinação no plano da alma. Informe N paralelo e V
+perpendicular à barra, com os sinais do croqui e já combinados/majorados.
+Não decomponha antes: o app transforma N/V para a chapa vertical e projeta
+o corte do perfil. Ângulo positivo sobe ao se afastar da coluna; negativo
+desce. A nota fica junto às entradas e aparece nas memórias Word.
+
+As soldas das mesas usam suas gargantas oblíquas. Quando necessário, o painel
+pede processo e posição de soldagem para a perda Z; ausência de dados mantém
+essa verificação pendente e libera os demais resultados. A memória resumida
+continua com duas tabelas. Consulte docs/END_PLATE_EP_NV_R03.md.
+Publicar app.py, dg39_candidate.zip e requirements.txt juntos.
+
 END PLATE EP-NV-R02 · FILETES INDEPENDENTES · 27/11/2026
 
 Em “Soldas e montagem”, a rotulada agora tem “Filete da alma (mm)” e

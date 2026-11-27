@@ -13,7 +13,7 @@ def test_pinned_nv_keeps_full_depth_and_exports_both_axial_signs():
     app.button(key='nav_guide_card_end_plate_pinned').click().run()
     assert not app.exception
     assert any('ATENDE ÀS VERIFICAÇÕES REALIZADAS' in s.value for s in app.success)
-    assert any('EP-NV-R02' in s.value for s in app.caption)
+    assert any('EP-NV-R03' in s.value for s in app.caption)
     assert any('efeito alavanca' in s.value for s in app.caption)
     assert not any('ESCOPO INCOMPLETO' in s.value for s in app.warning)
     assert any('Maior índice de verificação'==m.label for m in app.metric)
@@ -71,3 +71,35 @@ def test_legacy_common_weld_import_can_be_edited_independently():
     assert not app.exception
     assert app.number_input(key='ep_weld').value==4.
     assert app.number_input(key='ep_flange_weld').value==5.
+
+
+def test_inclination_note_components_execution_fields_and_persistence():
+    app=AppTest.from_file(str(APP),default_timeout=60).run()
+    app.button(key='nav_guide_card_end_plate_pinned').click().run()
+    assert not app.exception
+    assert app.number_input(key='ep_inclination').value==0.
+    assert app.number_input(key='ep_V_kgf').label=='V perpendicular à barra (kgf)'
+    assert any('Não decomponha antes' in i.value and 'já combinados e majorados' in i.value for i in app.info)
+    assert not any(s.key=='ep_weld_process' for s in app.selectbox)
+    app.number_input(key='ep_inclination').set_value(-45.).run()
+    assert not app.exception
+    assert any('Nch=' in c.value and 'Vch=' in c.value for c in app.caption)
+    assert app.selectbox(key='ep_weld_process').value==''
+    assert any('lado agudo' in w.value for w in app.warning)
+    app.selectbox(key='ep_weld_process').select('SMAW')
+    app.selectbox(key='ep_weld_position').select('F/H').run()
+    assert not app.exception
+    assert not any('Solda no lado agudo: selecione' in w.value for w in app.warning)
+    next(b for b in app.button if b.label=='Gerar memória Word').click().run()
+    assert not app.exception
+    assert len(Document(BytesIO(app.session_state['ep_report'][2])).tables)==2
+    app.number_input(key='ep_inclination').set_value(-30.).run()
+    assert not app.exception
+    assert not any(b.label=='Baixar memória Word' for b in app.get('download_button'))
+    app.selectbox(key='connection_family').select('Catálogo').run()
+    app.button(key='nav_guide_card_end_plate_pinned').click().run()
+    assert not app.exception
+    assert app.number_input(key='ep_inclination').value==-30.
+    app.number_input(key='ep_inclination').set_value(45.).run()
+    assert app.selectbox(key='ep_weld_process').value=='SMAW'
+    assert app.selectbox(key='ep_weld_position').value=='F/H'

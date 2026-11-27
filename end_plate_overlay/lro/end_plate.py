@@ -19,7 +19,7 @@ G1=1.10;G2=1.35;E=200000.
 NBR='ABNT NBR 8800:2024, versão corrigida 2025'
 DG='AISC Design Guide 39 (2023)'
 SCI='SCI P358 (2014), 4.7, Check 1'
-PINNED_REVISION='endplate-full-depth-nominal-nv-r02-20261127'
+PINNED_REVISION='endplate-full-depth-nominal-nv-r03-20261127'
 MOMENT_REVISION='endplate-4e-column-flange-demand-20261012-v1'
 FOURES_REVISION='endplate-4es-independent-steels-0925-v1'
 MRE12_REVISION='endplate-mre12-nbr-demand-thick-0941-v1'
@@ -70,6 +70,18 @@ class PinnedNoPryingUnqualifiedCheck(PinnedEndPlateCheck):
     def outcome(self):
         if not self.numerically_valid or not self.passed:return super().outcome
         return 'Não qualificado · condição de alavanca não satisfeita'
+
+
+class PinnedWeldPendingCheck(PinnedEndPlateCheck):
+    """A known-area subtotal is not a qualified flange-weld resistance."""
+    @property
+    def source_qualified(self):return False
+    @property
+    def category(self):return 'Verificação parcial'
+    @property
+    def passed(self):return False
+    @property
+    def outcome(self):return 'Pendente · garganta do lado agudo'
 
 
 def pinned_summary(rows):
@@ -335,6 +347,15 @@ class EndPlate:
     cjp_electrode: str='E7018'
     cjp_compatible: bool=False
     flange_weld: float | None=None
+    inclination: float=0.
+    weld_process: str=''
+    weld_position: str=''
+    @property
+    def plate_depth(self):return self.beam.d/self.angle_cos
+    @property
+    def plate_tf(self):return self.beam.tf/self.angle_cos
+    @property
+    def angle_cos(self):return math.cos(math.radians(self.inclination)) if self.kind=='pinned' else 1.
     @property
     def flange_weld_size(self):
         # Legacy projects specified one common fillet. Preserve that value.
@@ -368,11 +389,11 @@ class EndPlate:
     @property
     def ext_bottom(self):return self.overhang if self.kind=='pinned' or self.layout=='top' else self.pfo+self.edge+(self.pb if self.is_8es else 0.)
     @property
-    def hp(self):return self.beam.d+self.ext_top+self.ext_bottom
+    def hp(self):return self.plate_depth+self.ext_top+self.ext_bottom
     @property
     def primary_rows(self):
         # y é positivo para baixo a partir da face superior da viga.
-        if self.kind=='pinned':return [(self.beam.d-(self.n-1)*self.pitch)/2+i*self.pitch for i in range(self.n)]
+        if self.kind=='pinned':return [(self.plate_depth-(self.n-1)*self.pitch)/2+i*self.pitch for i in range(self.n)]
         if self.is_mre12:
             return [-self.pfo,self.beam.tf+self.pfi,self.beam.tf+self.pfi+self.pb,
                     self.beam.d-self.beam.tf-self.pfi-self.pb,self.beam.d-self.beam.tf-self.pfi,self.beam.d+self.pfo]
@@ -409,9 +430,12 @@ class EndPlate:
         ]
         if self.kind=='pinned':
             from .end_plate_pinned_nv import CRITERION,SCOPE
+            if self.inclination:
+                from .end_plate_inclined import inclined_assumptions
+                common[0:2]=inclined_assumptions(self)
             common += [CRITERION,SCOPE,
                 'N distribuído por áreas da seção: Nf=N bf tf/A em cada mesa e Nw=N−2Nf na alma. A área das concordâncias permanece na parcela da alma. Soldas das mesas verificadas para Nf; soldas da alma para a resultante de Nw e V.',
-                'Tração dos parafusos por bandas tributárias verticais: as linhas externas recebem também a parcela axial das mesas. Equilíbrio ΣNi=N e simetria em relação ao centro da ligação. Efeito alavanca implícito verificado por linha na chapa e na mesa da coluna conforme NBR 6.3.5.4.',
+                ('Tração dos parafusos por bandas tributárias verticais do corte projetado; equilíbrio entre tração e contato: ΣNi=Nch. Alavanca por linha conforme NBR 6.3.5.4.' if self.inclination else 'Tração dos parafusos por bandas tributárias verticais: as linhas externas recebem também a parcela axial das mesas. Equilíbrio ΣNi=N e simetria em relação ao centro da ligação. Efeito alavanca implícito verificado por linha na chapa e na mesa da coluna conforme NBR 6.3.5.4.'),
                 'Espessura de alavanca nula da NBR 6.3.5.3 é referência; não é requisito obrigatório quando a placa flexível atende. Ft,Rd usado na alavanca é reduzido pelo cortante simultâneo conforme 6.3.3.4.',
                 'Sob compressão, o dimensionamento especifica faces usinadas/ajustadas da chapa e da coluna para contato, conforme NBR 6.6.2. A viga transmite o axial à chapa pelas soldas verificadas, sem dispensá-las por contato de sua ponta.',
                 'Filetes contínuos externos e internos nas duas mesas e nas duas faces da alma. Pernas independentes: alma w='+format(self.weld,'g')+' mm; mesas w='+format(self.flange_weld_size,'g')+' mm. Comprimentos úteis descontam duas vezes a perna do respectivo trecho. As extremidades das mesas têm largura bf; não se exige sobra lateral fictícia de 2w.',
@@ -599,15 +623,26 @@ def tributaries(rows,lo,hi,b):
 
 def validate(c):
     if c.variant=='MRE12_U' and c.kind!='moment':return [Issue('error','Identidade MRE1/2 exige kind=moment.','Identidade do método','data')]
-    if c.is_mre12:
-        from .end_plate_mre12 import validate_mre12
-        return validate_mre12(c)
     out=[]
     def err(t,ref='Geometria e domínio do modelo',origin='model'):out.append(Issue('error',t,ref,origin))
     def domain(t,ref='Domínio do modelo'):out.append(Issue('extrapolation',t,ref))
     def detail(t,ref):out.append(Issue('noncompliance',t+' Cálculo liberado; requisito de detalhamento não atendido.',ref,'data'))
     def interference(t):out.append(Issue('interference',t))
+    if type(c.inclination) not in (int,float) or not math.isfinite(c.inclination) or abs(c.inclination)>=90:
+        err('Inclinação deve ser finita e estar entre −90° e +90°, sem incluir os extremos.',origin='data');return out
+    if c.kind!='pinned' and c.inclination!=0:
+        err('A inclinação está implementada na end plate rotulada; não se aplica à rota de momento.',origin='data');return out
+    if c.is_mre12:
+        from .end_plate_mre12 import validate_mre12
+        return validate_mre12(c)
     if c.kind=='pinned':
+        from .end_plate_inclined import PROCESSES,POSITIONS,AWS
+        if c.weld_process not in PROCESSES or c.weld_position not in POSITIONS:
+            err('Processo ou posição de soldagem não reconhecido.',origin='data');return out
+        if abs(c.inclination)>30:
+            from .end_plate_inclined import z_loss
+            if z_loss(90-abs(c.inclination),c.weld_process,c.weld_position) is None:
+                out.append(Issue('pending','Solda no lado agudo: selecione processo e posição em Soldas e montagem. Sem cobertura na AWS ou com ângulo agudo < 30°, essa parcela fica sem crédito e exige detalhe específico; os demais cálculos continuam disponíveis.',AWS,'local_scope'))
         for name,value in [('alma',c.weld),('mesas',c.flange_weld_size)]:
             if type(value) not in (int,float) or not math.isfinite(value) or value<=0:
                 err('A perna do filete da '+name+' deve ser um número positivo finito.',origin='data');return out
@@ -625,7 +660,7 @@ def validate(c):
         for profile in (c.beam,c.support):
             if not isinstance(profile,Profile) or any(type(getattr(profile,k)) not in (int,float) for k in ('d','bf','tw','tf','clear','area')):
                 err('Seções nativas 8ES inválidas.',origin='data');return out
-    nums=[f.name for f in fields(c) if f.name not in DETAIL_FIELDS and (c.is_stiffened or f.name not in STIFFENER_FIELDS) and (c.is_8es or f.name!='pb') and (c.kind=='pinned' or f.name!='flange_weld') and isinstance(getattr(c,f.name),(int,float)) and not isinstance(getattr(c,f.name),bool)]
+    nums=[f.name for f in fields(c) if f.name not in DETAIL_FIELDS and (c.is_stiffened or f.name not in STIFFENER_FIELDS) and (c.is_8es or f.name!='pb') and (c.kind=='pinned' or f.name not in ('flange_weld','inclination')) and isinstance(getattr(c,f.name),(int,float)) and not isinstance(getattr(c,f.name),bool)]
     if any(not math.isfinite(getattr(c,k)) for k in nums):err('Todos os números devem ser finitos.',origin='numeric');return out
     positive_dimensions=('db','tp','bp','gauge','pfi','pfo','edge','fw','tool_radius') if c.is_8es else ('db','tp','bp','gauge','pitch','overhang','pfi','pfo','edge','weld','fw','tool_radius')
     if any(getattr(c,k)<=0 for k in positive_dimensions):err('Dimensões e resistências devem ser positivas.');return out
@@ -655,8 +690,8 @@ def validate(c):
         ss=STEELS[c.stiffener_steel]
         if not ss.plate_allowed or not ss.plate_min<=c.stiffener_t<=ss.plate_max:
             err('Aço do enrijecedor incompatível com produto/espessura.',origin='data');return out
-    if out:return out
-    b,s=c.beam,c.support;rows=c.rows
+    if any(i.severity=='error' for i in out):return out
+    b,s=c.beam,c.support;rows=c.rows;D=c.plate_depth;TF=c.plate_tf
     edge_min={12.7:19,15.875:22,19.05:25,22.225:28,25.4:32,28.575:38,31.75:41}[c.db]
     if c.effective_bp<c.bp:out.append(Issue('info',f'Largura física bp={c.bp:g} mm; largura efetiva no mecanismo limitada a {c.effective_bp:g} mm.',DG+', 3.7.2'))
     if c.effective_bfc<s.bf:out.append(Issue('info',f'Mesa da coluna: largura física bfc={s.bf:g} mm; largura efetiva no mecanismo limitada a {c.effective_bfc:g} mm.',DG+', 4.2.2, eq.4-3'))
@@ -668,7 +703,7 @@ def validate(c):
         if c.kind=='pinned':detail(f'Borda lateral {lateral_edge:g} mm inferior ao mínimo adotado {edge_min:g} mm; limite do detalhe suportado, sem qualificar a exceção normativa por contato.',NBR+', 6.3.11')
         else:detail(f'Borda lateral {lateral_edge:g} mm inferior ao mínimo adotado {edge_min:g} mm; furo com ligamento físico positivo.',NBR+', 6.3.11')
     elif lateral_edge<c.tool_radius:interference('Envelope de montagem ultrapassa a borda lateral da chapa ou da mesa da coluna.')
-    root_b=(b.d-b.clear)/2;root_c=(s.d-s.clear)/2-s.tf
+    root_b=(b.d-b.clear)/(2*c.angle_cos);root_c=(s.d-s.clear)/2-s.tf
     clearance_weld=c.weld if c.kind=='pinned' else 0. # CJP has no hidden fillet-leg envelope.
     clearance_flange=c.flange_weld_size if c.kind=='pinned' else 0.
     if c.gauge/2<=max(b.tw/2+clearance_weld,s.tw/2+max(root_c,0))+c.tool_radius:interference('O gabarito dos parafusos interfere com a alma, concordância ou solda.')
@@ -687,35 +722,35 @@ def validate(c):
     if max([c.gauge]+[y2-y1 for y1,y2 in zip(rows,rows[1:])])>pmax:
         maximum=max([c.gauge]+[y2-y1 for y1,y2 in zip(rows,rows[1:])])
         detail(f'Espaçamento máximo adotado {maximum:g} mm; limite na região em contato {pmax:g} mm. Rever passo, espessura ou arranjo de parafusos.',NBR+', 6.3.10(a)')
-    if max((c.bp-c.gauge)/2,rows[0]+c.ext_top,b.d+c.ext_bottom-rows[-1])>min(12*c.tp,150.):
+    if max((c.bp-c.gauge)/2,rows[0]+c.ext_top,D+c.ext_bottom-rows[-1])>min(12*c.tp,150.):
         detail('Distância máxima à borda da chapa excede min(12tp;150 mm).',NBR+', 6.3.12')
     # Parafusos externos não podem interceptar a mesa; internos precisam deixar ferramenta.
     for y in rows:
-        if 0<=y<=b.d and not root_b+clearance_flange+c.tool_radius<=y<=b.d-root_b-clearance_flange-c.tool_radius:interference('Linha interna interfere com mesa, concordância, solda das mesas ou ferramenta.' if c.kind=='pinned' else 'Linha interna interfere com mesa, concordância, solda ou ferramenta.');break
+        if 0<=y<=D and not root_b+clearance_flange+c.tool_radius<=y<=D-root_b-clearance_flange-c.tool_radius:interference('Linha interna interfere com mesa, concordância, solda das mesas ou ferramenta.' if c.kind=='pinned' else 'Linha interna interfere com mesa, concordância, solda ou ferramenta.');break
         if y<0 and -y<c.tool_radius+clearance_flange:interference('Linha superior externa muito próxima da mesa.');break
-        if y>b.d and y-b.d<c.tool_radius+clearance_flange:interference('Linha inferior externa muito próxima da mesa.');break
-    vertical_edge=min(rows[0]+c.ext_top,b.d+c.ext_bottom-rows[-1])
+        if y>D and y-D<c.tool_radius+clearance_flange:interference('Linha inferior externa muito próxima da mesa.');break
+    vertical_edge=min(rows[0]+c.ext_top,D+c.ext_bottom-rows[-1])
     if vertical_edge<=c.dh/2:err('Furo superior/inferior fora do material ou sem ligamento livre positivo.')
     elif vertical_edge<edge_min:
         if c.kind=='pinned':detail(f'Borda superior/inferior {vertical_edge:g} mm inferior ao mínimo adotado {edge_min:g} mm; limite do detalhe suportado, sem qualificar a exceção normativa por contato.',NBR+', 6.3.11')
         else:detail(f'Borda superior/inferior {vertical_edge:g} mm inferior ao mínimo adotado {edge_min:g} mm; furo com ligamento físico positivo.',NBR+', 6.3.11')
     elif vertical_edge<c.tool_radius:interference('Envelope de montagem ultrapassa a borda superior/inferior da chapa.')
     if c.kind=='pinned':
-        if min(rows)<=b.tf or max(rows)>=b.d-b.tf:err('Na rotulada, as linhas de parafusos devem ficar entre as mesas da viga.')
+        if min(rows)<=TF or max(rows)>=D-TF:err('Na rotulada, as linhas de parafusos devem ficar entre as mesas da viga.')
         if abs(c.M)>1e-9:err('Ligação rotulada recebe somente V e N; remova o momento externo.')
         if c.gauge<=max(b.tw,s.tw):err('Gabarito deve superar a espessura das almas para haver braço e faixa tributária positivos.')
         if not 90<=c.gauge<=140:out.append(Issue('warning','Gabarito fora da faixa usual de 90 a 140 mm do SCI: recomendação complementar de flexibilidade, não indicação de interferência. Espaçamentos mínimos e montagem são conferidos separadamente. Cálculo N/V mantido.',SCI,'detail'))
         if sp.fy>275:out.append(Issue('warning','Chapa com fy > 275 MPa: conferir a flexibilidade do detalhe adotado. Resistências calculadas com o aço informado.',SCI,'detail'))
         if c.overhang<c.flange_weld_size:interference('A sobra superior/inferior deve acomodar o filete das mesas; ajuste a sobra ou a perna das mesas em Soldas e montagem.')
         if c.overhang>10:out.append(Issue('warning','Sobra da chapa acima de 10 mm: conferir o detalhe e a flexibilidade adotada.','Detalhamento','detail'))
-        if (c.n-1)*c.pitch<b.d/2:out.append(Issue('warning','Grupo de parafusos concentrado em menos de metade da altura: conferir estabilidade lateral do apoio e rotação. Cálculo mantido.','Detalhamento','detail'))
+        if (c.n-1)*c.pitch<D/2:out.append(Issue('warning','Grupo de parafusos concentrado em menos de metade da altura: conferir estabilidade lateral do apoio e rotação. Cálculo mantido.','Detalhamento','detail'))
         for label,t,w,control in [('alma–chapa',b.tw,c.weld,'Filete da alma'),('mesa–chapa',b.tf,c.flange_weld_size,'Filete das mesas')]:
             smaller=min(t,c.tp);wmin=fillet_minimum(smaller)
             # The beam end is an exposed edge; the end plate receives this weld on its face.
             wmax=fillet_edge_maximum(t,c.reinforced_edge)
             if w<wmin:detail(f'Filete {label}: w={w:g} mm; mínimo {wmin:g} mm para menor espessura {smaller:g} mm. Ajuste “{control}” em “Soldas e montagem”.',NBR+', 6.2.6.2.1/tabela 11')
             if w>wmax+1e-9:detail(f'Filete {label}: w={w:g} mm; máximo {wmax:g} mm na borda da viga t={t:g} mm. Ajuste “{control}” em “Soldas e montagem”.'+(' A declaração de reforço não amplia este limite para t < 6,3 mm.' if t<6.3 else ''),NBR+', 6.2.6.2.2')
-        if b.clear-2*c.weld<=0:err('Comprimento resistente da solda da alma não positivo após descontar as extremidades.')
+        if b.clear/c.angle_cos-2*c.weld<=0:err('Comprimento resistente da solda da alma não positivo após descontar as extremidades.')
         if b.bf-2*c.flange_weld_size<=0:err('Comprimento útil do filete externo das mesas não positivo.')
         if b.area<=2*b.bf*b.tf:err('Área total da viga deve exceder a área das duas mesas.')
         if c.gauge-max(b.tw,s.tw)<=c.db:err('Braço b deve ser maior que db/2 para o método de alavanca da NBR 6.3.5.')
@@ -985,6 +1020,8 @@ def _calculate(c,V,N,M,case):
 
 def connection_inputs(c):
     data=asdict(c)
+    if c.inclination==0:
+        for key in ('inclination','weld_process','weld_position'):data.pop(key,None)
     if c.kind!='pinned' or c.flange_weld is None:data.pop('flange_weld',None)
     if not c.detail_ribs and c.detail_rib_auto_t and c.detail_rib_t==9.525 and c.detail_rib_length==150.:
         for key in DETAIL_FIELDS:data.pop(key,None)
