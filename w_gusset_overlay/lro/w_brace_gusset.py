@@ -11,9 +11,15 @@ import math
 from .models import profiles, STEELS, BOLTS
 
 FAMILY = 'Contraventamento W–gusset–coluna W'
-REVISION = 'WWG-R03'
+REVISION = 'WWG-R04'
 PROJECT_UNITS = {'force':'N', 'length':'mm', 'stress':'MPa', 'angle':'deg'}
 MAX_PROJECT_BYTES = 1_000_000
+AUTO_BRACE_K = 2.0
+AUTO_BRACE_REFERENCE = ('Hipótese de projeto adotada pelo responsável técnico em 27/11/2026: '
+    'trecho recortado idealizado como balanço, com raiz fixada no W completo e sem crédito '
+    'de contenção lateral ou rotacional pelo grupo de parafusos. '
+    'L = comprimento total recortado; K = 2,0; Le = 2 × L. '
+    'Não constitui fator específico prescrito pela NBR 8800 nem verificação global da diagonal.')
 AUTO_GUSSET_K = 1.2
 AUTO_GUSSET_REFERENCE = ('K = 1,20 para gusset apoiado em uma única borda; L no eixo da faixa, '
     'da face da coluna à seção junto aos parafusos mais próximos da coluna. '
@@ -27,6 +33,12 @@ GUSSET_LE_NOTE = ('Le da faixa do gusset é o comprimento efetivo usado para ver
     'No croqui, G eixo mede da face da coluna à primeira posição de parafusos, ao longo do eixo da diagonal. '
     'No modo automático desta tipologia, adota-se L = G eixo e K = 1,20, portanto Le = 1,20 × G eixo. '
     'A medida acompanha os perfis, a inclinação e a posição dos parafusos. O modo manual fica nos ajustes avançados.')
+BRACE_LE_NOTE = ('O comprimento do recorte é obtido automaticamente da geometria: distância da ponta ao primeiro '
+    'parafuso + passos longitudinais + distância do último parafuso à ponta do gusset + folga de 10 mm. '
+    'A medida vai da ponta da diagonal até o retorno das mesas completas. Não informe aqui o comprimento '
+    'total da barra usado no Robot. No modelo local em balanço adotado para esta tipologia, '
+    'K = 2,0 e Le = 2 × comprimento do recorte. L e Le acompanham automaticamente o arranjo de parafusos. '
+    'O K local não vem da condição bi-rotulada da diagonal inteira.')
 NBR = 'ABNT NBR 8800:2024 / Errata 1:2025'
 GA1, GA2, GW2, E, G = 1.10, 1.35, 1.35, 200000., 77000.
 HOLES = {12.7:14.2875,15.875:17.4625,19.05:20.6375,22.225:23.8125,25.4:28.575,
@@ -67,8 +79,8 @@ class Case:
     Le_gusset: float = 0.
     stability_source: str = ''
     column_restrained: bool = False
-    stability_mode: str = 'direct'
-    L_brace_source: str = 'manual'
+    stability_mode: str = 'auto'
+    L_brace_source: str = 'cope'
     L_gusset_source: str = 'manual'
     L_brace: float = 0.
     L_gusset: float = 0.
@@ -120,7 +132,7 @@ class Case:
             if snapshots[part]!=(asdict(catalog[name]) if name else None):
                 raise ValueError('Propriedades do perfil diferem do catálogo atual: '+part+'.')
         options={'db':[0.,*HOLES], 'bolt':['ASTM F3125 A325','ASTM F3125 A490'],
-                 'fw':[485.,415.], 'stability_mode':['direct','k_l'], 'gusset_stability_mode':['auto','direct','k_l'],
+                 'fw':[485.,415.], 'stability_mode':['auto','direct','k_l'], 'gusset_stability_mode':['auto','direct','k_l'],
                  'L_brace_source':['manual','cope','after_last'],
                  'L_gusset_source':['manual','axis_to_first']}
         for key in ('brace_steel','column_steel','plate_steel'):
@@ -176,7 +188,7 @@ def input_errors(c):
         if getattr(c,field) not in STEELS:errors.append('Aço não disponível: '+field)
     if valid_number(c.gauge) and isinstance(c.columns,int) and c.columns>1 and c.gauge<=0:
         errors.append('Espaçamento transversal deve ser positivo para mais de uma coluna.')
-    if c.stability_mode not in ('direct','k_l'):errors.append('Modo de entrada da estabilidade não reconhecido.')
+    if c.stability_mode not in ('auto','direct','k_l'):errors.append('Modo de entrada da estabilidade não reconhecido.')
     if c.gusset_stability_mode not in ('auto','direct','k_l'):errors.append('Modo de estabilidade do gusset não reconhecido.')
     if c.L_brace_source not in ('manual','cope','after_last'):errors.append('Referência de L da diagonal não reconhecida.')
     if c.L_gusset_source not in ('manual','axis_to_first'):errors.append('Referência de L do gusset não reconhecida.')
@@ -243,7 +255,7 @@ def stability_geometry(g):
                 G_lower=distances[0],G_axis=distances[1],G_upper=distances[2])
 
 def stability_data(c,g=None):
-    """Resolve automatic one-edge gusset K=1.2 or explicit local Le inputs."""
+    """Resolve selected local idealizations independently for brace and gusset."""
     g=geometry(c) if g is None else g;dims=stability_geometry(g);out={}
     choices={'brace':{'cope':('D total — ponta até retorno das mesas',dims['D_total']),
                       'after_last':('D livre — último parafuso até retorno das mesas',dims['D_after_last'])},
@@ -251,8 +263,10 @@ def stability_data(c,g=None):
     for part in ('brace','gusset'):
         mode=c.stability_mode if part=='brace' else c.gusset_stability_mode
         if mode=='auto':
-            L=dims['G_axis']
-            out[part]=dict(mode='auto',Le=AUTO_GUSSET_K*L,L=L,K=AUTO_GUSSET_K,source=AUTO_GUSSET_REFERENCE)
+            L=dims['D_total'] if part=='brace' else dims['G_axis']
+            K=AUTO_BRACE_K if part=='brace' else AUTO_GUSSET_K
+            source=AUTO_BRACE_REFERENCE if part=='brace' else AUTO_GUSSET_REFERENCE
+            out[part]=dict(mode='auto',Le=K*L,L=L,K=K,source=source)
         elif mode=='direct':
             out[part]=dict(mode='direct',Le=getattr(c,'Le_'+part),L=None,K=None,source='Le informado diretamente')
         else:
@@ -412,7 +426,8 @@ def evaluate(c):
                 width=b['d'] if component=='brace' else g['width_gusset']
                 if Le>0 and width>0 and (stability['mode']=='auto' or c.stability_source.strip()):
                     screen=buckling_screen(width,t,Le,mat.fy)
-                    if stability['mode']=='auto':screen['note']+=' '+AUTO_GUSSET_REFERENCE
+                    if stability['mode']=='auto':
+                        screen['note']='Seção retangular equivalente; '+stability['source']
                     screen.update(input_method=stability)
                     check(title,'Estabilidade em compressão',N,screen['capacity'],'N','5.3 / 6.5.4; faixa equivalente',label,screen['note'],extra={'buckling':screen})
                 else:

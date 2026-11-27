@@ -2,7 +2,7 @@
 import hashlib
 import json
 from dataclasses import asdict,fields
-from .w_brace_gusset import Case,FAMILY,REVISION,HOLES,demo,evaluate,geometry,input_errors,END_AXIS_CRITERION,stability_data,stability_geometry,project_json,read_project,GUSSET_LE_NOTE,AUTO_GUSSET_REFERENCE
+from .w_brace_gusset import Case,FAMILY,REVISION,HOLES,demo,evaluate,geometry,input_errors,END_AXIS_CRITERION,stability_data,stability_geometry,project_json,read_project,GUSSET_LE_NOTE,AUTO_GUSSET_REFERENCE,BRACE_LE_NOTE,AUTO_BRACE_REFERENCE
 from .w_brace_gusset_report import fmt,report_docx,input_rows,result_rows,status_text
 from .models import profiles,STEELS
 
@@ -103,7 +103,7 @@ def render():
     if state['wwg_compression_N']>0:
         with st.expander('Estabilidade em compressão — comprimentos e vínculos',expanded=True):
             st.markdown('**Le é o comprimento efetivo de flambagem: Le = K × L.** L identifica o trecho livre no seu modelo; K representa os vínculos à rotação e ao deslocamento. K não é um coeficiente de majoração das cargas.')
-            st.write('Aqui são verificados o trecho recortado da diagonal e a faixa comprimida do gusset. O comprimento total da diagonal pertence à verificação global no Robot. Informe o maior comprimento efetivo entre as direções de flexão consideradas no método adotado.')
+            st.write('Os comprimentos locais são calculados automaticamente para o trecho recortado e para a faixa do gusset. O comprimento total da diagonal pertence à verificação global no Robot. Alterações manuais ficam nos ajustes avançados.')
             st.info(GUSSET_LE_NOTE)
             draft=Case(**{f.name:state['wwg_'+f.name] for f in fields(Case)})
             geom=None
@@ -136,32 +136,38 @@ def render():
                 c.metric('Le do gusset',fmt(item['Le'])+' mm' if item['Le']>0 else 'Informe o comprimento')
                 if item['mode']=='auto':st.caption(AUTO_GUSSET_REFERENCE)
             st.markdown('**Trecho recortado da diagonal**')
-            st.radio('Como informar Le do trecho recortado?', ['direct','k_l'],key='wwg_stability_mode',horizontal=True,
-                     format_func=lambda x:'Informar Le diretamente' if x=='direct' else 'Calcular Le = K × L')
-            if state['wwg_stability_mode']=='direct':
-                number('Le do trecho recortado da diagonal (mm)','Le_brace',step=10.)
-            else:
-                options={'manual':'L informado pelo projetista','after_last':'D livre: último parafuso → mesas completas','cope':'D total: ponta da diagonal → mesas completas'}
-                source=st.selectbox('Referência de L — Diagonal recortada',list(options),key='wwg_L_brace_source',format_func=options.get,
-                    help='Selecione uma cota somente se corresponder ao comprimento livre do método de estabilidade adotado.')
-                a,b=st.columns(2)
-                if source=='manual':number('Comprimento livre L — Diagonal recortada (mm)','L_brace',a,step=10.)
-                elif geom:
-                    current=Case(**{f.name:state['wwg_'+f.name] for f in fields(Case)})
-                    a.caption('L medido automaticamente: '+fmt(stability_data(current,geom)['brace']['L'])+' mm. Atualiza com a geometria.')
-                number('Fator K — Diagonal recortada','K_brace',b,step=.05)
-                if geom:
-                    current=Case(**{f.name:state['wwg_'+f.name] for f in fields(Case)})
-                    item=stability_data(current,geom)['brace']
-                    st.metric('Le da diagonal',fmt(item['Le'])+' mm' if item['Le']>0 else 'Informe L e K')
-            st.caption('O trecho recortado da diagonal é outro componente. Seu Le continua definido pelo método e pelos vínculos informados; não recebe automaticamente o K do gusset.')
-            with st.expander('Como preencher — exemplo de uso'):
-                st.write('1. Identifique o trecho e as contenções fora do plano no detalhe de montagem. 2. Obtenha L e K no método adotado para esse trecho, ou use Le já calculado. 3. Registre a referência e os vínculos abaixo.')
-                st.caption('Exemplo apenas aritmético: se o seu método definiu L = 200 mm e K = 1,20, Le = 240 mm. Esses valores não são adotados para esta ligação. A existência de um parafuso ou de uma solda, sozinha, não determina K.')
-                st.caption('D livre é uma medida após o último parafuso. D total abrange todo o recorte. G eixo é a medida no eixo entre a mesa da coluna e a primeira posição de parafusos; não se aplica automaticamente uma regra de comprimento médio de gussets ligados a viga e coluna.')
-            st.text_input('Referência e vínculos adotados para Le/K',key='wwg_stability_source',placeholder='Identifique o cálculo ou referência e as contenções de cada trecho')
-            st.caption('A referência automática do gusset já está registrada. Este campo documenta a diagonal, a contenção local da coluna e eventual modo manual do gusset. Valor zero mantém somente a verificação correspondente pendente; cálculo e memória continuam disponíveis.')
+            st.info(BRACE_LE_NOTE)
+            with st.expander('Ajuste avançado — estabilidade do recorte',expanded=False):
+                labels={'auto':'Automático — recorte em balanço (K = 2,0)',
+                        'direct':'Informar Le do recorte diretamente','k_l':'Informar L e K do recorte'}
+                mode=st.selectbox('Método de estabilidade do recorte',list(labels),key='wwg_stability_mode',format_func=labels.get)
+                if mode=='direct':
+                    number('Le do trecho recortado da diagonal (mm)','Le_brace',step=10.)
+                elif mode=='k_l':
+                    options={'cope':'D total: ponta da diagonal → mesas completas','after_last':'D livre: último parafuso → mesas completas','manual':'L informado pelo projetista'}
+                    source=st.selectbox('Referência de L — Diagonal recortada',list(options),key='wwg_L_brace_source',format_func=options.get,
+                        help='Selecione uma cota somente se corresponder ao comprimento livre do método de estabilidade adotado.')
+                    a,b=st.columns(2)
+                    if source=='manual':number('Comprimento livre L — Diagonal recortada (mm)','L_brace',a,step=10.)
+                    elif geom:
+                        current=Case(**{f.name:state['wwg_'+f.name] for f in fields(Case)})
+                        a.caption('L medido: '+fmt(stability_data(current,geom)['brace']['L'])+' mm')
+                    number('Fator K — Diagonal recortada','K_brace',b,step=.05)
+                st.caption('Os modos manuais exigem referência do método e vínculos. Entradas manuais de JSON anteriores são preservadas; selecione Automático para aplicar o padrão atual.')
+            if geom:
+                current=Case(**{f.name:state['wwg_'+f.name] for f in fields(Case)})
+                item=stability_data(current,geom)['brace']
+                a,b,c=st.columns(3)
+                a.metric('L local do recorte',fmt(item['L'])+' mm' if item['L'] is not None else 'Le direto')
+                b.metric('K do recorte',fmt(item['K']) if item['K'] is not None else 'Le direto')
+                c.metric('Le local do recorte',fmt(item['Le'])+' mm' if item['Le']>0 else 'Informe o comprimento')
+                if item['mode']=='auto':
+                    st.caption(f'L = {fmt(current.brace_end)} + {current.rows-1} × {fmt(current.pitch)} + {fmt(current.gusset_end)} + 10 = {fmt(item["L"])} mm. Le = 2 × L = {fmt(item["Le"])} mm.')
+                    st.caption(AUTO_BRACE_REFERENCE)
             st.checkbox('Deslocamento lateral relativo entre as mesas da coluna impedido nesta região',key='wwg_column_restrained',help='Condição local de 5.7.5.1; registre a contenção na referência. O cálculo global no Robot não confirma automaticamente esse vínculo.')
+            if state['wwg_stability_mode']!='auto' or state['wwg_gusset_stability_mode']!='auto' or state['wwg_column_restrained']:
+                st.text_input('Referência adicional — modo manual ou contenção da coluna',key='wwg_stability_source',placeholder='Identifique o cálculo, referência ou contenção declarada')
+                st.caption('Os critérios automáticos do recorte e do gusset já estão registrados. Este campo fundamenta apenas os ajustes manuais e a contenção local da coluna.')
     with st.expander('Materiais e ajustes de detalhamento',expanded=False):
         a,b,c=st.columns(3)
         steels=[k for k,s in STEELS.items() if s.rolled_allowed]

@@ -68,12 +68,12 @@ def test_fillet_elastic_equilibrium():
     assert row(r,'Grupo de dois filetes — máximo nominal')['capacity']==pytest.approx(R)
 
 def test_compression_requires_data_and_never_reuses_tension_rupture():
-    c=replace(demo(),tension_N=0,compression_N=60000)
+    c=replace(demo(),tension_N=0,compression_N=60000,stability_mode='direct')
     r=evaluate(c);assert r['pending']
     assert all('Ruptura nominal da seção líquida'!=q['name'] for q in r['checks'])
     assert not any('Estabilidade em compressão'==q['name'] and q['group']=='Diagonal recortada' for q in r['checks'])
     assert any('Estabilidade em compressão'==q['name'] and q['group']=='Gusset' for q in r['checks'])
-    r=evaluate(replace(c,Le_brace=100,Le_gusset=250,stability_source='Fixture: Le prescribed for independent numerical validation',column_restrained=True))
+    r=evaluate(replace(c,stability_mode='direct',Le_brace=100,Le_gusset=250,stability_source='Fixture: Le prescribed for independent numerical validation',column_restrained=True))
     assert len([q for q in r['checks'] if q['name']=='Estabilidade em compressão'])==2
     for q in r['checks']:
         if q['name']=='Estabilidade em compressão':assert q['capacity']>0
@@ -131,9 +131,9 @@ def test_spacing_preference_is_not_misreported_as_minimum():
     assert not any('mínimo de 2,7' in w for w in r['warnings'])
 
 def test_effective_length_modes_preserve_resistances_and_trace_selected_inputs():
-    c=replace(demo(),Le_brace=240.,Le_gusset=500.,gusset_stability_mode='direct',stability_source='Teste: vínculos definidos externamente')
+    c=replace(demo(),stability_mode='direct',Le_brace=240.,Le_gusset=500.,gusset_stability_mode='direct',stability_source='Teste: vínculos definidos externamente')
     direct=evaluate(c)
-    kl=replace(c,stability_mode='k_l',gusset_stability_mode='k_l',L_brace=200.,K_brace=1.2,L_gusset=250.,K_gusset=2.)
+    kl=replace(c,stability_mode='k_l',gusset_stability_mode='k_l',L_brace_source='manual',L_brace=200.,K_brace=1.2,L_gusset=250.,K_gusset=2.)
     calculated=evaluate(kl)
     assert [(q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in direct['checks']]==[
            (q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in calculated['checks']]
@@ -165,6 +165,35 @@ def test_geometry_lengths_follow_inputs_without_assuming_a_restraint():
     assert any(q['group']=='Gusset' and q['name']=='Estabilidade em compressão' for q in missing['checks'])
     assert row(missing,'Cisalhamento nominal por parafuso')['capacity']>0
 
+def test_default_recorte_length_uses_user_dimensions_and_approved_k():
+    # User drawing dated 27/11/2026: 40 + 2*70 + 40 + 10 = 230 mm.
+    c=replace(demo(),brace='W 200 x 52,0 (H)',column='W 460 x 60,0',theta=54.,pitch=70.)
+    item=stability_data(c)['brace']
+    assert item['mode']=='auto'
+    assert item['L']==230.
+    assert item['K']==2. and item['Le']==460.
+    assert 'Hipótese de projeto' in item['source'] and '27/11/2026' in item['source']
+    changed=stability_data(replace(c,rows=4))['brace']
+    assert changed['L']==300. and changed['Le']==600.
+    result=evaluate(c)
+    assert not any('trecho recortado' in msg for msg in result['pending'])
+    auto_row=next(q for q in result['checks'] if q['group']=='Diagonal recortada' and q['name']=='Estabilidade em compressão')
+    manual=evaluate(replace(c,stability_mode='direct',Le_brace=460.,stability_source='Fixture: same Le'))
+    manual_row=next(q for q in manual['checks'] if q['group']=='Diagonal recortada' and q['name']=='Estabilidade em compressão')
+    assert auto_row['capacity']==pytest.approx(manual_row['capacity'])
+    # Automatic factors must not leak between components or use dormant manual values.
+    assert stability_data(replace(c,K_brace=9.,Le_brace=6930.,K_gusset=9.))['brace']==item
+    assert stability_data(c)['gusset']['K']==1.2
+    for summary in (False,True):
+        doc=Document(io.BytesIO(report_docx(c,summary=summary)))
+        assert len(doc.tables)==2
+        content=' '.join(cell.text for table in doc.tables for rw in table.rows for cell in rw.cells)
+        assert 'L = 230,00 mm; K = 2,000; Le = K × L = 460,00 mm' in content
+        assert 'Hipótese de projeto' in content
+    legacy=replace(c,stability_mode='direct',Le_brace=345.,L_brace_source='manual')
+    assert read_project(project_json(legacy).encode())==legacy
+    assert stability_data(legacy)['brace']['Le']==345.
+
 def test_vector_drawing_tracks_bolt_grid_and_dimensions():
     from lro.w_brace_gusset_drawing import image_bytes
     from xml.etree import ElementTree as ET
@@ -184,7 +213,7 @@ def test_invalid_data_no_arithmetic_errors(field,value):
 
 
 def test_automatic_gusset_length_has_independent_geometry_and_registered_source():
-    c=demo();g=geometry(c);value=stability_data(c)['gusset']
+    c=replace(demo(),stability_mode='direct');g=geometry(c);value=stability_data(c)['gusset']
     expected_L=40+(10+254*math.sin(math.radians(40))/2)/math.cos(math.radians(40))
     assert value['K']==1.2
     assert value['L']==pytest.approx(expected_L)
@@ -211,7 +240,7 @@ def test_json_roundtrip_preserves_all_inputs_and_unfinished_drafts():
         Le_brace=321.25,Le_gusset=432.75,L_brace=111.25,L_gusset=222.5,K_brace=1.35,K_gusset=1.65,
         stability_mode='k_l',gusset_stability_mode='auto',L_brace_source='after_last',L_gusset_source='axis_to_first',
         column_end=450.,column_restrained=True,stability_source='Fonte de teste; ambos os modos preservados')
-    for case in [Case(),c,replace(c,gusset_stability_mode='direct'),replace(c,gusset_stability_mode='k_l'),replace(c,compression_N=0.)]:
+    for case in [Case(),c,replace(c,stability_mode='auto'),replace(c,gusset_stability_mode='direct'),replace(c,gusset_stability_mode='k_l'),replace(c,compression_N=0.)]:
         assert read_project(project_json(case).encode())==case
     saved=c.to_dict();saved['verification']={'status':'PASS'}
     restored=Case.from_dict(saved)

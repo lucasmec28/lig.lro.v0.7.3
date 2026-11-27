@@ -173,7 +173,7 @@ def stability_figure(c):
         a.plot([g['cope']]*2,[-d/2,d/2],color=BLUE,ls='--',lw=.8)
         a.plot([g['tip']]*2,[-d/2,d/2],color=GREEN,ls='--',lw=.8)
         _bolts(a,c,g,local=True)
-        dim(a,(0,-d/2),(g['cope'],-d/2),'D total = '+num(v['D_total']),offset=-35,gid='stability_D_total')
+        dim(a,(0,-d/2),(g['cope'],-d/2),'L recorte (D total) = '+num(v['D_total']),offset=-35,gid='stability_D_total')
         dim(a,(g['last'],d/2),(g['cope'],d/2),'D livre = '+num(v['D_after_last']),offset=45,gid='stability_D_after_last')
         note(a,'Ponta da diagonal',(0,0),(-5,0),ha='right')
         a.text(g['last'],d/2+10,'Último\nparafuso',ha='right',va='bottom',fontsize=8,color=INK)
@@ -191,10 +191,12 @@ def stability_figure(c):
             z.plot(*zip(point(g,g['first'],-w/2),point(g,g['first'],w/2)),color=GREEN,lw=2,gid='stability_strip_width')
             z.text(.98,.04,'L nas bordas da faixa: '+num(v['G_lower'])+' e '+num(v['G_upper'])+' mm\nFaixa nominal b = '+num(w)+' mm',transform=z.transAxes,ha='right',fontsize=8,color=INK,bbox=dict(fc='white',ec='none',pad=2))
         z.autoscale_view();z.margins(.18);_style(z,'Gusset: da coluna à primeira posição de furos')
-        item=stability_data(c,g)['gusset']
+        lengths=stability_data(c,g);item=lengths['gusset'];rec=lengths['brace']
         caption=('Gusset automático · uma borda apoiada · K = 1,20 · L = '+num(item['L'])+' mm · Le = 1,20 × L = '+num(item['Le'])+' mm'
                  if item['mode']=='auto' else 'Gusset manual · Le = '+num(item['Le'])+' mm · vínculos e método conforme referência informada')
-        fig.supxlabel(caption+'\nD total e D livre são referências geométricas da diagonal; seu Le é definido separadamente.',fontsize=8.5,color=INK)
+        rec_caption=('Recorte automático · hipótese de balanço · K = 2,0 · L = '+num(rec['L'])+' mm · Le = 2 × L = '+num(rec['Le'])+' mm'
+                     if rec['mode']=='auto' else 'Recorte manual · Le = '+num(rec['Le'])+' mm · vínculos e método conforme referência informada')
+        fig.supxlabel(rec_caption+'\n'+caption,fontsize=8.5,color=INK)
         return fig
 
 def image_bytes(c,fmt='png',stability=False):

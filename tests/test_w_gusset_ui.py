@@ -21,10 +21,13 @@ def test_ui_calculates_and_exposes_both_word_versions():
     assert app.checkbox(key='wwg_threads').value is True
     app.button(key='wwg_calculate').click().run()
     assert not app.exception,[e.message for e in app.exception]
-    assert not app.error
+    # The illustrative thin-web section fails local compression with auto K=2;
+    # this is an engineering result, not an interface failure or export block.
+    assert any('NÃO ATENDE' in x.value.upper() for x in app.error)
+    assert any(x.label=='Diagonal recortada' and x.value=='1,340' for x in app.metric)
     downloads=word_downloads(app)
     assert sorted(x.label for x in downloads)==['Baixar Word completo','Baixar Word resumido']
-    assert any('pendente' in x.value.lower() for x in app.warning)
+    assert any('pendente' in x.value.lower() for x in app.error)
     app.checkbox(key='wwg_threads').uncheck().run()
     assert not word_downloads(app)
     assert sorted(x.label for x in app.get('download_button'))==['Baixar desenho cotado SVG','Salvar projeto JSON']
@@ -56,8 +59,14 @@ def test_warning_does_not_hide_independent_results():
 
 def test_k_l_auto_measurement_recalculation_and_draft_persistence():
     app=launch_example()
+    assert app.selectbox(key='wwg_stability_mode').value=='auto'
+    assert any(m.label=='L local do recorte' and m.value=='220,00 mm' for m in app.metric)
+    assert any(m.label=='K do recorte' and m.value=='2,00' for m in app.metric)
+    assert any(m.label=='Le local do recorte' and m.value=='440,00 mm' for m in app.metric)
+    assert not any(x.key in ('wwg_Le_brace','wwg_K_brace','wwg_L_brace') for x in app.number_input)
+    app.selectbox(key='wwg_stability_mode').select('direct').run()
     app.number_input(key='wwg_Le_brace').set_value(125.).run()
-    app.radio(key='wwg_stability_mode').set_value('k_l').run()
+    app.selectbox(key='wwg_stability_mode').select('k_l').run()
     app.selectbox(key='wwg_gusset_stability_mode').select('k_l').run()
     app.selectbox(key='wwg_L_brace_source').select('cope').run()
     app.selectbox(key='wwg_L_gusset_source').select('axis_to_first').run()
@@ -66,18 +75,20 @@ def test_k_l_auto_measurement_recalculation_and_draft_persistence():
     app.text_input(key='wwg_stability_source').set_value('Teste da interface: fatores explícitos do modelo')
     app.button(key='wwg_calculate').click().run()
     assert not app.exception,[e.message for e in app.exception]
-    assert any(m.label=='Le da diagonal' and m.value=='264,00 mm' for m in app.metric)
+    assert any(m.label=='Le local do recorte' and m.value=='264,00 mm' for m in app.metric)
     assert len(word_downloads(app))==2
     app.number_input(key='wwg_rows').set_value(4).run()
-    assert any(m.label=='Le da diagonal' and m.value=='342,00 mm' for m in app.metric)
+    assert any(m.label=='Le local do recorte' and m.value=='342,00 mm' for m in app.metric)
     assert not word_downloads(app)
     app.selectbox(key='connection_family').select('Catálogo').run()
     app.button(key='nav_guide_card_w_brace_gusset').click().run()
     assert not app.exception,[e.message for e in app.exception]
-    assert app.radio(key='wwg_stability_mode').value=='k_l'
+    assert app.selectbox(key='wwg_stability_mode').value=='k_l'
     assert app.number_input(key='wwg_K_brace').value==1.2
     assert app.selectbox(key='wwg_L_brace_source').value=='cope'
-    app.radio(key='wwg_stability_mode').set_value('direct').run()
+    app.selectbox(key='wwg_stability_mode').select('auto').run()
+    assert any(m.label=='Le local do recorte' and m.value=='570,00 mm' for m in app.metric)
+    app.selectbox(key='wwg_stability_mode').select('direct').run()
     assert app.number_input(key='wwg_Le_brace').value==125.
 
 
