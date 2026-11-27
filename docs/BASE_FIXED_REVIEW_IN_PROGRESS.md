@@ -108,9 +108,13 @@ internos. Ainda não foi incorporado ao módulo de produção desta revisão.
 3. Concluir interface/MC do modelo resistente escolhido; empacotar, testar
    integração e só então publicar/conferir no Streamlit.
 
-Pergunta assíncrona enviada ao usuário nesta etapa: há memória ou referência
-que ele queira adotar para distribuir esforços entre placa, nervuras e
-chumbadores do arranjo solicitado? Não há pergunta geométrica pendente.
+O usuário respondeu à pergunta de referência enviando o AISC DG1, 3ª edição.
+Leitura e aplicação registradas em `BASE_FIXED_DG1_ASSESSMENT.md`. O guia
+indica análise elástica com caminho estabelecido ou linhas de plastificação
+para bases enrijecidas e orienta o modelo local por MEF no Apêndice D; não
+contém um dimensionamento fechado do arranjo completo de seis nervuras.
+Não repetir a pergunta sobre possuir uma referência. Não há dúvida geométrica
+pendente. Falta definir o método local e validá-lo antes de dar crédito resistente.
 
 Commit de produção permanece efc317a61ff5206bc231559b7d23a479f205592c.
 Não apresentar esta implementação parcial como base concluída ou calculada.
