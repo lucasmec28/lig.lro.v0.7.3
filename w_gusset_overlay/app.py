@@ -94,6 +94,12 @@ if REVIEW_PACKAGE_ID != '0.9.73':
 for _k in list(st.session_state):
     if _k.startswith('dg39_') and _k not in ('dg39_calculate',):
         st.session_state[_k] = st.session_state[_k]
+# Keep only W-gusset input values across routes; never persist button events.
+from dataclasses import fields as _case_fields
+from lro.w_brace_gusset import Case as _WBraceCase
+for _k in ['wwg_'+f.name for f in _case_fields(_WBraceCase)]+['wwg_display_tension_N','wwg_display_compression_N']:
+    if _k in st.session_state:
+        st.session_state[_k] = st.session_state[_k]
 st.sidebar.caption('LRO Ligações ' + REVIEW_PACKAGE_ID)
 st.sidebar.warning('DG39 4E · rota candidata · consulte o domínio e as pendências')
 from lro.catalogue_ui import validate_installation as validate_catalogue_installation

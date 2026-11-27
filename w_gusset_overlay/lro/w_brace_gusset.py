@@ -10,7 +10,7 @@ import math
 from .models import profiles, STEELS, BOLTS
 
 FAMILY = 'Contraventamento W–gusset–coluna W'
-REVISION = 'WWG-R01'
+REVISION = 'WWG-R02'
 NBR = 'ABNT NBR 8800:2024 / Errata 1:2025'
 GA1, GA2, GW2, E, G = 1.10, 1.35, 1.35, 200000., 77000.
 HOLES = {12.7:14.2875,15.875:17.4625,19.05:20.6375,22.225:23.8125,25.4:28.575,
@@ -51,6 +51,13 @@ class Case:
     Le_gusset: float = 0.
     stability_source: str = ''
     column_restrained: bool = False
+    stability_mode: str = 'direct'
+    L_brace_source: str = 'manual'
+    L_gusset_source: str = 'manual'
+    L_brace: float = 0.
+    L_gusset: float = 0.
+    K_brace: float = 0.
+    K_gusset: float = 0.
 
 def demo():
     """Explicit, hypothetical UI example, never a project assumption."""
@@ -69,7 +76,7 @@ def input_errors(c):
             errors.append('Selecione um perfil W válido para '+('a diagonal.' if field=='brace' else 'a coluna.'))
     for field in ('theta','plate_t','pitch','brace_end','gusset_end','db','weld_leg','fw'):
         if not valid_number(getattr(c,field)) or getattr(c,field)<=0:errors.append(field+': informe um valor positivo.')
-    for field in ('gauge','top_margin','column_end','tension_N','compression_N','Le_brace','Le_gusset'):
+    for field in ('gauge','top_margin','column_end','tension_N','compression_N','Le_brace','Le_gusset','L_brace','L_gusset','K_brace','K_gusset'):
         if not valid_number(getattr(c,field)) or getattr(c,field)<0:errors.append(field+': informe um valor não negativo.')
     for field in ('rows','columns'):
         if not isinstance(getattr(c,field),int) or isinstance(getattr(c,field),bool) or not 1<=getattr(c,field)<=100:
@@ -82,6 +89,9 @@ def input_errors(c):
         if getattr(c,field) not in STEELS:errors.append('Aço não disponível: '+field)
     if valid_number(c.gauge) and isinstance(c.columns,int) and c.columns>1 and c.gauge<=0:
         errors.append('Espaçamento transversal deve ser positivo para mais de uma coluna.')
+    if c.stability_mode not in ('direct','k_l'):errors.append('Modo de entrada da estabilidade não reconhecido.')
+    if c.L_brace_source not in ('manual','cope','after_last'):errors.append('Referência de L da diagonal não reconhecida.')
+    if c.L_gusset_source not in ('manual','axis_to_first'):errors.append('Referência de L do gusset não reconhecida.')
     return errors
 
 def point(g,s,q):
@@ -137,6 +147,33 @@ def geometry(c):
              An_gusset=(width-c.columns*g['dh_net'])*c.plate_t)
     return g
 
+def stability_geometry(g):
+    """Measured distances only. No support condition or buckling K is inferred."""
+    width=g['width_gusset']
+    distances=[g['first']+g['ox']/g['co']-q*g['si']/g['co'] for q in (-width/2,0.,width/2)]
+    return dict(D_total=g['cope'],D_after_last=g['cope']-g['last'],
+                G_lower=distances[0],G_axis=distances[1],G_upper=distances[2])
+
+def stability_data(c,g=None):
+    """Resolve the current explicit Le input or a user-selected geometric L × K.
+
+    Geometry sources are measurements, not automatic effective-length methods.
+    The existing equivalent-strip resistance remains unchanged for the same Le.
+    """
+    g=geometry(c) if g is None else g;dims=stability_geometry(g);out={}
+    choices={'brace':{'cope':('D total — ponta até retorno das mesas',dims['D_total']),
+                      'after_last':('D livre — último parafuso até retorno das mesas',dims['D_after_last'])},
+             'gusset':{'axis_to_first':('G eixo — mesa da coluna até primeira posição de parafusos',dims['G_axis'])}}
+    for part in ('brace','gusset'):
+        if c.stability_mode=='direct':
+            out[part]=dict(mode='direct',Le=getattr(c,'Le_'+part),L=None,K=None,source='Le informado diretamente')
+        else:
+            source=getattr(c,'L_'+part+'_source')
+            label,L=choices[part].get(source,('L informado pelo projetista',getattr(c,'L_'+part)))
+            K=getattr(c,'K_'+part)
+            out[part]=dict(mode='k_l',Le=K*L,L=L,K=K,source=label)
+    return out
+
 def block_paths(c,g,component):
     """Explicit U and edge-L paths for an aligned rectangular bolt grid.
 
@@ -183,6 +220,7 @@ def evaluate(c):
     if g['root_length']<=0 or min(g['polygon'][1][0],g['polygon'][2][0])<=0:
         out['errors'].append('Contorno do gusset inválido para a inclinação e as margens informadas.');return out
     b=g['brace'];col=g['column'];mb=STEELS[c.brace_steel];mg=STEELS[c.plate_steel];mc=STEELS[c.column_steel]
+    out['details']['stability']=stability_data(c,g)
     for name,steel,t,kind in [('Diagonal',mb,b['tf'],'profile'),('Coluna',mc,col['tf'],'profile'),('Gusset',mg,c.plate_t,'plate')]:
         allowed=steel.rolled_allowed if kind=='profile' else steel.plate_allowed
         if not allowed or not getattr(steel,kind+'_min')<=t<=getattr(steel,kind+'_max'):
@@ -282,13 +320,14 @@ def evaluate(c):
                           governing['path']+'; Cts=0,5; parcela do grupo contida no caminho.',extra={'path':governing})
                     out['details'][component+'_blocks']=qualified
             if sign<0:
-                Le=c.Le_brace if component=='brace' else c.Le_gusset
+                stability=out['details']['stability'][component];Le=stability['Le']
                 width=b['d'] if component=='brace' else g['width_gusset']
                 if Le>0 and width>0 and c.stability_source.strip():
                     screen=buckling_screen(width,t,Le,mat.fy)
+                    screen.update(input_method=stability)
                     check(title,'Estabilidade em compressão',N,screen['capacity'],'N','5.3 / 6.5.4; faixa equivalente',label,screen['note'],extra={'buckling':screen})
                 else:
-                    pending(title,'Estabilidade em compressão do '+('trecho recortado' if component=='brace' else 'gusset')+': informar Le e a referência dos vínculos/método.')
+                    pending(title,'Estabilidade em compressão do '+('trecho recortado' if component=='brace' else 'gusset')+': informar '+('Le' if c.stability_mode=='direct' else 'L e K positivos')+' e a referência dos vínculos/método.')
         L=g['root_length'];yc=(g['root_y0']+g['root_y1'])/2
         H=sign*N*g['co'];V=sign*N*g['si'];M=sign*N*(g['ox']*g['si']+yc*g['co'])
         qx=[H/L+6*M/L**2,H/L-6*M/L**2];qy=V/L

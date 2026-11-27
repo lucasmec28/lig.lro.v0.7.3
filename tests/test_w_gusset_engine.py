@@ -98,7 +98,7 @@ def test_summary_has_exactly_two_native_tables_and_preserves_pending():
     assert 'analogia' in content and 'tw' in content
     assert not d.inline_shapes
     full=Document(io.BytesIO(report_docx(c,summary=False)))
-    assert len(full.inline_shapes)==1
+    assert len(full.inline_shapes)==2  # current geometry + measured compression lengths
     assert any('Critérios' in p.text for p in full.paragraphs)
 
 def test_summary_recalculates_instead_of_exporting_cached_pass():
@@ -129,6 +129,54 @@ def test_spacing_preference_is_not_misreported_as_minimum():
     assert any('preferência' in w for w in r['warnings'])
     assert not any('mínimo de 2,7' in w for w in r['warnings'])
 
-@pytest.mark.parametrize('field,value',[('theta',0),('theta',90),('plate_t',float('nan')),('rows',1.5),('db',-1)])
+def test_effective_length_modes_preserve_resistances_and_trace_selected_inputs():
+    c=replace(demo(),Le_brace=240.,Le_gusset=500.,stability_source='Teste: vínculos definidos externamente')
+    direct=evaluate(c)
+    kl=replace(c,stability_mode='k_l',L_brace=200.,K_brace=1.2,L_gusset=250.,K_gusset=2.)
+    calculated=evaluate(kl)
+    assert [(q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in direct['checks']]==[
+           (q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in calculated['checks']]
+    doc=Document(io.BytesIO(report_docx(kl,summary=True)))
+    assert len(doc.tables)==2
+    content='\n'.join(cell.text for t in doc.tables for rw in t.rows for cell in rw.cells)
+    assert 'L = 200,00 mm; K = 1,200; Le = K × L = 240,00 mm' in content
+    assert 'L = 250,00 mm; K = 2,000; Le = K × L = 500,00 mm' in content
+
+def test_geometry_lengths_follow_inputs_without_assuming_a_restraint():
+    c=replace(demo(),stability_mode='k_l',L_brace_source='cope',L_gusset_source='axis_to_first',
+              K_brace=1.2,K_gusset=2.,stability_source='Teste de medidas; fatores explícitos')
+    g=geometry(c);dims=stability_geometry(g);data=stability_data(c,g)
+    assert data['brace']['Le']==pytest.approx(1.2*(40+2*65+40+10))
+    co=math.cos(math.radians(c.theta));si=math.sin(math.radians(c.theta))
+    expected=40+(10+g['brace']['d']*si/2)/co
+    assert data['gusset']['Le']==pytest.approx(2*expected)
+    # Each measured gusset segment ends on the actual column face x=0.
+    for q,key in [(-g['width_gusset']/2,'G_lower'),(0.,'G_axis'),(g['width_gusset']/2,'G_upper')]:
+        end=point(g,g['first'],q)
+        assert end[0]-dims[key]*co==pytest.approx(0.,abs=1e-8)
+    changed=replace(c,rows=4,pitch=75.,theta=60.)
+    updated=stability_data(changed)
+    assert updated['brace']['Le']==pytest.approx(1.2*(40+3*75+40+10))
+    assert updated['gusset']['Le']!=data['gusset']['Le']
+    assert stability_data(replace(changed,L_brace_source='after_last'))['brace']['L']==50.
+    missing=evaluate(replace(c,K_brace=0.))
+    assert any(q['group']=='Diagonal recortada' and 'L e K' in q['name'] and q['status']=='NÃO VERIFICADO' for q in missing['checks'])
+    assert any(q['group']=='Gusset' and q['name']=='Estabilidade em compressão' for q in missing['checks'])
+    assert row(missing,'Cisalhamento nominal por parafuso')['capacity']>0
+
+def test_vector_drawing_tracks_bolt_grid_and_dimensions():
+    from lro.w_brace_gusset_drawing import image_bytes
+    from xml.etree import ElementTree as ET
+    c=replace(demo(),rows=4,columns=3,gauge=55.,pitch=70.,theta=60.)
+    root=ET.fromstring(image_bytes(c,'svg'))
+    ids=[el.attrib.get('id','') for el in root.iter()]
+    # Elevation and unfolded web each display the actual 12-hole group.
+    assert sum(key.startswith('hole_') for key in ids)==24
+    texts=' '.join(el.text or '' for el in root.iter() if el.tag.endswith('text'))
+    assert 'Recorte = 300' in texts and '3 × 70 = 210' in texts and 'θ = 60°' in texts
+    for key in ['dimension_column_gap','dimension_return_gap','dimension_lower_offset','angle_top_35']:
+        assert key in ids
+
+@pytest.mark.parametrize('field,value',[('theta',0),('theta',90),('plate_t',float('nan')),('rows',1.5),('db',-1),('K_brace',float('nan')),('L_gusset',-1),('stability_mode','unknown')])
 def test_invalid_data_no_arithmetic_errors(field,value):
     r=evaluate(replace(demo(),**{field:value}));assert r['status']=='INVALID_INPUT' and r['errors']
