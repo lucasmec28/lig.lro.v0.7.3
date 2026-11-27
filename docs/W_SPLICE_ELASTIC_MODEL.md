@@ -1,8 +1,38 @@
 # Emenda W por talas — modelo elástico de distribuição
 
 Preparado em 27/11/2026. Estado: hipótese mecânica adotada pelo usuário, com
-equilíbrio e compatibilidade conferidos. **Ainda não integrado ao aplicativo e não
-constitui dimensionamento ou aprovação resistente da ligação.**
+equilíbrio e compatibilidade conferidos. **Integrado a uma prévia isolada de
+revisão; ainda não substitui as duas rotas do aplicativo de produção e não
+constitui aprovação resistente completa da ligação.**
+
+## Integração em revisão
+
+`streamlit run preview_w_splice.py` abre o formulário unificado com cinco
+ações, talas internas opcionais, desenho cotado, JSON e Word. O resumo Word
+contém exatamente duas tabelas editáveis. Foram executados 39 testes de
+distribuição, grupos físicos, serialização, integração de componentes,
+exportação e interface. Esse número não qualifica estados-limite ainda
+pendentes.
+
+O cálculo conserva os vetores distintos em cada plano de corte do mesmo
+parafuso e as seções de equilíbrio antes/depois de cada fila. O piso de
+45 kN utiliza a resultante das três forças, preservando os dois momentos
+independentes em casos separados. A importação do modelo axial antigo
+declara expressamente a mudança de caminho de N.
+
+Permanecem em revisão o rasgamento em bloco e as rupturas combinadas das
+regiões perfuradas sob flexão no plano das talas, a integração dos demais
+estados-limite locais e o deslizamento biaxial quando solicitado. A prévia
+não emite aprovação completa. A política de esforços mínimos continua
+explícita; avisos de montagem não bloqueiam as exportações.
+
+Foi localizada a referência Jönsson, *Generalized Block Failure*, Nordic
+Steel 2015, DTU, para análise de blocos sob N/V/M. O próprio autor classifica
+o método como aproximação, não limite inferior rigoroso, e apresenta
+validação experimental de blocos C. **Não foi incorporado como resistência
+da NBR nem adotado automaticamente.** Consulta ao projetista registrada
+antes de qualquer adoção desse complemento:
+https://www.steel.byg.dtu.dk/-/media/subsites/steel/bolted-connections/jonsson-paper.pdf
 
 ## Entradas confirmadas
 
