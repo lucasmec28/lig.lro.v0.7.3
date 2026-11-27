@@ -263,12 +263,13 @@ def render(kind):
         # A conditional widget can leave a stale keyed value when it disappears.
         # Keep the inactive bottom dimension outside the widget lifecycle.
         st.session_state.ep_overhang=st.session_state.get('_ep_moment_overhang',st.session_state.ep_model['overhang'])
-    st.title('End plate '+('rotulada' if k=='pinned' else 'engastada'))
+    st.title('End plate '+('rotulada' if k=='pinned' else 'de momento'))
+    if k=='moment':st.caption('EP-M-R01 · Esforços N, V e M no plano · resultados por componente')
     st.caption('Viga na mesa de coluna · perfis I · análise plana · uma combinação de cálculo')
     st.text_input('Identificação do projeto',key='ep_project')
     left,right=st.columns([.95,1.5],gap='large')
     with left:
-        st.subheader('Perfis e esforços')
+        st.subheader('1. Perfis e esforços' if k=='moment' else 'Perfis e esforços')
         st.selectbox('Viga',list(P),key='ep_beam_name',on_change=profile_change,args=('beam',))
         st.selectbox('Coluna',list(P),key='ep_support_name',on_change=profile_change,args=('support',))
         b=P[st.session_state.ep_beam_name];s=P[st.session_state.ep_support_name]
@@ -283,17 +284,17 @@ def render(kind):
         load_convention_slot = st.empty()
         st.caption('Esforços já majorados. N positivo: tração; N negativo: compressão.'+(' M positivo: tração na mesa superior; negativo: mesa inferior.' if k=='moment' else ' Sem momento externo.'))
 
-        st.subheader('Chapa e parafusos')
+        st.subheader('2. Chapa e parafusos' if k=='moment' else 'Chapa e parafusos')
         if k=='moment':
             st.selectbox('Variante de end plate',['4E','4ES','8ES','MRE12_U'],key='ep_variant',on_change=variant_change,
-                         format_func=lambda v:dict([('4E','4E · sem nervuras'),('4ES','4ES · duas nervuras externas'),('8ES','8ES · 16 parafusos e duas nervuras'),('MRE12_U','12 parafusos sem nervuras · MRE1/2')])[v])
+                         format_func=lambda v:dict([('4E','4E · 8 parafusos, sem nervuras (6 se extensão só acima)'),('4ES','4ES · 8 parafusos e duas nervuras'),('8ES','8ES · 16 parafusos e duas nervuras'),('MRE12_U','12 parafusos sem nervuras · MRE1/2')])[v])
             if st.session_state.ep_variant=='MRE12_U':
-                st.caption('MRE1/2: 12 parafusos em seis linhas, seis em tração e seis no lado comprimido recebendo V. Cálculo base sem nervuras; a primeira seleção fixa extensões simétricas e zero linhas extras. Use o exemplo de 12 parafusos para carregar o testemunho numérico; condições físicas devem ser confirmadas.')
+                st.caption('12 parafusos: seis recebem tração e os seis do lado comprimido recebem o cortante. Extensões simétricas.')
             elif st.session_state.ep_variant=='4ES':
-                st.caption('4ES inicial: extensão simétrica, oito parafusos, duas nervuras centradas e CJP compatível. A seleção preserva as entradas; use o exemplo 4ES para carregar suas dimensões e materiais.')
+                st.caption('Oito parafusos e duas nervuras externas, alinhadas à alma; extensões simétricas.')
             elif st.session_state.ep_variant=='8ES':
-                st.caption('8ES: 16 parafusos físicos, oito ativos em tração, quatro braços e duas nervuras CJP. Primeira seleção preserva as entradas; use o exemplo 8ES para carregar o detalhe de referência. Cada variante conserva seu próprio rascunho.')
-        if k=='moment':st.selectbox('Extensão da chapa',['both','top'],key='ep_layout',format_func=lambda v:'Acima e abaixo' if v=='both' else 'Somente acima')
+                st.caption('16 parafusos: oito recebem tração e todos recebem cortante. Duas nervuras externas; extensões simétricas.')
+        if k=='moment':st.selectbox('Extensão da chapa',['both','top'],key='ep_layout',format_func=lambda v:'Acima e abaixo' if v=='both' else 'Somente acima',help='As variantes 4ES, 8ES e MRE1/2 usam extensões simétricas. Um projeto importado incompatível permanece sinalizado no resultado.')
         x,y=st.columns(2)
         with x:
             st.selectbox('Espessura da chapa (pol.)',list(STOCK)+['Personalizada'],key='ep_t_label',on_change=stock_change)
@@ -322,7 +323,8 @@ def render(kind):
             else:number_input('Linha externa → borda e (mm)',min_value=1.,key='ep_edge')
             if st.session_state.ep_layout=='top':
                 number_input('Sobra abaixo da mesa inferior (mm)',min_value=0.,key='ep_overhang',on_change=bottom_overhang_change,help='Distância da face inferior da viga até a borda inferior da chapa. Afeta a altura e as distâncias à borda no arranjo com extensão somente acima.')
-            number_input('Linhas intermediárias entre as mesas',min_value=0,max_value=10,step=1,key='ep_intermediate_n',disabled=st.session_state.ep_variant=='MRE12_U',help='MRE1/2 e 8ES exige zero linhas intermediárias. Nas variantes 4E/4ES, linhas adicionais não têm crédito resistente e sinalizam extrapolação.')
+            with st.expander('Linhas intermediárias · detalhamento',expanded=bool(st.session_state.ep_intermediate_n)):
+                number_input('Linhas intermediárias entre as mesas',min_value=0,max_value=10,step=1,key='ep_intermediate_n',disabled=st.session_state.ep_variant in ('MRE12_U','8ES') and not st.session_state.ep_intermediate_n,help='MRE1/2 e 8ES exigem zero linhas intermediárias. Nas variantes 4E/4ES, linhas adicionais não têm crédito resistente e sinalizam extrapolação.')
             st.caption(('MRE1/2: seis parafusos em tração sem cisalhamento e seis do lado comprimido recebendo V/6; 12 físicos, sem linhas adicionais.' if st.session_state.ep_variant=='MRE12_U' else '8ES: oito parafusos com tração e cisalhamento e oito apenas com cisalhamento; oito linhas primárias, sem linhas adicionais.' if st.session_state.ep_variant=='8ES' else st.session_state.ep_variant+': quatro parafusos na região tracionada, mais os parafusos do lado comprimido.')+' A altura da chapa é calculada automaticamente.')
         if k=='moment' and st.session_state.ep_variant in ('4ES','8ES'):
             with st.expander('Nervuras '+st.session_state.ep_variant+' · acima e abaixo',expanded=True):
@@ -422,7 +424,9 @@ def render(kind):
             if abs(c.inclination)<90:
                 pa=plate_actions(c.inclination,c.N/KGF,c.V/KGF)
                 st.caption('Componentes da entrada na chapa: Nch='+number(pa['N_plate'],2)+' kgf; Vch='+number(pa['V_plate'],2)+' kgf. Nch positivo afasta da coluna; Vch positivo desce.')
-        else:render_load_convention(st, 'end_plate_' + k, c.N)
+        else:
+            st.info('Informe os esforços locais já combinados e majorados: N paralelo à viga (tração +; compressão −), V perpendicular à viga no plano da alma e M em torno do eixo de maior inércia. M positivo traciona a mesa superior; M negativo, a inferior. Uma combinação por cálculo.')
+            render_load_convention(st, 'end_plate_' + k, c.N)
     r=evaluate(c);encoded=json.dumps(c.to_dict(),ensure_ascii=False,indent=2,allow_nan=False);digest=hashlib.sha256(encoded.encode()).hexdigest()
     summary=getattr(r,'summary_checks',r.checks)
     with right:
@@ -431,11 +435,10 @@ def render(kind):
         elif any(i.severity in ('pending','interference','extrapolation') for i in r.issues):st.warning(r.status)
         else:st.success(r.status)
         if getattr(r,'coverage_note',''):
-            if k=='pinned':
-                with st.expander('Detalhes do resultado'):
-                    st.write(r.coverage_note)
-            else:st.caption(r.coverage_note)
+            with st.expander('Detalhes do resultado'):
+                st.write(r.coverage_note)
         if r.calculation_note:st.caption(r.calculation_note)
+        if k=='moment':st.subheader('3. Geometria e resultado')
         st.image(image_bytes(c),width='stretch')
         if c.intermediate_n:
             st.caption(f'{display_value(c.count)} parafusos no detalhe; {display_value(c.calculation_count)} no grupo base usado no cálculo. Linhas intermediárias sem crédito resistente.')
@@ -471,6 +474,7 @@ def render(kind):
         st.subheader('Salvar e exportar')
         st.download_button('Salvar projeto JSON',encoded,'Projeto_LRO_end_plate.json','application/json',use_container_width=True)
         st.download_button('Desenho vetorial SVG',image_bytes(c,'svg'),'End_plate_LRO.svg','image/svg+xml',use_container_width=True)
+        if k=='moment':st.caption('Resumida: duas tabelas — entradas e resultados. Completa: desenho, casos, equações e referências.')
         detailed=st.checkbox('Memória detalhada',key='ep_detailed')
         if st.button('Gerar memória Word',type='primary',disabled=not bool(r.checks),use_container_width=True):
             st.session_state.ep_report=(digest,detailed,create_report(c,r,detailed))
@@ -478,8 +482,13 @@ def render(kind):
         if saved and saved[:2]==(digest,detailed):st.download_button('Baixar memória Word',saved[2],'Memoria_end_plate_LRO.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',use_container_width=True)
     st.subheader('Verificações')
     if r.checks:
-        if k=='moment':st.caption('Envoltória por mecanismo: cada linha conserva os esforços, a resistência e a fonte do caso indicado. Os casos calculados e as pendências permanecem disponíveis abaixo.')
-        verification_table(summary,with_case=k=='moment')
+        if k=='moment':
+            from .end_plate_moment_summary import component_summary
+            st.caption('Resumo por componente, com o mecanismo e o caso governantes. Condições do método aparecem separadas das resistências. Falhas e pendências permanecem no resultado.')
+            verification_table(component_summary(r),with_case=True)
+            with st.expander('Todas as verificações por mecanismo'):
+                verification_table(r.checks,with_case=True)
+        else:verification_table(summary)
         if k=='moment':
             with st.expander('Casos de cálculo · entrada e mínimo de força'):
                 for record in r.case_records:
@@ -494,9 +503,10 @@ def render(kind):
             for row in equation_rows:
                 st.markdown('**'+row.name+(' ['+row.case+']' if k=='moment' else '')+'**');st.write(row.equation);st.write(calculated_text(row.substitution));st.caption(calculated_text(row.variables, assignments_only=True)+' '+row.reference)
                 if k=='moment':st.caption(row.outcome)
-    st.divider();st.subheader('Premissas adotadas')
-    for note in c.assumptions:
-        if note!=DETAIL_SCOPE:st.write(note)
-    for issue in r.issues:
-        if issue.severity in ('excluded','extrapolation','noncompliance'):st.write(calculated_text(issue.text, assignments_only=True)+' ['+issue.reference+']')
+    st.divider()
+    with st.expander('Premissas e limites do cálculo',expanded=k=='pinned'):
+        for note in c.assumptions:
+            if note!=DETAIL_SCOPE:st.write(note)
+        for issue in r.issues:
+            if issue.severity in ('excluded','extrapolation','noncompliance'):st.write(calculated_text(issue.text, assignments_only=True)+' ['+issue.reference+']')
     st.caption(BRAND);st.link_button('Contato no LinkedIn',LINK)

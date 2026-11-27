@@ -1,5 +1,15 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+END PLATE DE MOMENTO EP-M-R01 · 27/11/2026
+
+Revisão de uso das variantes 4E, 4ES, 8ES e MRE1/2: nota dos esforços,
+entradas organizadas, resultado por componente e desenho com cabeçalho menor.
+Word resumido com duas tabelas; completo com desenvolvimento por caso sem
+repetir as envoltórias. Resistências preservadas; avisos reais e condições do
+método permanecem identificados. Errata DG39 de 25/11/2024 conferida.
+Consulte docs/END_PLATE_MOMENT_R01.md. Publicar app.py, dg39_candidate.zip e
+requirements.txt juntos.
+
 END PLATE EP-NV-R03 · BARRA INCLINADA E CONVENÇÃO DOS ESFORÇOS · 27/11/2026
 
 A rotulada NBR admite inclinação no plano da alma. Informe N paralelo e V

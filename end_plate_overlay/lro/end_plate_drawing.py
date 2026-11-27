@@ -69,33 +69,45 @@ def figure(c):
         text=rendered_wrap(text,fig.get_figwidth()*72*width,fontsize,weight)
         t=fig.text(.04,header_y,text,fontsize=fontsize,fontweight=weight,color=color,va='top')
         header_y-=t.get_window_extent(renderer).height/fig.bbox.height+6/(fig.get_figheight()*72)
-    header(r.status,10,'bold',width=.68)
-    if stiffened:header(c.variant+' · duas nervuras externas · DG39 Tabela '+('5-16 / A-5(a)' if multi else '5-11')+' · coluna sem enrijecedores',8,'bold',color=BLUE)
-    if stiffened:
-        header(f'Aços independentes: viga {display_value(c.beam_steel)} · coluna {display_value(c.support_steel)}',7.8,color=BLUE)
-        header(f'Chapa {display_value(c.plate_steel)} · duas nervuras {display_value(c.stiffener_steel)}',7.8,color=BLUE)
-    if mre:
-        header('MRE1/2 · 12 parafusos físicos'+(' · M nulo: sem extremidade tracionada definida' if zero_actions else ' · 6 ativos em tração · 6 recebem V/6 no lado comprimido'),8,'bold',color=BLUE)
-        header(('Cálculo base sem nervuras' if detail else 'Sem nervuras')+' · DG39 Tabela 5-12 / A-4(a)'+(' · braços ativos indisponíveis' if zero_actions else ' · mesa tracionada '+('superior' if c.M>0 else 'inferior')+' · braços: '+', '.join('h'+str(i)+'='+display_format(h,'g') for i,h in enumerate(c.tension_arms,1))),7.8,color=BLUE)
-        header('Aços: viga '+c.beam_steel+' · chapa '+c.plate_steel+' · coluna '+c.support_steel,7.4,color=BLUE)
-        if r.checks:
-            nom=r.geometry['actions']['nominal']
-            header('Demanda espessa: '+('atende' if r.geometry['actions']['demand_no_prying'] else 'não atende')+' · nominal: chapa '+('atende' if nom['plate_no_prying'] else 'não atende')+' / coluna '+('atende' if nom['column_no_prying'] else 'não atende')+' (diagnóstico separado)',7.4,color=BLUE)
-    if eight:
-        if zero_actions:header('16 parafusos físicos · ações nulas: sem extremidade tracionada definida; braços ativos indisponíveis.',8,color=BLUE)
-        else:header('16 parafusos físicos · 8 ativos em tração · mesa tracionada '+('superior' if c.M>0 else 'inferior')+' · braços em mm: '+', '.join(f"h{display_value(i)}={display_format(h, 'g')}" for i,h in enumerate(c.tension_arms,1)),8,color=BLUE)
-    result_lines=summary_lines(r)
-    # The resistant maximum excludes geometry/method conditions. Every value
-    # is drawn from the same presentation contract as UI, native audit and Word.
-    header(result_lines[0],9,'bold')
-    for line in result_lines[1:]:header(line,7.4)
-    header(getattr(r,'scope_notice',SCOPE_NOTICE),6.8)
-    if detail:header(DETAIL_SCOPE,6.8,color=INK)
-    pending=any(i.severity=='pending' or (c.kind=='pinned' and i.origin=='local_scope') for i in r.issues)
-    if pending:
-        if c.kind=='pinned':
-            header('Conferir a pendência específica indicada no resultado e na memória.',7.5,color='#a52b32')
-        else:header('VERIFICAÇÃO LOCAL INCOMPLETA: conferir pendências no projeto e na memória.',8,color='#a52b32')
+    if c.kind=='pinned':
+        header(r.status,10,'bold',width=.68)
+        if stiffened:header(c.variant+' · duas nervuras externas · DG39 Tabela '+('5-16 / A-5(a)' if multi else '5-11')+' · coluna sem enrijecedores',8,'bold',color=BLUE)
+        if stiffened:
+            header(f'Aços independentes: viga {display_value(c.beam_steel)} · coluna {display_value(c.support_steel)}',7.8,color=BLUE)
+            header(f'Chapa {display_value(c.plate_steel)} · duas nervuras {display_value(c.stiffener_steel)}',7.8,color=BLUE)
+        if mre:
+            header('MRE1/2 · 12 parafusos físicos'+(' · M nulo: sem extremidade tracionada definida' if zero_actions else ' · 6 ativos em tração · 6 recebem V/6 no lado comprimido'),8,'bold',color=BLUE)
+            header(('Cálculo base sem nervuras' if detail else 'Sem nervuras')+' · DG39 Tabela 5-12 / A-4(a)'+(' · braços ativos indisponíveis' if zero_actions else ' · mesa tracionada '+('superior' if c.M>0 else 'inferior')+' · braços: '+', '.join('h'+str(i)+'='+display_format(h,'g') for i,h in enumerate(c.tension_arms,1))),7.8,color=BLUE)
+            header('Aços: viga '+c.beam_steel+' · chapa '+c.plate_steel+' · coluna '+c.support_steel,7.4,color=BLUE)
+            if r.checks:
+                nom=r.geometry['actions']['nominal']
+                header('Demanda espessa: '+('atende' if r.geometry['actions']['demand_no_prying'] else 'não atende')+' · nominal: chapa '+('atende' if nom['plate_no_prying'] else 'não atende')+' / coluna '+('atende' if nom['column_no_prying'] else 'não atende')+' (diagnóstico separado)',7.4,color=BLUE)
+        if eight:
+            if zero_actions:header('16 parafusos físicos · ações nulas: sem extremidade tracionada definida; braços ativos indisponíveis.',8,color=BLUE)
+            else:header('16 parafusos físicos · 8 ativos em tração · mesa tracionada '+('superior' if c.M>0 else 'inferior')+' · braços em mm: '+', '.join(f"h{display_value(i)}={display_format(h, 'g')}" for i,h in enumerate(c.tension_arms,1)),8,color=BLUE)
+        result_lines=summary_lines(r)
+        # The resistant maximum excludes geometry/method conditions. Every value
+        # is drawn from the same presentation contract as UI, native audit and Word.
+        header(result_lines[0],9,'bold')
+        for line in result_lines[1:]:header(line,7.4)
+        header(getattr(r,'scope_notice',SCOPE_NOTICE),6.8)
+        if detail:header(DETAIL_SCOPE,6.8,color=INK)
+        pending=any(i.severity=='pending' or (c.kind=='pinned' and i.origin=='local_scope') for i in r.issues)
+        if pending:
+            if c.kind=='pinned':
+                header('Conferir a pendência específica indicada no resultado e na memória.',7.5,color='#a52b32')
+            else:header('VERIFICAÇÃO LOCAL INCOMPLETA: conferir pendências no projeto e na memória.',8,color='#a52b32')
+    else:
+        from .end_plate_presentation import result_indices,ratio_text
+        from .end_plate_moment_summary import REVISION
+        indices=result_indices(r);governing=indices['resistance']['governing']
+        header(r.status,10,'bold')
+        header('End plate '+c.variant+' · '+str(c.count)+' parafusos · '+('duas nervuras externas' if stiffened else 'sem nervuras resistentes'),8,'bold',color=BLUE)
+        if governing:
+            header('Utilização resistente: '+ratio_text(indices['resistance']['max_ratio'])+' · '+governing['name']+' ['+governing['case']+']',8)
+        header('Viga '+c.beam.name+' → coluna '+c.support.name+' · CJP na alma e nas mesas',8,color=BLUE)
+        header('Ações estáticas no plano; coluna sem reforço. Conferir avisos, condições do método e memória. '+REVISION,7)
+        if detail:header(DETAIL_SCOPE,7)
     b=c.beam;s=c.support;D=c.plate_depth;TF=c.plate_tf;top=-c.ext_top;bot=D+c.ext_bottom
     inclined=c.kind=='pinned' and c.inclination!=0
     slope=sin(radians(c.inclination))/c.angle_cos if inclined else 0.

@@ -20,12 +20,13 @@ temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
 allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogue_native.json',
-         'data/catalogue_native/w_brace_gusset.png','data/catalogue_native/end_plate_pinned.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
+         'data/catalogue_native/w_brace_gusset.png','data/catalogue_native/end_plate_pinned.png','data/catalogue_native/end_plate_moment.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
          'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py',
          'lro/engine.py','lro/single_plate_full_depth.py','lro/single_plate_detailing.py',
          'lro/additional_checks.py','lro/report.py',
          'lro/end_plate.py','lro/end_plate_ui.py','lro/end_plate_report.py',
          'lro/end_plate_drawing.py','lro/end_plate_presentation.py',
+         'lro/end_plate_moment_summary.py','lro/end_plate_mre12_report.py',
          'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
@@ -33,4 +34,4 @@ required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R01 + SP-R01 + EP-NV-R03:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R01 + SP-R01 + EP-NV-R03 + EP-M-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
