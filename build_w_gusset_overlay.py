@@ -5,11 +5,12 @@ from hashlib import sha256
 import re
 
 ROOT=Path(__file__).resolve().parent
-source=ROOT/'w_gusset_overlay'
+sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay')
 archive=ROOT/'dg39_candidate.zip'
 with ZipFile(archive) as z:entries={i.filename:z.read(i) for i in z.infolist() if not i.is_dir()}
-for p in source.rglob('*'):
-    if p.is_file() and p.suffix in ('.py','.json','.png'):entries[p.relative_to(source).as_posix()]=p.read_bytes()
+for source in sources:
+    for p in source.rglob('*'):
+        if p.is_file() and p.suffix in ('.py','.json','.png'):entries[p.relative_to(source).as_posix()]=p.read_bytes()
 temp=archive.with_suffix('.zip.tmp')
 with ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=9) as z:
     for name,data in sorted(entries.items()):
@@ -20,9 +21,13 @@ p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
 allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogue_native.json',
          'data/catalogue_native/w_brace_gusset.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
-         'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py')
+         'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py',
+         'lro/engine.py','lro/single_plate_full_depth.py','lro/single_plate_detailing.py',
+         'lro/additional_checks.py','lro/report.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
-text=text.replace("'dg39_top_column_candidate/direct4e_route.py'}", "'dg39_top_column_candidate/direct4e_route.py', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_ui.py', 'lro/w_brace_gusset_report.py', 'lro/w_brace_gusset_drawing.py', 'lro/guided_selection.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png'}")
+required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}
+required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
+text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R01 + SP-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())

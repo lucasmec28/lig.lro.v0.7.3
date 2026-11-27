@@ -1,5 +1,16 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+CORREÇÃO SP-R01 · 27/11/2026
+
+Single plate: cordões contínuos inferiores a max(4w; 40 mm) passam a usar
+wcalc=min(w; L útil/4), conforme a alternativa da NBR 8800, 6.2.6.2.3, com
+aviso e cálculo/exportação liberados. Folga de montagem insuficiente agora
+é distinguida de sobreposição física das mesas. Falhas resistentes e
+pendências do modelo permanecem visíveis. Consulte docs/SINGLE_PLATE_SP_R01.md.
+Fontes em single_plate_overlay/; o mesmo build_w_gusset_overlay.py recompõe
+esta correção e o módulo W–gusset. Publique também requirements.txt para
+reiniciar o processo do Streamlit e carregar o pacote atualizado.
+
 ATUALIZAÇÃO WWG-R01 · 26/11/2026
 
 O Catálogo inclui “Contraventamento W–gusset–coluna W”. A alma recortada da

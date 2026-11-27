@@ -1,0 +1,37 @@
+{
+  "revision": "SP-R01",
+  "date": "2026-11-27",
+  "base_commit": "76064b93d0b321f39bcaa1c52d49cdfaf13a7a71",
+  "checks": {
+    "engine_regressions": 14,
+    "single_plate_ui": 1,
+    "catalogue_and_w_gusset_ui": 10,
+    "passed": 25
+  },
+  "reported_case": {
+    "checks": 21,
+    "geometry_errors": 0,
+    "physical_collisions": 0,
+    "assembly_clearance_mm": 9.15,
+    "requested_clearance_mm": 10,
+    "flange_weld_length_mm": 32,
+    "specified_and_design_leg_mm": 4,
+    "failed_check": "bearing_beam",
+    "failed_check_name": "Contato e rasgamento da alma",
+    "utilization": 1.106087622303072,
+    "case": "Mínimo normativo de 45 kN",
+    "overall_status": "NÃO ATENDE",
+    "three_edge_scope_pending": true
+  },
+  "word_qa": {
+    "compact_pages": 11,
+    "detailed_pages": 12,
+    "review": "Rendered with LibreOffice; all pages visually reviewed, including pixel-identical shared pages. No clipping or broken tables observed. Existing layout preserved."
+  },
+  "sha256": {
+    "app.py": "2bd794429eda2a740a0ff404e7034a4675f290e10108406bf3375638e6a973b9",
+    "codigo_lro.zip": "370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e99",
+    "dg39_candidate.zip": "0f000876de145aea302e497252ab6a6f092e50a62b9d360ee3eb26cf5c697b57",
+    "requirements.txt": "819bba64e8c8727e4b09540e3d1f714080c938e7bb7ea4f0605efc5e2cabcadb"
+  }
+}

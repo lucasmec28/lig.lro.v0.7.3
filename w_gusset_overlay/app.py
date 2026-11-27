@@ -625,7 +625,7 @@ with right:
         st.caption(r.method_provenance_note)
         for issue in r.issues:
             if issue.severity=='excluded':continue
-            f=st.error if issue.severity in ('error','noncompliance') else st.warning if issue.severity in ('pending','interference','extrapolation','outside_method') else st.info
+            f=st.error if issue.severity in ('error','noncompliance') else st.warning if issue.severity in ('pending','interference','extrapolation','outside_method') or issue.origin=='detailing' else st.info
             f((issue.origin_label+': ' if issue.severity=='pending' else '')+calculated_text(issue.text, assignments_only=True)+'  ['+issue.reference+']')
         if any(i.severity=='interference' for i in r.issues):
             st.caption('Cálculo e exportação liberados para as dimensões informadas. Confira os avisos de montagem antes de definir o detalhe de fabricação.')
@@ -637,7 +637,8 @@ with right:
             st.caption(wg['sign_convention'])
             st.caption(wg['component_envelope_note'])
             st.caption('Dois filetes simétricos por borda; rigidez proporcional à área de garganta; alívios sem solda. τx e τy são componentes do vetor equivalente do grupo, não uma decomposição normal/cisalhante do tensor real da garganta.')
-            st.dataframe(pd.DataFrame(single_plate_weld_geometry_rows(wg),columns=['Borda','Início x; y mm','Fim x; y mm','L útil mm','w mm','a mm','Aw mm²']),hide_index=True,width='stretch')
+            st.caption('Filetes contínuos: wcalc=min(w especificado; L útil/4), conforme NBR 8800, 6.2.6.2.3. As gargantas e as áreas abaixo usam essa perna de cálculo.')
+            st.dataframe(pd.DataFrame(single_plate_weld_geometry_rows(wg),columns=['Borda','Início x; y mm','Fim x; y mm','L útil mm','wcalc mm','a mm','Aw mm²']),hide_index=True,width='stretch')
             for label,g in [('Entrada',r.actual_full_depth_weld_group),('Conferência governante',wg)]:
                 st.markdown('**'+(label if label==g['case'] else label+' · '+g['case'])+'**')
                 st.caption(single_plate_weld_group_caption(g))

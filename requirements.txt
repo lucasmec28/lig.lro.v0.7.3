@@ -1,4 +1,4 @@
-# Deployment revision: w-gusset-r01-20261126; reload packaged modules.
+# Deployment revision: single-plate-r01-20261127; reload packaged modules.
 streamlit==1.65.0
 pandas==2.2.3
 matplotlib==3.10.8

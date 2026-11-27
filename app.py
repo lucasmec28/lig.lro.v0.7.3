@@ -17,7 +17,7 @@ BUNDLE_SHA256 = '370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e9
 BUNDLE_NAME = 'codigo_lro.zip'
 PACKAGE_ID = '0.9.73'
 ADDON_NAME = 'dg39_candidate.zip'
-ADDON_SHA256 = '29d964a24cf6576d85b3d6689d18d8ab553d4bfe1472053845813969debc1168'
+ADDON_SHA256 = '0f000876de145aea302e497252ab6a6f092e50a62b9d360ee3eb26cf5c697b57'
 
 
 @st.cache_resource(show_spinner=False)
@@ -58,14 +58,14 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest):
             seen_addon = set()
             for item in addon.infolist():
                 path = PurePosixPath(item.filename)
-                allowed = item.filename in ('app.py', 'lro/catalogue_ui.py', 'lro/guided_selection.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_ui.py', 'lro/w_brace_gusset_drawing.py', 'lro/w_brace_gusset_report.py') or (len(path.parts) == 2 and path.parts[0] == 'dg39_top_column_candidate' and path.suffix == '.py')
+                allowed = item.filename in ('app.py', 'lro/catalogue_ui.py', 'lro/guided_selection.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_ui.py', 'lro/w_brace_gusset_drawing.py', 'lro/w_brace_gusset_report.py', 'lro/engine.py', 'lro/single_plate_full_depth.py', 'lro/single_plate_detailing.py', 'lro/additional_checks.py', 'lro/report.py') or (len(path.parts) == 2 and path.parts[0] == 'dg39_top_column_candidate' and path.suffix == '.py')
                 if (not allowed or path.is_absolute() or '..' in path.parts
                         or '\\' in item.filename or ':' in item.filename
                         or item.filename in seen_addon
                         or (item.external_attr >> 16) & 0o170000 == 0o120000):
                     raise ValueError('Caminho inválido na extensão DG39.')
                 seen_addon.add(item.filename)
-            required_addon = {'app.py', 'lro/catalogue_ui.py', 'dg39_top_column_candidate/__init__.py', 'dg39_top_column_candidate/ui.py', 'dg39_top_column_candidate/direct4e_route.py', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_ui.py', 'lro/w_brace_gusset_report.py', 'lro/w_brace_gusset_drawing.py', 'lro/guided_selection.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png'}
+            required_addon = {'app.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png', 'dg39_top_column_candidate/__init__.py', 'dg39_top_column_candidate/direct4e_route.py', 'dg39_top_column_candidate/ui.py', 'lro/additional_checks.py', 'lro/catalogue_ui.py', 'lro/engine.py', 'lro/guided_selection.py', 'lro/report.py', 'lro/single_plate_detailing.py', 'lro/single_plate_full_depth.py', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_drawing.py', 'lro/w_brace_gusset_report.py', 'lro/w_brace_gusset_ui.py'}
             if not required_addon.issubset(seen_addon) or addon.testzip() is not None:
                 raise ValueError('Extensão DG39 incompleta ou corrompida.')
             addon.extractall(root)
