@@ -30,12 +30,12 @@
     {
       "id": "end_plate_pinned",
       "file": "end_plate_pinned.png",
-      "sha256": "ba9e04a5696ffb472e35aea6b4420f55fa65170993cd838ede55994ab7cba539",
+      "sha256": "cec648350639c37c4517d55058b6226537da33ce4a50cd28a390ce554be03023",
       "width": 1900,
       "height": 1520,
       "preset": "Preset ilustrativo: Rotulada · V e tração. Eventuais resultados impressos pertencem somente ao exemplo.",
       "renderer": "lro.end_plate_drawing.image_bytes",
-      "alt": "End plate rotulada EP-NV-R01; exemplo ilustrativo, sem relação com o projeto atual",
+      "alt": "End plate rotulada EP-NV-R02; exemplo ilustrativo, sem relação com o projeto atual",
       "title": "End plate · rotulada",
       "group": "shear"
     },

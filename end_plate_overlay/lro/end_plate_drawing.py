@@ -157,7 +157,7 @@ def figure(c):
         rect(side,-s.tf-13,y-c.db*.7,7,c.db*1.4,ORANGE,ORANGE,.8)
         rect(side,c.tp+7,y-c.db*.7,7,c.db*1.4,ORANGE,ORANGE,.8)
     if c.kind=='pinned':
-        for y,sign in [(0,-1),(b.d,1)]:side.add_patch(Polygon([(c.tp,y),(c.tp+c.weld,y),(c.tp,y+sign*c.weld)],facecolor=BLUE))
+        for y,sign in [(0,-1),(b.d,1)]:side.add_patch(Polygon([(c.tp,y),(c.tp+c.flange_weld_size,y),(c.tp,y+sign*c.flange_weld_size)],facecolor=BLUE))
     else:
         for y in [b.tf/2,b.d-b.tf/2]:side.plot([c.tp,c.tp+6],[y-4,y+4],color=BLUE,lw=2)
     if stiffened:
@@ -217,7 +217,7 @@ def figure(c):
     side.set_xlim(-s.tf-colslice-20,c.tp+stub+(215 if multi else 60));side.set_ylim(bot+78,top-65)
     side.set_title('CORTE LONGITUDINAL\nChapa parafusada à coluna',loc='left',fontsize=9,fontweight='bold',pad=12)
     side.text(-s.tf/2,top-52,'Mesa da coluna',ha='center',fontsize=8)
-    fig.text(.75,.145,'CJP nas mesas e alma' if c.kind=='moment' else f"Filetes contínuos w = {display_format(c.weld, 'g')}",ha='center',fontsize=8,color=BLUE)
+    fig.text(.75,.145,'CJP nas mesas e alma' if c.kind=='moment' else f"Filetes contínuos: alma w = {display_format(c.weld, 'g')} mm\nMesas w = {display_format(c.flange_weld_size, 'g')} mm",ha='center',fontsize=8,color=BLUE)
     if stiffened:
         fig.text(.04,.113,f"2 nervuras: ts={display_format(c.stiffener_t, 'g')} mm · {display_value(c.stiffener_steel)} · Lst={display_format(c.stiffener_length, 'g')} mm · hst={display_format(c.ext_top, 'g')} mm",fontsize=8,color=BLUE)
         fig.text(.04,.091,f"Recorte: pernas de {display_format(c.stiffener_clip, 'g')} mm · patamares={display_format(c.stiffener_landing, 'g')} mm · CJP contínua nas duas interfaces; sem solda no recorte.",fontsize=7.8,color=BLUE)

@@ -13,7 +13,7 @@ def test_pinned_nv_keeps_full_depth_and_exports_both_axial_signs():
     app.button(key='nav_guide_card_end_plate_pinned').click().run()
     assert not app.exception
     assert any('ATENDE ÀS VERIFICAÇÕES REALIZADAS' in s.value for s in app.success)
-    assert any('EP-NV-R01' in s.value for s in app.caption)
+    assert any('EP-NV-R02' in s.value for s in app.caption)
     assert any('efeito alavanca' in s.value for s in app.caption)
     assert not any('ESCOPO INCOMPLETO' in s.value for s in app.warning)
     assert any('Maior índice de verificação'==m.label for m in app.metric)
@@ -35,3 +35,39 @@ def test_pinned_nv_keeps_full_depth_and_exports_both_axial_signs():
     assert not app.exception
     assert any('NÃO ATENDE' in s.value for s in app.error)
     assert not next(b for b in app.button if b.label=='Gerar memória Word').disabled
+
+
+def test_legacy_common_weld_import_can_be_edited_independently():
+    app=AppTest.from_file(str(APP),default_timeout=60).run()
+    assert not app.exception
+    from lro.end_plate import EndPlate
+    from lro.models import profiles,KGF
+    p=profiles()
+    c=EndPlate(p['VS 200 x 26'],p['HP 310 x 79,0 (H)'],support_steel='ASTM A572 Gr.50',
+        bp=140.,gauge=80.,n=2,pitch=120.,overhang=10.,weld=6.,V=1350*KGF,N=4138*KGF)
+    native=c.to_dict();assert 'flange_weld' not in native['connection']
+    app.session_state['_end_plate_projects']={'pinned':native}
+    app.button(key='nav_guide_card_end_plate_pinned').click().run()
+    assert not app.exception
+    assert app.number_input(key='ep_weld').value==6.
+    assert app.number_input(key='ep_flange_weld').value==6.
+    assert any('Filete alma–chapa' in e.value for e in app.error)
+    app.number_input(key='ep_weld').set_value(4.).run()
+    assert not app.exception
+    assert app.number_input(key='ep_flange_weld').value==6.
+    assert not app.error
+    assert any('ATENDE ÀS VERIFICAÇÕES REALIZADAS' in s.value for s in app.success)
+    next(b for b in app.button if b.label=='Gerar memória Word').click().run()
+    assert not app.exception
+    d=Document(BytesIO(app.session_state['ep_report'][2]))
+    assert len(d.tables)==2
+    assert 'mesas: w=6,00 mm' in ' '.join(cell.text for t in d.tables for row in t.rows for cell in row.cells)
+    app.number_input(key='ep_flange_weld').set_value(5.).run()
+    assert not app.exception
+    assert app.number_input(key='ep_weld').value==4.
+    assert not any(b.label=='Baixar memória Word' for b in app.get('download_button'))
+    app.selectbox(key='connection_family').select('Catálogo').run()
+    app.button(key='nav_guide_card_end_plate_pinned').click().run()
+    assert not app.exception
+    assert app.number_input(key='ep_weld').value==4.
+    assert app.number_input(key='ep_flange_weld').value==5.

@@ -24,9 +24,11 @@ def create_pinned_report(c,detailed=False):
     for name in ('Normal','Title','Subtitle','Heading 1','Heading 2'):
         sty=d.styles[name];sty.font.name='Arial';sty.font.color.rgb=RGBColor.from_string('18384B')
     d.styles['Normal'].font.size=Pt(9)
-    d.styles['Normal'].paragraph_format.space_after=Pt(4)
+    d.styles['Normal'].paragraph_format.space_after=Pt(3)
     d.styles['Title'].font.size=Pt(18)
     d.styles['Heading 1'].font.size=Pt(12)
+    d.styles['Heading 1'].paragraph_format.space_before=Pt(10)
+    d.styles['Heading 1'].paragraph_format.space_after=Pt(4)
     d.styles['Heading 2'].font.size=Pt(10)
     d.core_properties.title='End plate rotulada — V e N'
     d.core_properties.author='LRO Soluções de Engenharia LTDA.'
@@ -51,7 +53,7 @@ def create_pinned_report(c,detailed=False):
         ('Parafusos',f'{c.n} linhas × 2 = {c.count}; Ø{fmt(c.db)} mm; {c.bolt}; rosca '+('no plano de corte' if c.threads else 'fora do plano de corte')),
         ('Furação',f'Furo padrão Ø{fmt(c.dh)} mm; dedução líquida={fmt(c.dn)} mm; passo={fmt(c.pitch)} mm; gabarito={fmt(c.gauge)} mm'),
         ('Bordas da chapa',f'Horizontal={fmt((c.bp-c.gauge)/2)} mm; vertical={fmt(c.rows[0]+c.ext_top)} mm; extensão em cada mesa={fmt(c.overhang)} mm'),
-        ('Soldas contínuas',f'Perna w={fmt(c.weld)} mm; fw={fmt(c.fw,0)} MPa; alma e faces interna/externa das mesas'),
+        ('Soldas contínuas',f'Alma: w={fmt(c.weld)} mm; mesas: w={fmt(c.flange_weld_size)} mm; fw={fmt(c.fw,0)} MPa; filetes internos/externos nas mesas'),
         ('Áreas para N',f'Amesa={fmt(share["flange_area"])} mm² por mesa; Aalma+concordâncias={fmt(share["web_area"])} mm²; A={fmt(b.area)} mm²'),
         ('Distribuição de N',f'Nalma={fmt(share["N_web"]/KGF)} kgf; Nmesa={fmt(share["N_flange"]/KGF)} kgf em cada mesa, no caso de dimensionamento'),
         ('Tração por linha', '; '.join(f'{i+1}: {fmt(F/KGF)} kgf' for i,F in enumerate(a['normal_rows']))+'; dois parafusos por linha'),

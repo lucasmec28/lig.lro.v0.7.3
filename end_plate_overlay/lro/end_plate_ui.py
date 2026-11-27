@@ -8,7 +8,7 @@ import streamlit as st
 from .load_conventions import render as render_load_convention
 from .models import profiles,STEELS,BOLTS,DIAMETERS,KGF,VERSION
 from .package_identity import PACKAGE_ID as VERSION  # display only; native serializers remain frozen
-from .end_plate import EndPlate,STOCK,presets,evaluate
+from .end_plate import EndPlate,STOCK,presets,evaluate,fillet_minimum,fillet_edge_maximum
 from .end_plate_drawing import image_bytes
 from .end_plate_detail import DETAIL_FIELDS,DETAIL_SCOPE,next_stock_thickness,validate_detail_inputs
 from .end_plate_presentation import result_indices,ratio_text,summary_lines,SCOPE_NOTICE
@@ -23,7 +23,7 @@ MAX_PROJECT_BYTES=1_000_000
 # Inactive dimensions retain their stored values instead of being clamped.
 _PINNED_UI_RANGES={
     'tp':(.1,100.),'bp':(1.,None),'gauge':(1.,None),'n':(2,10),
-    'pitch':(1.,None),'overhang':(.1,None),'weld':(.1,None),
+    'pitch':(1.,None),'overhang':(.1,None),'weld':(.1,None),'flange_weld_size':(.1,None),
     'fw':(1.,None),'tool_radius':(1.,None),
 }
 _PINNED_M_ZERO=1e-9  # N·mm; same numerical-zero tolerance as the engine.
@@ -86,7 +86,7 @@ def pinned_import(c):
         value=getattr(c,key)
         if isinstance(value,bool) or not isinstance(value,(int,float)):
             raise ValueError(f'{display_value(key)}={value!r}: este campo requer um número representável pela interface.')
-        if value<lo or (hi is not None and value>hi):
+        if not math.isfinite(value) or value<lo or (hi is not None and value>hi):
             bound=f"{display_format(lo, 'g')} a {display_format(hi, 'g')}" if hi is not None else f"no mínimo {display_format(lo, 'g')}"
             raise ValueError(f'{display_value(key)}={value!r}: a interface aceita {display_value(bound)}. O projeto atual foi preservado.')
     if c.db not in DIAMETERS.values():
@@ -105,6 +105,7 @@ def seed(c,restore_draft=False):
         s['_ep_variant_drafts']=drafts
     for f in fields(c):
         if f.name not in ('beam','support','V','N','M'):s['ep_'+f.name]=getattr(c,f.name)
+    if c.kind=='pinned':s['ep_flange_weld']=float(c.flange_weld_size)
     for k in ('beam','support'):s['ep_'+k+'_name']=getattr(c,k).name
     s.ep_V_kgf=c.V/KGF;s.ep_N_kgf=c.N/KGF;s.ep_M_kgfm=c.M/(1000*KGF)
     s.ep_db_label=next(k for k,v in DIAMETERS.items() if v==c.db)
@@ -229,7 +230,7 @@ def render(kind):
             from .end_plate_sci_ui import render as render_sci
             render_sci()
             return
-        st.caption('EP-NV-R01 · Chapa de altura total, soldada à alma e às mesas. V na alma; N na seção completa. Tração e compressão simultâneas ao cortante, em casos separados.')
+        st.caption('EP-NV-R02 · Chapa de altura total, soldada à alma e às mesas, com pernas independentes. V na alma; N na seção completa. Tração e compressão simultâneas ao cortante, em casos separados.')
     from .end_plate_report import create_report
     if st.session_state.get('ep_screen_kind')!=kind or 'ep_project' not in st.session_state:
         saved=st.session_state.get('_end_plate_projects',{}).get(kind)
@@ -244,6 +245,11 @@ def render(kind):
         st.divider();st.caption(BRAND);st.link_button('LinkedIn · Lucas Oliveira',LINK)
     # A loaded example can change the connection kind; the header tracks the object.
     k=st.session_state.ep_kind
+    if 'flange_weld' not in st.session_state.ep_model:
+        st.session_state.ep_model['flange_weld']=None
+    if k=='pinned' and st.session_state.get('ep_flange_weld') is None:
+        value=st.session_state.ep_model.get('flange_weld')
+        st.session_state.ep_flange_weld=float(st.session_state.ep_model['weld'] if value is None else value)
     if k=='moment':
         for key in _STIFFENER_FIELDS+tuple(DETAIL_FIELDS)+('pb','cjp_electrode','cjp_compatible'):
             if 'ep_'+key not in st.session_state:
@@ -339,9 +345,16 @@ def render(kind):
                     else:number_input('Espessura da nervura de detalhe (mm)',min_value=.1,max_value=100.,key='ep_detail_rib_t')
                     number_input('Comprimento da nervura de detalhe (mm)',min_value=20.,max_value=10000.,key='ep_detail_rib_length')
                     st.caption('Alinhadas à alma, nas extensões selecionadas; aço da chapa. Terminações e recorte de 20 mm, limitados à metade da extensão quando necessário.')
-        with st.expander('Soldas e montagem'):
+        with st.expander('Soldas e montagem',expanded=k=='pinned'):
             if k=='pinned':
-                number_input('Filete contínuo w (mm)',min_value=.1,key='ep_weld')
+                web_col,flange_col=st.columns(2)
+                with web_col:
+                    number_input('Filete da alma (mm)',min_value=.1,key='ep_weld',step=.5,format='%.2f')
+                    st.caption('Detalhamento: '+display_format(fillet_minimum(min(b.tw,tp)),'g')+' a '+display_format(fillet_edge_maximum(b.tw,st.session_state.ep_reinforced_edge),'g')+' mm.')
+                with flange_col:
+                    number_input('Filete das mesas (mm)',min_value=.1,key='ep_flange_weld',step=.5,format='%.2f')
+                    st.caption('Detalhamento: '+display_format(fillet_minimum(min(b.tf,tp)),'g')+' a '+display_format(fillet_edge_maximum(b.tf,st.session_state.ep_reinforced_edge),'g')+' mm.')
+                st.caption('Alma: filetes nas duas faces. Mesas: mesma perna nos filetes internos e externos das duas mesas. Resistências verificadas com cada valor informado.')
                 st.checkbox('Bordas com reforço de solda',key='ep_reinforced_edge')
             else:st.write('Mesas e alma da viga soldadas à chapa por juntas de penetração total, com metal de adição compatível.')
             if k=='moment' and st.session_state.ep_variant=='MRE12_U':

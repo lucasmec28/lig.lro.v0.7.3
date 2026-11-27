@@ -1,5 +1,16 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+END PLATE EP-NV-R02 · FILETES INDEPENDENTES · 27/11/2026
+
+Em “Soldas e montagem”, a rotulada agora tem “Filete da alma (mm)” e
+“Filete das mesas (mm)”, com limites de detalhamento visíveis. As pernas
+respectivas são usadas nas gargantas, comprimentos úteis, metal-base,
+interferências, desenho e Word. Projetos antigos mantêm o valor único nas
+duas juntas ao serem abertos; nenhum valor de projeto é corrigido sozinho.
+O aviso SCI de gabarito é identificado como recomendação complementar.
+Consulte docs/END_PLATE_EP_NV_R02.md. Publicar app.py, dg39_candidate.zip e
+requirements.txt juntos para atualizar o Streamlit.
+
 END PLATE ROTULADA EP-NV-R01 · 27/11/2026
 
 Chapa de altura total soldada à alma e às duas mesas. Conforme o critério

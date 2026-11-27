@@ -12,7 +12,7 @@ from .local_checks import grip_factor, web_shear
 from .column_checks import crippling_point
 from .end_plate_prying import available_tension, flexible_plate, tributary_widths
 
-REVISION = 'endplate-full-depth-nominal-nv-r01-20261127'
+REVISION = 'endplate-full-depth-nominal-nv-r02-20261127'
 NBR = 'ABNT NBR 8800:2024, versão corrigida 2025'
 CRITERION = ('Modelo nominal adotado: V integral na alma e nas soldas da alma; '
              'N na seção completa, distribuído entre alma e mesas proporcionalmente às áreas. '
@@ -123,25 +123,26 @@ def calculate(c,V,N,M,case):
                 't ≥ √[4(b−0,5db)Ft,0,Sd γa1 / (p fu (1+delta alpha))]',
                 f'Linha {worst+1}: b={arm:.6g}; p={x.p:.6g}; delta={x.delta:.6g}; beta={x.beta}; alpha={x.alpha}; tmin={req:.6g}',
                 'Método de placa flexível com efeito alavanca implícito. Ft,Rd disponível=Ft,Rd√[max(0;1−(Fv,Sd/Fv,Rd)²)]. A espessura de alavanca nula é apenas referência, não exigência adicional.')
-    # One common specified fillet, with individual physically available lengths.
+    # Independent web/flange legs, each with its own useful lengths and throats.
+    ww,wf=c.weld,c.flange_weld_size
     root=max(0.,(b.d-2*b.tf-b.clear)/2)
-    Lweb=b.clear-2*c.weld
+    Lweb=b.clear-2*ww
     inner=(b.bf-b.tw)/2-root
-    Louter=b.bf-2*c.weld
-    Linner=max(0.,inner-2*c.weld)
-    wouter=min(c.weld,c.overhang,Louter/4)
-    winner=min(c.weld,Linner/4)
-    gw=min(c.weld,Lweb/4)/math.sqrt(2)
+    Louter=b.bf-2*wf
+    Linner=max(0.,inner-2*wf)
+    wouter=min(wf,c.overhang,Louter/4)
+    winner=min(wf,Linner/4)
+    gw=min(ww,Lweb/4)/math.sqrt(2)
     Afw=(wouter*Louter+2*winner*Linner)/math.sqrt(2)
     Aww=2*gw*Lweb
     Nw,Nf=share['N_web'],share['N_flange']
     add('weld_web','Soldas da alma — V e parcela de N',math.hypot(V,Nw),.6*c.fw*Aww/G2,'N',NBR+', 6.2.5 e Tabela 9',
-        'R=√(V²+Nw²); Rw,Rd=0,6 fw · 2(w/√2)Lw / γw2',
-        f'Nw={Nw:.6g}; V={V:.6g}; Lw={Lweb:.6g}; Aw={Aww:.6g}',
+        'R=√(V²+Nw²); Rw,Rd=0,6 fw · 2(wcalc,alma/√2)Lw / γw2',
+        f'Nw={Nw:.6g}; V={V:.6g}; walma={ww:.6g}; wcalc,alma={gw*math.sqrt(2):.6g}; Lw={Lweb:.6g}; Aw={Aww:.6g}',
         'V integral nos dois filetes da alma; Nw=N(A−2bf tf)/A. Sem ganho direcional da resistência da solda.')
     add('weld_flanges','Soldas das mesas — parcela de N',abs(Nf),.6*c.fw*Afw/G2,'N',NBR+', 6.2.5 e Tabela 9',
         'Nf=N bf tf/A; Rw,Rd=0,6 fw Aw,mesa/γw2',
-        f'Nf por mesa={Nf:.6g}; Aw por mesa={Afw:.6g}; Lext={Louter:.6g}; Lint por lado={Linner:.6g}; wext={wouter:.6g}',
+        f'Nf por mesa={Nf:.6g}; wmesas={wf:.6g}; Aw por mesa={Afw:.6g}; Lext={Louter:.6g}; Lint por lado={Linner:.6g}; wcalc,ext={wouter:.6g}; wcalc,int={winner:.6g}',
         'Mesmo esforço e resistência em cada uma das duas mesas. Filetes externo e internos contínuos; comprimentos úteis descontam 2w em cada segmento. NBR 6.2.6.2.3: wcalc=min(w;L/4) em cada trecho. Mesas não recebem V no modelo adotado.')
     base_web=min(.6*sb.fy*b.tw*Lweb/G1,.6*sb.fu*b.tw*Lweb/G2,
                  .6*sp.fy*2*c.tp*Lweb/G1,.6*sp.fu*2*c.tp*Lweb/G2)
@@ -223,6 +224,7 @@ def calculate(c,V,N,M,case):
                  T=T,C=C,calculation_nb=count,detail_nb=count,effective_bp=c.bp,
                  section_shares=share,row_areas=areas,normal_rows=normal_rows,
                  prying=prying,weld_web_area=Aww,weld_flange_area=Afw,
+                 weld_web_leg=ww,weld_flange_leg=wf,
                  weld_web_length=Lweb,weld_flange_outer=Louter,weld_flange_inner=Linner,
                  tp_required=max((x['flexible_minimum'] or 0.) for x in prying['plate']),
                  column_tf_required=max((x['flexible_minimum'] or 0.) for x in prying['column']))
