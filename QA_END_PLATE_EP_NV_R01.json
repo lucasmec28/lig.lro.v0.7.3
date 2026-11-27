@@ -1,0 +1,26 @@
+{
+  "revision": "EP-NV-R01",
+  "date": "2026-11-27",
+  "base_commit": "fdbb9e0b39520c20a71d7f4f6092d8864802aec5",
+  "checks": {
+    "engine_and_prying": 23,
+    "packaged_ui_and_catalogue": 12,
+    "single_plate_regressions": 14,
+    "passed": 49,
+    "additional_prying_subtests": 5,
+    "moment_presets_unchanged": 5
+  },
+  "word_qa": {
+    "brief_pages": 1,
+    "brief_tables": 2,
+    "full_pages": 6,
+    "review": "Rendered with LibreOffice; every page visually inspected; no clipping or broken tables observed."
+  },
+  "scope": "Nominal V/N criterion requested by user. Full-depth plate welded to web and flanges. No moment-rotation qualification or rotation-induced forces. Compression specifies machined/adjusted plate-column contact faces.",
+  "sha256": {
+    "app.py": "83d6fe9e44cc413dc9b9b055d83bd9656c5d23711f83fbff0232865c188a1067",
+    "codigo_lro.zip": "370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e99",
+    "dg39_candidate.zip": "20ed5e4524f9660a07266e01bb09ec6cf54c0a49a681349d6065dd1ad5c023aa",
+    "requirements.txt": "544a267d1e0561e26f46a1e1da387387e0d4ca95948d2757dc313864168af4ad"
+  }
+}

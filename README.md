@@ -1,5 +1,24 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+END PLATE ROTULADA EP-NV-R01 · 27/11/2026
+
+Chapa de altura total soldada à alma e às duas mesas. Conforme o critério
+definido pelo responsável: V na alma e em suas soldas; N na seção completa,
+em tração ou compressão. Inclui alavanca dos parafusos, soldas, metal-base,
+chapa e verificações locais da coluna. A memória resumida tem exatamente
+duas tabelas; a completa inclui o desenvolvimento e o croqui.
+
+Foram substituídas as pendências invariáveis por verificações do modelo
+nominal declarado. A classificação como rótula permanece uma decisão da
+análise estrutural; esta rotina não calcula a curva momento–rotação nem
+forças induzidas pela rotação. Compressão especifica faces da chapa/coluna
+usinadas e ajustadas para contato, conforme NBR 6.6.2.
+
+Fontes em end_plate_overlay/; critérios e limites em docs/END_PLATE_EP_NV_R01.md.
+Atualização: publicar app.py, dg39_candidate.zip e requirements.txt juntos.
+O codigo_lro.zip permanece inalterado. O catálogo identifica a opção como
+“End plate · rotulada · NBR V + N / opção SCI”; a tela mostra EP-NV-R01.
+
 CORREÇÃO SP-R01 · 27/11/2026
 
 Single plate: cordões contínuos inferiores a max(4w; 40 mm) passam a usar

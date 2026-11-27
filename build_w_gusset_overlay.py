@@ -5,7 +5,7 @@ from hashlib import sha256
 import re
 
 ROOT=Path(__file__).resolve().parent
-sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay')
+sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay')
 archive=ROOT/'dg39_candidate.zip'
 with ZipFile(archive) as z:entries={i.filename:z.read(i) for i in z.infolist() if not i.is_dir()}
 for source in sources:
@@ -20,14 +20,17 @@ temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
 allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogue_native.json',
-         'data/catalogue_native/w_brace_gusset.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
+         'data/catalogue_native/w_brace_gusset.png','data/catalogue_native/end_plate_pinned.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
          'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py',
          'lro/engine.py','lro/single_plate_full_depth.py','lro/single_plate_detailing.py',
-         'lro/additional_checks.py','lro/report.py')
+         'lro/additional_checks.py','lro/report.py',
+         'lro/end_plate.py','lro/end_plate_ui.py','lro/end_plate_report.py',
+         'lro/end_plate_drawing.py','lro/end_plate_presentation.py',
+         'lro/end_plate_prying.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R01 + SP-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R01 + SP-R01 + EP-NV-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
