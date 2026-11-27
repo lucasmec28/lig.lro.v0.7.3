@@ -1,11 +1,11 @@
 """Dimensioned current geometry, using the same coordinates as the calculation.
 
-All figures are orthographic/proportional. Compression guides show measured
-lengths, never inferred supports or automatically qualified buckling lengths.
+All figures are orthographic/proportional. Compression guides distinguish
+measured lengths from the effective length under the selected method.
 """
 from io import BytesIO
 import math
-from .w_brace_gusset import geometry,point,stability_geometry
+from .w_brace_gusset import geometry,point,stability_geometry,stability_data
 
 INK='#213e51';BLUE='#327fa2';LIGHT='#d8e9f1';GREEN='#478b77';PALE='#e2f0e9';ORANGE='#c47a24';GREY='#718799'
 
@@ -187,11 +187,14 @@ def stability_figure(c):
             for q,key in zip(qs,('G_lower','G_axis','G_upper')):
                 p=point(g,g['first'],q);l=v[key];root=(0.,p[1]-l*g['si'])
                 z.plot([root[0],p[0]],[root[1],p[1]],ls='--' if q else '-',color=INK,lw=1.3 if q==0 else .7,gid='stability_'+key)
-                if q==0:dim(z,root,p,'G eixo = '+num(l),offset=0.,gid='stability_G_axis_dimension',text_offset=9)
+                if q==0:dim(z,root,p,'L gusset (G eixo) = '+num(l),offset=0.,gid='stability_G_axis_dimension',text_offset=9)
             z.plot(*zip(point(g,g['first'],-w/2),point(g,g['first'],w/2)),color=GREEN,lw=2,gid='stability_strip_width')
             z.text(.98,.04,'L nas bordas da faixa: '+num(v['G_lower'])+' e '+num(v['G_upper'])+' mm\nFaixa nominal b = '+num(w)+' mm',transform=z.transAxes,ha='right',fontsize=8,color=INK,bbox=dict(fc='white',ec='none',pad=2))
         z.autoscale_view();z.margins(.18);_style(z,'Gusset: da coluna à primeira posição de furos')
-        fig.supxlabel('D e G são medidas geométricas. Le depende também dos vínculos e do fator K; nenhum apoio é presumido neste croqui.',fontsize=8.5,color=INK)
+        item=stability_data(c,g)['gusset']
+        caption=('Gusset automático · uma borda apoiada · K = 1,20 · L = '+num(item['L'])+' mm · Le = 1,20 × L = '+num(item['Le'])+' mm'
+                 if item['mode']=='auto' else 'Gusset manual · Le = '+num(item['Le'])+' mm · vínculos e método conforme referência informada')
+        fig.supxlabel(caption+'\nD total e D livre são referências geométricas da diagonal; seu Le é definido separadamente.',fontsize=8.5,color=INK)
         return fig
 
 def image_bytes(c,fmt='png',stability=False):

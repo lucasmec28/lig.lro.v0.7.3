@@ -71,7 +71,8 @@ def test_compression_requires_data_and_never_reuses_tension_rupture():
     c=replace(demo(),tension_N=0,compression_N=60000)
     r=evaluate(c);assert r['pending']
     assert all('Ruptura nominal da seção líquida'!=q['name'] for q in r['checks'])
-    assert not any('Estabilidade em compressão'==q['name'] for q in r['checks'])
+    assert not any('Estabilidade em compressão'==q['name'] and q['group']=='Diagonal recortada' for q in r['checks'])
+    assert any('Estabilidade em compressão'==q['name'] and q['group']=='Gusset' for q in r['checks'])
     r=evaluate(replace(c,Le_brace=100,Le_gusset=250,stability_source='Fixture: Le prescribed for independent numerical validation',column_restrained=True))
     assert len([q for q in r['checks'] if q['name']=='Estabilidade em compressão'])==2
     for q in r['checks']:
@@ -130,9 +131,9 @@ def test_spacing_preference_is_not_misreported_as_minimum():
     assert not any('mínimo de 2,7' in w for w in r['warnings'])
 
 def test_effective_length_modes_preserve_resistances_and_trace_selected_inputs():
-    c=replace(demo(),Le_brace=240.,Le_gusset=500.,stability_source='Teste: vínculos definidos externamente')
+    c=replace(demo(),Le_brace=240.,Le_gusset=500.,gusset_stability_mode='direct',stability_source='Teste: vínculos definidos externamente')
     direct=evaluate(c)
-    kl=replace(c,stability_mode='k_l',L_brace=200.,K_brace=1.2,L_gusset=250.,K_gusset=2.)
+    kl=replace(c,stability_mode='k_l',gusset_stability_mode='k_l',L_brace=200.,K_brace=1.2,L_gusset=250.,K_gusset=2.)
     calculated=evaluate(kl)
     assert [(q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in direct['checks']]==[
            (q['name'],q['case'],q['demand'],q['capacity'],q['utilization'],q['status']) for q in calculated['checks']]
@@ -143,7 +144,7 @@ def test_effective_length_modes_preserve_resistances_and_trace_selected_inputs()
     assert 'L = 250,00 mm; K = 2,000; Le = K × L = 500,00 mm' in content
 
 def test_geometry_lengths_follow_inputs_without_assuming_a_restraint():
-    c=replace(demo(),stability_mode='k_l',L_brace_source='cope',L_gusset_source='axis_to_first',
+    c=replace(demo(),stability_mode='k_l',gusset_stability_mode='k_l',L_brace_source='cope',L_gusset_source='axis_to_first',
               K_brace=1.2,K_gusset=2.,stability_source='Teste de medidas; fatores explícitos')
     g=geometry(c);dims=stability_geometry(g);data=stability_data(c,g)
     assert data['brace']['Le']==pytest.approx(1.2*(40+2*65+40+10))
@@ -180,3 +181,69 @@ def test_vector_drawing_tracks_bolt_grid_and_dimensions():
 @pytest.mark.parametrize('field,value',[('theta',0),('theta',90),('plate_t',float('nan')),('rows',1.5),('db',-1),('K_brace',float('nan')),('L_gusset',-1),('stability_mode','unknown')])
 def test_invalid_data_no_arithmetic_errors(field,value):
     r=evaluate(replace(demo(),**{field:value}));assert r['status']=='INVALID_INPUT' and r['errors']
+
+
+def test_automatic_gusset_length_has_independent_geometry_and_registered_source():
+    c=demo();g=geometry(c);value=stability_data(c)['gusset']
+    expected_L=40+(10+254*math.sin(math.radians(40))/2)/math.cos(math.radians(40))
+    assert value['K']==1.2
+    assert value['L']==pytest.approx(expected_L)
+    assert value['Le']==pytest.approx(1.2*expected_L)
+    assert 'Tabela 1' in value['source']
+    assert stability_data(replace(c,theta=60.))['gusset']['Le']>value['Le']
+    assert stability_data(replace(c,brace_end=60.))['gusset']['Le']==pytest.approx(value['Le']+24)
+    assert stability_data(replace(c,brace='W 200 x 15,0'))['gusset']['Le']<value['Le']
+    r=evaluate(c)
+    assert row(r,'Estabilidade em compressão','Compressão')['group']=='Gusset'
+    assert any('trecho recortado' in p for p in r['pending'])
+    direct=replace(c,gusset_stability_mode='direct',Le_gusset=value['Le'],stability_source='Fixture: same effective length')
+    assert row(evaluate(direct),'Estabilidade em compressão','Compressão')['capacity']==pytest.approx(row(r,'Estabilidade em compressão','Compressão')['capacity'])
+    doc=Document(io.BytesIO(report_docx(c,summary=True)))
+    assert len(doc.tables)==2
+    text=' '.join(cell.text for table_ in doc.tables for rw in table_.rows for cell in rw.cells)
+    assert 'K = 1,200' in text and 'Não é a altura vertical' in text and 'Tabela 1' in text
+
+
+def test_json_roundtrip_preserves_all_inputs_and_unfinished_drafts():
+    c=replace(demo(),project='Teste JSON — çã',tension_N=12345.678901234567,compression_N=45678.90123456789,
+        columns=1,gauge=91.5,threads=False,drilled=True,pretensioned=True,fw=415.,bolt='ASTM F3125 A490',
+        brace_steel='ASTM A36',column_steel='ASTM A36',plate_steel='ASTM A572 Gr.50',
+        Le_brace=321.25,Le_gusset=432.75,L_brace=111.25,L_gusset=222.5,K_brace=1.35,K_gusset=1.65,
+        stability_mode='k_l',gusset_stability_mode='auto',L_brace_source='after_last',L_gusset_source='axis_to_first',
+        column_end=450.,column_restrained=True,stability_source='Fonte de teste; ambos os modos preservados')
+    for case in [Case(),c,replace(c,gusset_stability_mode='direct'),replace(c,gusset_stability_mode='k_l'),replace(c,compression_N=0.)]:
+        assert read_project(project_json(case).encode())==case
+    saved=c.to_dict();saved['verification']={'status':'PASS'}
+    restored=Case.from_dict(saved)
+    assert restored==c
+    assert 'verification' not in restored.to_dict()
+
+
+@pytest.mark.parametrize('change',[
+    lambda d:d.update(connection_type='end_plate'),
+    lambda d:d.update(schema_version=2),
+    lambda d:d['units'].update(force='kN'),
+    lambda d:d['connection'].pop('K_gusset'),
+    lambda d:d['connection'].update(threads='false'),
+    lambda d:d['connection'].update(rows=True),
+    lambda d:d['connection'].update(rows=101),
+    lambda d:d['connection'].update(plate_t=-1),
+    lambda d:d['connection'].update(tension_N=float('nan')),
+    lambda d:d['connection'].update(stability_mode='inventado'),
+    lambda d:d['connection'].update(gusset_stability_mode='inventado'),
+    lambda d:d['connection'].update(db=19.1),
+    lambda d:d['connection'].update(brace='Perfil inexistente'),
+    lambda d:d['catalogue_profiles']['brace'].update(tw=99.),
+])
+def test_json_rejects_incompatible_or_incomplete_inputs(change):
+    saved=demo().to_dict();change(saved)
+    with pytest.raises(ValueError):Case.from_dict(saved)
+
+
+@pytest.mark.parametrize('raw',[b'{',b'[]',b'\xff',b'{"schema_version":1,"schema_version":1}',b'{"x":NaN}',b' '*1_000_001])
+def test_bad_json_preserves_current_project_and_calculation(raw):
+    from lro.w_brace_gusset_ui import import_project,signature
+    current=asdict(demo());state={'wwg_upload':io.BytesIO(raw),'wwg_draft':current,'wwg_calculated':signature(demo())}
+    import_project(state)
+    assert state['wwg_draft']==current and state['wwg_calculated']==signature(demo())
+    assert 'preservadas' in state['wwg_import_error']

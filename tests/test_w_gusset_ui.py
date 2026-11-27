@@ -27,7 +27,7 @@ def test_ui_calculates_and_exposes_both_word_versions():
     assert any('pendente' in x.value.lower() for x in app.warning)
     app.checkbox(key='wwg_threads').uncheck().run()
     assert not word_downloads(app)
-    assert [x.label for x in app.get('download_button')]==['Baixar desenho cotado SVG']
+    assert sorted(x.label for x in app.get('download_button'))==['Baixar desenho cotado SVG','Salvar projeto JSON']
     assert any('alterados' in x.value for x in app.info)
     app.button(key='wwg_calculate').click().run()
     assert len(word_downloads(app))==2
@@ -58,6 +58,7 @@ def test_k_l_auto_measurement_recalculation_and_draft_persistence():
     app=launch_example()
     app.number_input(key='wwg_Le_brace').set_value(125.).run()
     app.radio(key='wwg_stability_mode').set_value('k_l').run()
+    app.selectbox(key='wwg_gusset_stability_mode').select('k_l').run()
     app.selectbox(key='wwg_L_brace_source').select('cope').run()
     app.selectbox(key='wwg_L_gusset_source').select('axis_to_first').run()
     app.number_input(key='wwg_K_brace').set_value(1.2)
@@ -78,3 +79,50 @@ def test_k_l_auto_measurement_recalculation_and_draft_persistence():
     assert app.selectbox(key='wwg_L_brace_source').value=='cope'
     app.radio(key='wwg_stability_mode').set_value('direct').run()
     assert app.number_input(key='wwg_Le_brace').value==125.
+
+
+def test_json_import_restores_hidden_fields_and_invalidates_old_results():
+    app=launch_example()
+    from lro.w_brace_gusset import Case,demo,project_json
+    from dataclasses import replace,asdict
+    # Exercise the real import callback before rendering the actual form.
+    harness=AppTest.from_string("""
+import streamlit as st
+from io import BytesIO
+from lro.w_brace_gusset_ui import render,import_project
+from lro.w_brace_gusset import demo,project_json
+def upload_test():
+    import_project(st.session_state,BytesIO(st.session_state['_test_json']))
+st.button('Upload fixture',on_click=upload_test,key='test_upload')
+render()
+""",default_timeout=60)
+    c=replace(demo(),project='JSON fixture',tension_N=12345.678901234567,compression_N=0.,
+        columns=1,gauge=93.,Le_brace=240.,Le_gusset=500.,stability_mode='k_l',gusset_stability_mode='k_l',
+        L_brace_source='cope',L_gusset_source='axis_to_first',K_brace=1.2,K_gusset=1.4,
+        threads=False,drilled=True,pretensioned=True,stability_source='Fixture de importação')
+    harness.session_state['_test_json']=project_json(c).encode()
+    harness.run();harness.button(key='test_upload').click().run()
+    assert not harness.exception,[e.message for e in harness.exception]
+    assert harness.session_state['wwg_draft']==asdict(c)
+    assert harness.number_input(key='wwg_display_tension_N').value==c.tension_N/1000
+    assert not word_downloads(harness)
+    assert any(b.label=='Salvar projeto JSON' for b in harness.get('download_button'))
+    harness.button(key='wwg_calculate').click().run()
+    assert len(word_downloads(harness))==2
+    harness.session_state['_test_json']=b'{bad json'
+    harness.button(key='test_upload').click().run()
+    assert not harness.exception
+    assert harness.session_state['wwg_draft']==asdict(c)
+    assert len(word_downloads(harness))==2
+    harness.session_state['_test_json']=project_json(replace(c,compression_N=12345.)).encode()
+    harness.button(key='test_upload').click().run()
+    assert not harness.exception,[e.message for e in harness.exception]
+    assert not word_downloads(harness)
+    assert harness.selectbox(key='wwg_L_gusset_source').value=='axis_to_first'
+    assert harness.number_input(key='wwg_K_gusset').value==1.4
+    harness.selectbox(key='wwg_gusset_stability_mode').select('auto').run()
+    assert not harness.exception
+    assert any(m.label=='K do gusset' and m.value=='1,20' for m in harness.metric)
+    assert any('Não é a altura vertical' in i.value for i in harness.info)
+    harness.number_input(key='wwg_display_tension_N').set_value(20.).run()
+    assert harness.session_state['wwg_draft']['tension_N']==20000.

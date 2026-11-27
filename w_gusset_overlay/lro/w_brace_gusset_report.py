@@ -1,6 +1,6 @@
 """Fresh Word export. Summary has EXACTLY two editable native Word tables."""
 from io import BytesIO
-from .w_brace_gusset import evaluate,NBR,REVISION,GA1,GA2,GW2,END_AXIS_CRITERION,stability_data,stability_geometry
+from .w_brace_gusset import evaluate,NBR,REVISION,GA1,GA2,GW2,END_AXIS_CRITERION,stability_data,stability_geometry,GUSSET_LE_NOTE,AUTO_GUSSET_REFERENCE
 
 def status_text(r):
     if r['status']=='FAIL':return 'Há verificações que não atendem'+(' e verificações pendentes' if r['pending'] else '')
@@ -39,14 +39,15 @@ def input_rows(c,r):
       ('Coeficientes de resistência',f'γa1 = {fmt(GA1)}; γa2 = {fmt(GA2)}; γw2 = {fmt(GW2)}; sem fator adicional nos esforços'),
       ('Excentricidade física',f'e = (tw + tg)/2 = {fmt(g["lap_e"])} mm; efeito idealizado por critério do responsável técnico')]
     if c.compression_N>0:
+        rows.append(('O que é Le da faixa do gusset?',GUSSET_LE_NOTE))
         lengths=stability_data(c,g);dims=stability_geometry(g)
         for part,title in [('brace','Diagonal recortada'),('gusset','Faixa do gusset')]:
             item=lengths[part]
             value=('Le = '+fmt(item['Le'])+' mm; informado diretamente' if item['mode']=='direct' else
                    'L = '+fmt(item['L'])+' mm; K = '+fmt(item['K'],3)+'; Le = K × L = '+fmt(item['Le'])+' mm; '+item['source'])
             rows.append(('Estabilidade — '+title,value+('; pendente: valor não informado' if item['Le']<=0 else '')))
-        rows.append(('Medidas geométricas de referência',f'D total = {fmt(dims["D_total"])}; D livre = {fmt(dims["D_after_last"])}; G eixo = {fmt(dims["G_axis"])} mm. São cotas, não comprimentos efetivos automaticamente qualificados.'))
-        rows.append(('Vínculos e método de estabilidade',c.stability_source or 'Não informados; estabilidade pendente.'))
+        rows.append(('Medidas geométricas de referência',f'D total = {fmt(dims["D_total"])}; D livre = {fmt(dims["D_after_last"])}; G eixo = {fmt(dims["G_axis"])} mm. No modo automático do gusset, L = G eixo e Le = 1,20 × L.'))
+        rows.append(('Referência adicional de vínculos/método',c.stability_source or 'Não informada para diagonal/coluna e eventual modo manual do gusset.'))
     rows.append(('Critério de extremidade','Idealização estática adotada pelo responsável técnico por analogia a 6.1.8.2; efeito da excentricidade unilateral desprezado.'))
     rows.append(('Contenção local da coluna','Deslocamento relativo entre mesas impedido — declaração do projetista' if c.column_restrained else 'Não declarada'))
     if r['warnings']:rows.append(('Avisos de detalhamento','\n'.join(r['warnings'])))
@@ -139,7 +140,8 @@ def report_docx(c,summary=False):
         if c.compression_N>0:
             doc.add_paragraph('Comprimentos locais para a estabilidade em compressão','Heading 1')
             doc.add_picture(BytesIO(image_bytes(c,stability=True)),width=Inches(7.1))
-            doc.add_paragraph('Le = K × L. As cotas D total, D livre e G eixo identificam medidas da geometria atual; não definem automaticamente vínculos ou um fator K. O modo, a medida selecionada, o coeficiente e o Le efetivamente utilizado estão na tabela de entradas. A verificação global da diagonal permanece no Robot.')
+            doc.add_paragraph(GUSSET_LE_NOTE)
+            if c.gusset_stability_mode=='auto':doc.add_paragraph(AUTO_GUSSET_REFERENCE)
         doc.add_paragraph('Critérios e limites do modelo','Heading 1')
         for text in [
             'Parafusos por contato, um plano de corte. Fv,Rd = α Ab fub / γa2, com α = 0,45 para rosca no plano e 0,56 fora da rosca em parafusos de alta resistência. A307 mantém 0,45. Pressão de contato: mínimo entre 1,2 lc t fu e 2,4 db t fu, dividido por γa2. Considerada limitação de deformação do furo em serviço.',
@@ -147,7 +149,7 @@ def report_docx(c,summary=False):
             'Gusset: faixa nominal de dispersão de 30°, simétrica em relação ao eixo da diagonal e limitada pelo contorno físico. Este parâmetro é distinto dos 35° da borda superior. A faixa é limitada também pela projeção sobre a raiz soldada e recebe a força total. Método de largura efetiva complementar à NBR: Whitmore, conforme Dowswell, Engineering Journal, 2006, p. 92; resistências e coeficientes da NBR 8800.',
             'Soldas: grupo elástico de dois filetes verticais contínuos. Resultantes H = N cos θ e V = N sen θ. Momento real no plano relativo ao centro da raiz. A solicitação máxima por unidade de comprimento é comparada a 2 a × 0,6 fw / γw2; sem aumento direcional de resistência.',
             'Coluna: efeitos locais avaliados com envelope da intensidade normal na raiz. Escoamento local e enrugamento da alma; flexão da mesa quando aplicável. A distância à extremidade controla os ramos normativos. A dispensa de flambagem lateral da alma depende da declaração de contenção relativa entre mesas, com referência identificada; caso contrário, o estado-limite fica pendente. As ações globais concorrentes na coluna devem ser tratadas no Robot.',
-            'Compressão: usa faixa retangular equivalente, Le informado diretamente ou calculado de L e K explicitamente definidos pelo projetista, como maior comprimento efetivo de flexão, e menor Ne entre flexão e limite torsional sem contribuição de empenamento. χ conforme 5.3. Le não é obtido automaticamente das folgas de 10 mm nem presumido igual ao recorte. No modo K × L, somente a medida geométrica selecionada é atualizada automaticamente; o vínculo e K dependem do método registrado. Seu valor deve representar os vínculos efetivos e a geometria atual, conforme fonte/método informado pelo projetista. Sem esses dados, o estado-limite permanece pendente. Aplica-se a correção Le/r > 25 de 6.5.4(b), Errata 1:2025.',
+            'Compressão: faixa retangular equivalente e menor Ne entre flexão e limite torsional sem contribuição de empenamento. χ conforme 5.3; correção Le/r > 25 de 6.5.4(b), Errata 1:2025. O gusset pode usar K = 1,20 e L no eixo, calculado pela geometria para a tipologia de uma única borda apoiada. A diagonal recortada e o modo manual do gusset usam Le direto ou K × L explícitos, com a referência de vínculos/método. Le não é igual às folgas de 10 mm. O comprimento global da barra e os demais vínculos permanecem no Robot. Dados manuais ausentes mantêm somente a verificação correspondente pendente.',
             'Os esforços de entrada são preservados. Em cada sentido presente, adota-se para verificação no mínimo 45 kN conforme 6.1.5.2; o valor original continua registrado. Esforço zero não cria um caso fictício de 45 kN. A recomendação de resistência da ligação em função da resistência global da barra de 6.1.5.3 depende da avaliação do responsável técnico no modelo global.'
         ]:doc.add_paragraph(text)
         doc.add_paragraph(END_AXIS_CRITERION)

@@ -5,12 +5,28 @@ The ordinary static end-axis idealization was explicitly specified by the
 responsible designer on 2026-11-26, by analogy with NBR 6.1.8.2. It is recorded,
 not misrepresented as a W-specific prescriptive exemption or physical symmetry.
 """
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, fields
+import json
 import math
 from .models import profiles, STEELS, BOLTS
 
 FAMILY = 'Contraventamento W–gusset–coluna W'
-REVISION = 'WWG-R02'
+REVISION = 'WWG-R03'
+PROJECT_UNITS = {'force':'N', 'length':'mm', 'stress':'MPa', 'angle':'deg'}
+MAX_PROJECT_BYTES = 1_000_000
+AUTO_GUSSET_K = 1.2
+AUTO_GUSSET_REFERENCE = ('K = 1,20 para gusset apoiado em uma única borda; L no eixo da faixa, '
+    'da face da coluna à seção junto aos parafusos mais próximos da coluna. '
+    'Critério complementar: AISC Manual (1995), conforme Dowswell (2006), Tabela 1; '
+    'RISAConnection, Vertical Brace Connections, Compression Checks. Resistências pela NBR 8800. '
+    'Mantida a idealização estática da união unilateral declarada pelo responsável técnico.')
+GUSSET_LE_NOTE = ('Le da faixa do gusset é o comprimento efetivo usado para verificar a flambagem da faixa comprimida da chapa, '
+    'na direção da diagonal. A faixa é uma parte idealizada da chapa no modelo de cálculo. '
+    'Não é a altura vertical do gusset, o comprimento de sua borda nem o comprimento total da diagonal. '
+    'Le = K × L: L é o comprimento livre considerado no método e K representa os vínculos. '
+    'No croqui, G eixo mede da face da coluna à primeira posição de parafusos, ao longo do eixo da diagonal. '
+    'No modo automático desta tipologia, adota-se L = G eixo e K = 1,20, portanto Le = 1,20 × G eixo. '
+    'A medida acompanha os perfis, a inclinação e a posição dos parafusos. O modo manual fica nos ajustes avançados.')
 NBR = 'ABNT NBR 8800:2024 / Errata 1:2025'
 GA1, GA2, GW2, E, G = 1.10, 1.35, 1.35, 200000., 77000.
 HOLES = {12.7:14.2875,15.875:17.4625,19.05:20.6375,22.225:23.8125,25.4:28.575,
@@ -58,6 +74,77 @@ class Case:
     L_gusset: float = 0.
     K_brace: float = 0.
     K_gusset: float = 0.
+    gusset_stability_mode: str = 'auto'
+
+    def to_dict(self):
+        catalog=profiles()
+        return {'schema_version':1, 'app_version':REVISION,
+                'connection_type':'w_brace_gusset', 'units':dict(PROJECT_UNITS),
+                'connection':asdict(self),
+                'catalogue_profiles':{part:asdict(catalog[name]) if name else None
+                                      for part,name in [('brace',self.brace),('column',self.column)]}}
+
+    @staticmethod
+    def from_dict(data):
+        """Restore inputs, including unfinished drafts, without assuming missing data."""
+        if (not isinstance(data,dict) or data.get('connection_type')!='w_brace_gusset'
+                or type(data.get('schema_version')) is not int or data['schema_version']!=1):
+            raise ValueError('Selecione um projeto JSON da ligação W–gusset–coluna W (formato 1).')
+        if data.get('units')!=PROJECT_UNITS:
+            raise ValueError('Unidades do arquivo incompatíveis: esperado N, mm, MPa e graus.')
+        values=data.get('connection')
+        if not isinstance(values,dict):raise ValueError('O arquivo não contém as entradas da ligação.')
+        expected={f.name for f in fields(Case)}
+        missing=expected-set(values);unknown=set(values)-expected
+        if missing:raise ValueError('Entradas ausentes: '+', '.join(sorted(missing))+'.')
+        if unknown:raise ValueError('Entradas não reconhecidas: '+', '.join(sorted(unknown))+'.')
+        values=dict(values)
+        for f in fields(Case):
+            value=values[f.name]
+            if f.type is float:
+                if not valid_number(value) or value<0:
+                    raise ValueError(f'{f.name}: esperado número finito não negativo.')
+                values[f.name]=float(value)
+            elif type(value) is not f.type:
+                raise ValueError(f'{f.name}: tipo de entrada inválido.')
+        for key in ('rows','columns'):
+            if not 0<=values[key]<=100:raise ValueError(key+': esperado inteiro entre 0 e 100.')
+        catalog=profiles()
+        snapshots=data.get('catalogue_profiles')
+        if not isinstance(snapshots,dict) or set(snapshots)!={'brace','column'}:
+            raise ValueError('Propriedades dos perfis ausentes no arquivo.')
+        for part in ('brace','column'):
+            name=values[part]
+            if name and (name not in catalog or catalog[name].family!='W'):
+                raise ValueError('Perfil W não disponível no catálogo: '+name+'.')
+            if snapshots[part]!=(asdict(catalog[name]) if name else None):
+                raise ValueError('Propriedades do perfil diferem do catálogo atual: '+part+'.')
+        options={'db':[0.,*HOLES], 'bolt':['ASTM F3125 A325','ASTM F3125 A490'],
+                 'fw':[485.,415.], 'stability_mode':['direct','k_l'], 'gusset_stability_mode':['auto','direct','k_l'],
+                 'L_brace_source':['manual','cope','after_last'],
+                 'L_gusset_source':['manual','axis_to_first']}
+        for key in ('brace_steel','column_steel','plate_steel'):
+            options[key]=[k for k,s in STEELS.items() if (s.plate_allowed if key=='plate_steel' else s.rolled_allowed)]
+        for key,allowed in options.items():
+            if values[key] not in allowed:raise ValueError(key+': opção não disponível no formulário.')
+        return Case(**values)
+
+def project_json(c):
+    return json.dumps(c.to_dict(),ensure_ascii=False,indent=2,allow_nan=False)
+
+def read_project(raw):
+    if len(raw)>MAX_PROJECT_BYTES:raise ValueError('Projeto maior que 1 MB.')
+    def unique_keys(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:raise ValueError('Campo repetido no JSON: '+key+'.')
+            result[key]=value
+        return result
+    def invalid_constant(value):raise ValueError('Número inválido no JSON: '+value+'.')
+    try:
+        return Case.from_dict(json.loads(raw.decode('utf-8-sig'),object_pairs_hook=unique_keys,parse_constant=invalid_constant))
+    except (UnicodeError,json.JSONDecodeError,RecursionError) as exc:
+        raise ValueError('Arquivo JSON inválido ou ilegível.') from exc
 
 def demo():
     """Explicit, hypothetical UI example, never a project assumption."""
@@ -90,6 +177,7 @@ def input_errors(c):
     if valid_number(c.gauge) and isinstance(c.columns,int) and c.columns>1 and c.gauge<=0:
         errors.append('Espaçamento transversal deve ser positivo para mais de uma coluna.')
     if c.stability_mode not in ('direct','k_l'):errors.append('Modo de entrada da estabilidade não reconhecido.')
+    if c.gusset_stability_mode not in ('auto','direct','k_l'):errors.append('Modo de estabilidade do gusset não reconhecido.')
     if c.L_brace_source not in ('manual','cope','after_last'):errors.append('Referência de L da diagonal não reconhecida.')
     if c.L_gusset_source not in ('manual','axis_to_first'):errors.append('Referência de L do gusset não reconhecida.')
     return errors
@@ -155,17 +243,17 @@ def stability_geometry(g):
                 G_lower=distances[0],G_axis=distances[1],G_upper=distances[2])
 
 def stability_data(c,g=None):
-    """Resolve the current explicit Le input or a user-selected geometric L × K.
-
-    Geometry sources are measurements, not automatic effective-length methods.
-    The existing equivalent-strip resistance remains unchanged for the same Le.
-    """
+    """Resolve automatic one-edge gusset K=1.2 or explicit local Le inputs."""
     g=geometry(c) if g is None else g;dims=stability_geometry(g);out={}
     choices={'brace':{'cope':('D total — ponta até retorno das mesas',dims['D_total']),
                       'after_last':('D livre — último parafuso até retorno das mesas',dims['D_after_last'])},
              'gusset':{'axis_to_first':('G eixo — mesa da coluna até primeira posição de parafusos',dims['G_axis'])}}
     for part in ('brace','gusset'):
-        if c.stability_mode=='direct':
+        mode=c.stability_mode if part=='brace' else c.gusset_stability_mode
+        if mode=='auto':
+            L=dims['G_axis']
+            out[part]=dict(mode='auto',Le=AUTO_GUSSET_K*L,L=L,K=AUTO_GUSSET_K,source=AUTO_GUSSET_REFERENCE)
+        elif mode=='direct':
             out[part]=dict(mode='direct',Le=getattr(c,'Le_'+part),L=None,K=None,source='Le informado diretamente')
         else:
             source=getattr(c,'L_'+part+'_source')
@@ -322,12 +410,13 @@ def evaluate(c):
             if sign<0:
                 stability=out['details']['stability'][component];Le=stability['Le']
                 width=b['d'] if component=='brace' else g['width_gusset']
-                if Le>0 and width>0 and c.stability_source.strip():
+                if Le>0 and width>0 and (stability['mode']=='auto' or c.stability_source.strip()):
                     screen=buckling_screen(width,t,Le,mat.fy)
+                    if stability['mode']=='auto':screen['note']+=' '+AUTO_GUSSET_REFERENCE
                     screen.update(input_method=stability)
                     check(title,'Estabilidade em compressão',N,screen['capacity'],'N','5.3 / 6.5.4; faixa equivalente',label,screen['note'],extra={'buckling':screen})
                 else:
-                    pending(title,'Estabilidade em compressão do '+('trecho recortado' if component=='brace' else 'gusset')+': informar '+('Le' if c.stability_mode=='direct' else 'L e K positivos')+' e a referência dos vínculos/método.')
+                    pending(title,'Estabilidade em compressão do '+('trecho recortado' if component=='brace' else 'gusset')+': informar '+('Le' if stability['mode']=='direct' else 'L e K positivos')+' e a referência dos vínculos/método.')
         L=g['root_length'];yc=(g['root_y0']+g['root_y1'])/2
         H=sign*N*g['co'];V=sign*N*g['si'];M=sign*N*(g['ox']*g['si']+yc*g['co'])
         qx=[H/L+6*M/L**2,H/L-6*M/L**2];qy=V/L
