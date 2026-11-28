@@ -126,8 +126,26 @@ ser declarado como modelo, e não como propriedade medida no ensaio.
 O relatório original de Gomez, Deierlein e Kanvinde (2010), *Exposed Column
 Base Connections Subjected to Axial Compression and Flexure*, é citado pelo
 DG1. A busca na página do autor, AISC e arquivos disponíveis não localizou
-o texto completo desse relatório nesta etapa. Não confundir com os sete
+o PDF desse relatório nesta etapa. Não confundir com os sete
 ensaios de transferência de cortante publicados em 2011.
+
+### Complemento localizado na tese de Gomez (2010)
+
+Cópia textual pública de *Behavior and Design of Column Base Connections*,
+seção 5.2.1, páginas impressas 206–210:
+https://www.scribd.com/document/951368394/Gomez-IR-Kanvinde-AM-John-E-Bolander-Kenneth-J-Loh-Behavior-and-Design-of-Column-Base-Connections-UMI-3427370-2010
+
+Dados recuperados: embutimento 22 in; arruela enterrada e de nivelamento
+2,75 × 2,75 × 9/32 in; superior 2 × 2 × 7/32 in; furos das arruelas
+superior/de nivelamento 7/8 in. Graute rente à placa. Aperto manual + 1/8
+de volta, sem protensão especificada; porcas inferiores em contato.
+
+Tabela 5.6: concreto M4 = 4247 psi; M7 = 4394 psi. Divergem de 4,42 e
+4,93 ksi do ZIP. Ambos continuam sem validação numérica.
+
+Falta conferência visual: figura 5.3, página impressa 306 (pedestal), e
+figura 5.5, página 308 (montagem). Cotas não recuperadas pelo texto;
+não medir pela escala aparente.
 
 Fontes complementares efetivamente lidas:
 

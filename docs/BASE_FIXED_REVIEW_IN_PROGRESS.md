@@ -9,6 +9,8 @@ em `tools/base_benchmark.py`; 14 testes passaram, incluindo leitura do
 arquivo recebido. Isso não é uma simulação da base nem qualificação do
 motor. A pergunta sobre precedência de unidades está pendente. Faltam
 detalhes do aparato para reproduzir integralmente os ensaios por CFE.
+O texto da tese original esclareceu hastes e arruelas, mas trouxe conflitos
+de concreto nos casos 4/7; falta conferir visualmente a figura do pedestal.
 O pacote de produção e o Streamlit não foram alterados nesta etapa.
 
 27/11/2026. End plate rotulada R03 e end plate de momento R01 concluídas e
