@@ -1,0 +1,116 @@
+# Cascas e componentes — protótipo de desenvolvimento
+
+Autorizado pelo usuário em 28/11/2026. **Fora do pacote Streamlit; sem aprovação
+resistente.** O objetivo é obter solicitações confiáveis para as verificações
+dos componentes. Não se iniciou outra ligação da fila.
+
+## Implementação
+
+- Placa perfurada, perfil W, seis nervuras com os contornos confirmados e
+  arruelas em superfícies médias. Malha quadrilateral automática, espessuras
+  reais, validação dos jacobianos. Gmsh 4.15.2.
+- Flexão DKMQ e membrana de `PyniteFEA==3.2.0` (licença MIT). Solução esparsa
+  SciPy/SuperLU, escalonamento diagonal, sem tolerância resistente inventada.
+- O adaptador **altera a estabilização de drilling** do elemento: substitui
+  molas rotacionais ao solo por penalidade de rotação compatível com o giro
+  do campo de deslocamentos, Hughes–Brezzi. Integração 2x2 e gamma/G=0,001,
+  parâmetro numérico registrado; não é critério NBR. A opção original
+  `pynite_weak` fica apenas para diagnóstico. Seis movimentos rígidos,
+  trabalho virtual e equilíbrio de força/momento são testados.
+- Ligações soldadas por restrições cinemáticas com offsets geométricos;
+  elas preservam a posição real da face superior da placa e das mesas.
+  A rigidez individual da garganta ainda não é modelada.
+- Arruelas perfuradas com sobreposição soldada vinculada à placa. A força
+  axial do chumbador é distribuída na região de apoio da porca. Área
+  amostrada e centro da força são registrados. Porca rígida e haste sólida
+  não são reproduzidas pelo conector axial.
+- Molas axiais com E*A/L explícitos, escolhidas bilateral ou somente tração.
+  Não escolher a condição de compressão de um projeto pela configuração
+  sintética. A montagem real da porca/arruela define essa condição.
+- Contato unilateral: minimização da energia elástica por Newton com busca
+  de passo. Resultados incompletos não são aceitos. O contato não é uma
+  análise linear por superposição de N, M e V.
+- Cortante: opção **ideal sem deslizamento**, nas regiões comprimidas.
+  Faz referência à idealização de restrição no plano descrita pelo IDEA.
+  Não é um algoritmo de escorregamento local de Coulomb. O diagnóstico
+  informa V/(mu*C) com mu=0,45 do caso comparativo; isso não é aprovação.
+  Sem caminho de cortante explicitamente selecionado, V não é descartado.
+- Recuperação das forças das restrições, ações por componente e esforços
+  de membrana, flexão e cisalhamento nos pontos de Gauss, sem suavização
+  entre chapas. O nó comum entre duas soldas permanece identificado;
+  não é atribuído arbitrariamente a uma solda para aprová-la.
+
+## Duas representações do apoio examinadas
+
+`winkler`: coeficiente de compressão informado. O diagnóstico usa a Eq. 3.5
+de Hassan (2022), com conversões SI verificadas e **Aeff fixada na área bruta
+da placa somente para o diagnóstico**. Não equivale à área efetivamente
+comprimida durante levantamento. O graute e o deslocamento da extremidade
+enterrada da haste não aparecem nessa idealização inicial.
+
+`coupled`: bloco e graute elásticos com poucos elementos Hex8 e os vínculos
+exteriores do DG1 Apêndice D. Aço continua em cascas. A extremidade inferior
+do conector axial acompanha o deslocamento médio do concreto na área
+circular da haste; a pressão e o apoio tangencial são transmitidos ao
+graute por interpolação. O contato normal usa penalidade numérica explícita
+(`fator * E_graute / t_graute`), cuja penetração e sensibilidade são medidas.
+O bloco serve à transferência de esforços; não se dimensiona concreto armado.
+
+O Hex8 usa integração completa 2x2x2 e elasticidade isotrópica convencional;
+compressão uniforme, energia de deformação afim e movimentos rígidos têm
+testes independentes. A malha grosseira desse bloco precisa de refinamento
+para demonstrar as forças. Não é uma calibração forçada para coincidir com
+uma única força do modelo sólido.
+
+## Reprodução
+
+Instalar as dependências de `requirements.txt` em ambiente separado.
+
+```bash
+python -m tools.base_shell.diagnostic --case stiffened_nmv --mesh-size 10 \
+  --foundation coupled --foundation-size 30 --penalty-factor 1000 \
+  --output-dir /caminho/diagnostico
+python -m pytest -q tests/test_base_shell.py
+```
+
+Casos sintéticos: `tension`, `stiffened_nm`, `stiffened_nmv`. A geometria é a
+do teste compacto anterior, não uma base real nem um padrão para projetos.
+N=40 kN de compressão, M=3 kN.m e V=2 kN no caso NMV; tração de 40 kN no
+caso `tension`. NM tem V=0 explicitamente. Todos recebem ações já majoradas.
+
+Saídas: entradas/versões e malha em `model.json`, resultados e limitações em
+`result.json`, deslocamentos/ações nodais em `fields.npz`, esforços locais
+da placa em `plate_gauss.json`, ações de contorno das nervuras em
+`rib_actions.json`, progresso em `progress.json`. A execução apaga saídas
+antigas antes de começar. A solução anterior é reaproveitada nas mudanças
+de contato, mantendo o mesmo critério de equilíbrio.
+Uma sequência cíclica de estados de contato interrompe o diagnóstico;
+o histórico fica registrado como falha, sem aceitar forças parciais.
+
+## Limites para liberar no app
+
+A redução do tempo e a solução numérica não qualificam a resistência.
+Concluir a comparação das forças, os momentos/cortes da placa, as ações
+das nervuras/soldas e o domínio dos conectores. A referência sólida também
+continua diagnóstica, sem refinamento qualificado; não é uma verdade exata.
+Os ensaios recebidos permanecem disponíveis para a validação externa.
+Conservar cálculo analítico NBR para os detalhes cobertos pelo seu domínio.
+
+## Fontes rastreáveis
+
+- Pynite, placas e Quad3D DKMQ: https://pynite.readthedocs.io/en/stable/plate.html
+  e https://github.com/JWock82/Pynite . Dependência importada, não redistribuída.
+- Hughes & Brezzi (1989), *On drilling degrees of freedom*, DOI
+  https://doi.org/10.1016/0045-7825(89)90124-2 , formulação deslocamento/rotação.
+- R. Kouhia, Tampere University, *FEM advanced course, lecture 8*, seção de
+  drilling: https://webpages.tuni.fi/rakmek/fem_adv/slides/fem_adv_lect_08.pdf .
+- Hassan (2022), seção 3.3, páginas impressas 53–56 (PDF 61–64):
+  https://escholarship.org/content/qt3fz0b8mh/qt3fz0b8mh.pdf . As propriedades
+  elastoplásticas não governam os casos elásticos examinados nessa seção.
+- IDEA, cascas: https://www.ideastatica.com/support-center/plate-model-and-mesh-convergence
+- IDEA, apoio e transferência de cortante: https://www.ideastatica.com/support-center/concrete-block
+- AISC DG1 3ª ed., Apêndice D, arquivo fornecido, já identificado em
+  `docs/BASE_FIXED_DG1_ASSESSMENT.md`.
+
+Estas referências fundamentam o modelo complementar, sem importar
+automaticamente coeficientes de resistência ou limites plásticos para a NBR.

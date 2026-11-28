@@ -97,7 +97,7 @@ Fonte complementar original: Ahmad S. Hassan (2022), *Seismic Performance
 of Dissipative, Biaxially loaded and Embedded Column Base Connections*,
 dissertação, University of California, Davis.
 https://escholarship.org/uc/item/3fz0b8mh
-Capítulo 3, páginas impressas 53–56 / PDF 60–63: modelo de cascas MITC4,
+Capítulo 3, páginas impressas 53–56 / PDF 61–64: modelo de cascas MITC4,
 molas axiais e fundação equivalente calibrada; a expressão de rigidez depende
 de unidades. Não foi substituída por mola arbitrária E/t nem implementada
 como se fosse o modelo contínuo do Apêndice D. O texto separa a transferência

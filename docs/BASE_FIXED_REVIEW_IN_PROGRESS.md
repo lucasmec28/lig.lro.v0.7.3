@@ -1,5 +1,66 @@
 # Base W engastada — revisão em andamento
 
+## Motor de cascas autorizado — 28/11/2026
+
+Publicação: código e testes enviados ao ramo `codex/w-splice-biaxial-r01`,
+commit `74877e802b362d34fb128b9c2334b3dcd845ef26`, árvore
+`4bab4bab89d49745d23abdafa3bbd538c4975139`. Não houve implantação no Streamlit.
+A revisão automática bloqueou a atualização deste documento, mesmo após
+conferir seu texto anterior público e o registro de autorização. Motivo:
+autorização considerada insuficiente para publicar esta versão completa
+das notas e diagnósticos. Em 28/11/2026, o usuário respondeu "Autorizo" ao
+pedido explícito para publicar as notas técnicas, o README e o registro dos
+diagnósticos no mesmo ramo. Esta atualização reúne essa documentação,
+a fila e a correção de páginas da avaliação DG1. A autorização para publicar
+não equivale à validação estrutural nem à implantação no Streamlit.
+
+Após comparar confiabilidade e velocidade, o usuário autorizou a recomendação
+de manter o cálculo analítico no domínio NBR e desenvolver cascas/componentes
+para o conjunto enrijecido. Implementação em `tools/base_shell`, independente
+do pacote Streamlit. Aço em cascas, offsets físicos, seis nervuras, arruelas
+perfuradas, chumbadores axiais e contato unilateral. O apoio foi examinado
+como Winkler e como pequeno bloco/graute elástico; este último também move
+a extremidade enterrada do chumbador. Não se acrescentou dimensionamento
+de concreto armado nem se iniciou outra ligação.
+
+O adaptador usa DKMQ/membrana do Pynite 3.2.0 e substitui sua estabilização
+rotacional ao solo por penalidade de giro compatível Hughes–Brezzi. O motivo
+foi o momento artificial observado na formulação original. Movimentos
+rígidos, equilíbrio, flexão/cisalhamento analíticos, restrições com offsets,
+contato e apoio Hex8 têm testes independentes. **30 testes passaram** na
+suíte combinada de cascas e adaptador sólido; isso não qualifica resistências.
+
+Caso sintético N=40 kN, M=3 kN.m, V=2 kN, quatro chumbadores e seis nervuras:
+
+| Modelo diagnóstico | Tempo observado | Tração por barra | Compressão por barra |
+|---|---:|---:|---:|
+| Sólidos, meia geometria, malha grosseira | 351 s | 3,967 kN | 1,916 kN |
+| Cascas + bloco elástico, geometria inteira | 28 s | 3,969 kN (média) | 1,676 kN (média) |
+
+A segunda linha inclui 1904 cascas, 2724 nós totais e solução anterior
+reaproveitada entre estados de contato. Antes dessa otimização foram 62 s,
+com as mesmas forças. Os tempos não são promessa de desempenho no app.
+As malhas e idealizações das hastes não são idênticas; o modelo sólido
+também não tem refinamento qualificado. Tração difere aproximadamente
+0,05%, mas compressão difere -12,5%. Não declarar concordância global.
+
+O apoio Winkler com ponta da haste fixa produziu compressões muito maiores;
+isso identificou a influência da representação do apoio. A inclusão do
+bloco deformável não encerra a validação. No apoio refinado para 20 mm e
+na sensibilidade da penalidade apareceram ciclos de contato normal/tangencial.
+O algoritmo agora detecta repetição, interrompe e registra falha; não
+aceita forças parciais nem repete indefinidamente. O cortante deste
+diagnóstico usa aderência ideal nas regiões comprimidas, sem resolver
+escorregamento local de Coulomb.
+
+Forças locais de membrana, flexão e cisalhamento são recuperadas nos pontos
+de Gauss; ações de nervuras preservam os cantos compartilhados sem partilha
+arbitrária entre soldas. Faltam resolver os ciclos, conferir refinamento e
+ações por componente e confrontar os ensaios recebidos antes de integrar
+a aprovação resistente. Fontes, reprodução e limites em
+`tools/base_shell/README.md`; valores, versões e hashes em
+`BASE_SHELL_DIAGNOSTICS_20261128.json`. Nenhuma resistência nova foi liberada.
+
 ## Continuação de 28/11/2026 — levantamento e hastes
 
 O caminho numérico que concluiu usa C3D10, materiais elásticos, contato

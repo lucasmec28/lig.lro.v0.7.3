@@ -1,0 +1,691 @@
+{
+  "date": "2026-11-28",
+  "qualified_for_design": false,
+  "production_integrated": false,
+  "note": "Synthetic diagnostics; software tests and equilibrium are not resistance qualification. Solid reference is itself unqualified. Times are observed on this runtime, not app performance guarantees.",
+  "software_tests": {
+    "command": "python -m pytest -q tests/test_base_shell.py tests/test_base_cfe.py tests/test_base_cfe_results.py tests/test_base_cfe_forces.py tests/test_base_cfe_plate.py",
+    "passed": 30
+  },
+  "cases": {
+    "stiffened_nmv_spin_h6": {
+      "completed": true,
+      "qualified_for_design": false,
+      "drilling_formulation": "compatible_spin",
+      "drilling_ratio_G": 0.001,
+      "nodes": 5042,
+      "elements": 4504,
+      "independent_dofs": 25628,
+      "total_seconds": 21.330958168000507,
+      "wall_seconds": 25.48140168700047,
+      "drilling_energy_fraction": 9.192533697582038e-07,
+      "sticking_iterations": [
+        {
+          "iteration": 1,
+          "tangent_nodes": 691,
+          "normal_iterations": 5
+        },
+        {
+          "iteration": 2,
+          "tangent_nodes": 689,
+          "normal_iterations": 5
+        }
+      ],
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4107.885667281992,
+          "extension_mm": 0.011673211064214789
+        },
+        "A2": {
+          "force_on_shell_N": -4108.36504245319,
+          "extension_mm": 0.011674573285076218
+        },
+        "A3": {
+          "force_on_shell_N": 8164.815835589362,
+          "extension_mm": -0.023201623966408992
+        },
+        "A4": {
+          "force_on_shell_N": 8165.181237343057,
+          "extension_mm": -0.02320266231366098
+        }
+      },
+      "bed": {
+        "compression_N": 31886.25363680359,
+        "active_lumped_area_mm2": 14027.314479863699,
+        "tangential_reaction": [
+          -2000.0000000039267,
+          -5.823039828101173e-10,
+          0.0,
+          0.0,
+          0.0,
+          -1.4656507119070739e-07
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.1393843408218581,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.1685741221979903,
+        0.06575164779970893
+      ],
+      "physical_balance_residual": [
+        -3.924924385501072e-09,
+        -5.823039828101173e-10,
+        8.585629984736443e-10,
+        -1.6487363154737977e-06,
+        -1.9567087292671204e-06,
+        -1.4656450275651878e-07
+      ],
+      "numerical_equilibrium_checked": true,
+      "model_sha256": "18c3ac0a9bf4194e70dda62ab9745444a6fd02ade26d21c1ed2e47235140f823",
+      "result_sha256": "a683a6b5b8df00729a35b1e0db032cdd9adb31680b124e241551d4b36b035565",
+      "model_parameters": {
+        "mesh_size_mm": 6.0,
+        "shear_model": "ideal_sticking",
+        "bed_stiffness_N_mm3": 137.5799375588504,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      }
+    },
+    "stiffened_nmv_coupled_h10_f30": {
+      "completed": true,
+      "qualified_for_design": false,
+      "drilling_formulation": "compatible_spin",
+      "drilling_ratio_G": 0.001,
+      "nodes": 2724,
+      "elements": 1904,
+      "independent_dofs": 12550,
+      "total_seconds": 59.178521434001595,
+      "wall_seconds": 61.922318651999376,
+      "drilling_energy_fraction": 1.7736966583147835e-06,
+      "sticking_iterations": [
+        {
+          "iteration": 1,
+          "tangent_nodes": 105,
+          "normal_iterations": 11
+        },
+        {
+          "iteration": 2,
+          "tangent_nodes": 103,
+          "normal_iterations": 12
+        },
+        {
+          "iteration": 3,
+          "tangent_nodes": 107,
+          "normal_iterations": 11
+        },
+        {
+          "iteration": 4,
+          "tangent_nodes": 106,
+          "normal_iterations": 11
+        }
+      ],
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -3973.288099692156,
+          "extension_mm": 0.011290730649114615
+        },
+        "A2": {
+          "force_on_shell_N": -3965.547348467229,
+          "extension_mm": 0.0112687340722469
+        },
+        "A3": {
+          "force_on_shell_N": 1674.5629167461393,
+          "extension_mm": -0.004758537104178599
+        },
+        "A4": {
+          "force_on_shell_N": 1677.2969266796563,
+          "extension_mm": -0.004766306228635931
+        }
+      },
+      "bed": {
+        "compression_N": 44586.97560473565,
+        "active_lumped_area_mm2": 3657.254571075564,
+        "relative_displacement_range_mm": [
+          -2.493368626821455e-05,
+          0.018481229127866976
+        ],
+        "tangential_reaction": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.0996803300552279,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.1556057897612967,
+        0.06942163116791836
+      ],
+      "physical_balance_residual": [
+        6.9267116487026215e-09,
+        -4.6189541080821073e-10,
+        3.8853613659739494e-09,
+        -7.669268597965129e-07,
+        2.845190465450287e-06,
+        9.111090548685752e-08
+      ],
+      "numerical_equilibrium_checked": true,
+      "model_sha256": "f24b1240cdb7d254773f77e88fe4465bb19201b94d5529333f80eef605cb70a5",
+      "result_sha256": "3ffa502ef2f7de7989b740969a849a0cbc9ae9f3304d8efbbe60bf7d585101af",
+      "model_parameters": {
+        "mesh_size_mm": 10.0,
+        "shear_model": "ideal_sticking",
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 474,
+          "elements": 310,
+          "mesh_size_mm": 30.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      },
+      "reporting_note": "Original tangential_reaction includes both sides of an internal constraint and sums to zero; it is not steel-side shear. Corrected field appears in final run."
+    },
+    "stiffened_nmv_coupled_final_h10_f30": {
+      "completed": true,
+      "qualified_for_design": false,
+      "drilling_formulation": "compatible_spin",
+      "drilling_ratio_G": 0.001,
+      "nodes": 2724,
+      "elements": 1904,
+      "independent_dofs": 12550,
+      "total_seconds": 24.862359180999192,
+      "wall_seconds": 27.67111196300175,
+      "drilling_energy_fraction": 1.7736966583041109e-06,
+      "sticking_iterations": [
+        {
+          "iteration": 1,
+          "tangent_nodes": 105,
+          "normal_iterations": 6
+        },
+        {
+          "iteration": 2,
+          "tangent_nodes": 103,
+          "normal_iterations": 3
+        },
+        {
+          "iteration": 3,
+          "tangent_nodes": 107,
+          "normal_iterations": 3
+        },
+        {
+          "iteration": 4,
+          "tangent_nodes": 106,
+          "normal_iterations": 2
+        }
+      ],
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -3973.2880997031975,
+          "extension_mm": 0.011290730649145991
+        },
+        "A2": {
+          "force_on_shell_N": -3965.547348477628,
+          "extension_mm": 0.011268734072276451
+        },
+        "A3": {
+          "force_on_shell_N": 1674.562916747374,
+          "extension_mm": -0.004758537104182108
+        },
+        "A4": {
+          "force_on_shell_N": 1677.2969266807938,
+          "extension_mm": -0.004766306228639164
+        }
+      },
+      "bed": {
+        "compression_N": 44586.97560475234,
+        "active_lumped_area_mm2": 3657.254571075564,
+        "relative_displacement_range_mm": [
+          -2.493368626824491e-05,
+          0.018481229127914386
+        ],
+        "tangential_reaction_on_steel": [
+          -2000.000000004161,
+          -2.247944053124229e-10,
+          0.0,
+          0.0,
+          0.0,
+          1.5605110093019903e-07
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09968033005519059,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15560578976134004,
+        0.06942163116799616
+      ],
+      "physical_balance_residual": [
+        -4.189587343716994e-09,
+        -2.1727686316808104e-10,
+        1.1714291758835316e-09,
+        -8.482475095661357e-07,
+        -5.853362381458282e-07,
+        1.568598690937506e-07
+      ],
+      "numerical_equilibrium_checked": true,
+      "model_sha256": "41ca8201536d10254d83934175bf9eb0918c96409a1795de7b1a6f9da8d878f8",
+      "result_sha256": "7ccc35198a6f7bb2012a020365772aea1369c31a4b3fc379f0e4e834ddc7dc77",
+      "model_parameters": {
+        "mesh_size_mm": 10.0,
+        "shear_model": "ideal_sticking",
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 474,
+          "first_node": 2250,
+          "elements": 310,
+          "mesh_size_mm": 30.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      }
+    },
+    "stiffened_nmv_coupled_cycle_h10_f20": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Normal/tangential contact cycle detected; no completed result accepted",
+      "wall_seconds": 31.814623121001205,
+      "contact_history": [
+        {
+          "iteration": 1,
+          "tangent_nodes": 144,
+          "normal_iterations": 4
+        },
+        {
+          "iteration": 2,
+          "tangent_nodes": 138,
+          "normal_iterations": 3
+        },
+        {
+          "iteration": 3,
+          "tangent_nodes": 140,
+          "normal_iterations": 3
+        },
+        {
+          "iteration": 4,
+          "tangent_nodes": 138,
+          "normal_iterations": 3
+        },
+        {
+          "iteration": 5,
+          "tangent_nodes": 138,
+          "normal_iterations": 3
+        }
+      ],
+      "result_sha256": "44e83fea474b62a5ef6be0975c208961aa603f49f008128555b994a6f6fb8782",
+      "model_parameters": {
+        "mesh_size_mm": 10.0,
+        "shear_model": "ideal_sticking",
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      }
+    },
+    "stiffened_nmv_coupled_warm_h10_f20": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Normal/tangential contact states did not stabilize",
+      "result_sha256": "a3019f9b7427e6d15b1fad5210a09f7bfdf3647a85957d6de3107c426abb2edc",
+      "model_parameters": {
+        "mesh_size_mm": 10.0,
+        "shear_model": "ideal_sticking",
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      }
+    },
+    "stiffened_nmv_coupled_h10_f30_p10": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Normal/tangential contact states did not stabilize",
+      "result_sha256": "4356053d52948d5625140653f8d3a0040813dcdcf1b85fb4a40bb365f0bd5c03",
+      "model_parameters": {
+        "mesh_size_mm": 10.0,
+        "shear_model": "ideal_sticking",
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 474,
+          "first_node": 2250,
+          "elements": 310,
+          "mesh_size_mm": 30.0,
+          "contact_penalty_factor": 10.0,
+          "contact_penalty_N_mm3": 33000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        }
+      }
+    },
+    "stiffened_nmv_coupled_h6_f20": {
+      "completed": false,
+      "qualified_for_design": false,
+      "failure": "Interrupted long cold-start diagnostic after a smaller coupled case completed. No partial results accepted.",
+      "exit_code": 130,
+      "result_sha256": "5c7a18ec7d15713721f6e9ce8e12d4de616efec32ae30b052cf823d4bd2e519e"
+    }
+  },
+  "solid_references": {
+    "compact_stiffened_nmv_complete": {
+      "half_model": true,
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "4d85507f212a4e503a661eb45ae20ea861a1c91d796946227314ac22f09c178f",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999997,
+            0.0,
+            -20000.000000000007
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666677,
+            1500000.0000000002,
+            -10833.333333333347
+          ],
+          "loaded_area": 899.9999999999998,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 1.5,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "elapsed_seconds": 351.45720575999985,
+        "output_sha256": {
+          "dat": "5a3b7ec5212fe4fc71701525e8ceac914e34f0e7e078c91ba5fd30bb50154159",
+          "frd": "bb952253e5a0b66e50a24439b814437b6fbe39fab3f01d03f1e190954488a50f",
+          "sta": "3f1c2ea834accc2bc0f4740ef5d1c1c5f6f1b0b0e5461727db5c4ff7043accb0"
+        },
+        "normalized_equilibrium_error": 4.6685301646538416e-07
+      },
+      "diagnostics": {
+        "nodes": 27553,
+        "elements": 14601,
+        "mesh_factor": 1.5,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              30.255904000000008,
+              15.194422000000003,
+              -3967.409273
+            ],
+            "moment_Nmm": [
+              -118378.66980151933,
+              -260416.04457297592,
+              -1882.7847125639937
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -28.7823076,
+              -26.051942199999992,
+              1915.8565470000003
+            ],
+            "moment_Nmm": [
+              55471.186826078454,
+              -122525.02203744584,
+              -913.0841981677697
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -1001.4735964,
+            null,
+            22051.552726
+          ],
+          "moment_Nmm": [
+            null,
+            -1117058.9333895782,
+            null
+          ]
+        },
+        "top_uz_range_mm": [
+          -0.174465,
+          0.0871632
+        ],
+        "numerically_equilibrated": true
+      },
+      "file_sha256": {
+        "solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1",
+        "diagnostics.json": "baf75aa163148e2485c6f73055fbd38e1858a492b0cbd50d4bc89c4604fa02e5",
+        "interface_forces.json": "fd89bf04cbb395ce2b08c98f1799b4f21597095d8ffcdec0daf4fe436985fe4d"
+      }
+    },
+    "compact_stiffened_nm_reference": {
+      "half_model": true,
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "d20487f6940e2efb8747e402a0a3e3c0f9bc2b5d4f85bb8af531f7192b3d5a6c",
+        "load_equilibrium": {
+          "force": [
+            0.0,
+            0.0,
+            -20000.000000000004
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666677,
+            1500000.0000000005,
+            0.0
+          ],
+          "loaded_area": 899.9999999999998,
+          "top_moment": 3000000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 1.5,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "force_recovery_checked": true,
+        "elapsed_seconds": 324.034084253999,
+        "output_sha256": {
+          "dat": "6e028c1dfbfcbae77235f8c868a52086801c218f5af1f1a76bfeeb67c09d9623",
+          "frd": "2729e68b01ac89c4d94a1308b73e735b4fa2094281318f73af3ea43c46855da3",
+          "sta": "bc567e63cf2da1740697f74981e709591338945c44e623c489f75996df4cd61c"
+        },
+        "normalized_equilibrium_error": 8.855881891213357e-07
+      },
+      "diagnostics": {
+        "nodes": 27553,
+        "elements": 14601,
+        "mesh_factor": 1.5,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              32.400501199999994,
+              13.965519000000029,
+              -3861.623798
+            ],
+            "moment_Nmm": [
+              -115290.72462200558,
+              -253606.89618380222,
+              -1860.1949389980357
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -27.1270792,
+              -25.451332799999992,
+              1888.6986859999997
+            ],
+            "moment_Nmm": [
+              54702.144835377374,
+              -120799.20126088023,
+              -916.1294110585453
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -5.273421999999993,
+            null,
+            21972.925112
+          ],
+          "moment_Nmm": [
+            null,
+            -1125593.9025553176,
+            null
+          ]
+        },
+        "top_uz_range_mm": [
+          -0.193393,
+          0.105711
+        ],
+        "numerically_equilibrated": true
+      },
+      "file_sha256": {
+        "solver_result.json": "b32b52f7b10bc4301fccabc36a8e8c4c72043bb1b93fd6408ec88eb5968ebc0c",
+        "diagnostics.json": "5c438021ed0d110ca3886f8161607ec5c0b1579548dcf79fff41311abebb4007",
+        "interface_forces.json": "a1e7c26dcca1d1cbae06e4ccf88ca8d624e9264600843edf7409d30531a6b030"
+      }
+    }
+  },
+  "NMV_comparison": {
+    "shell_mean_traction_per_anchor_N": 3969.417724090413,
+    "solid_traction_per_anchor_N": 3967.409273,
+    "traction_difference_percent": 0.05062374341062714,
+    "shell_mean_compression_per_anchor_N": 1675.9299217140838,
+    "solid_compression_per_anchor_N": 1915.8565470000003,
+    "compression_difference_percent": -12.523204081308315,
+    "same_applied_loads": true,
+    "identical_discretization_or_rod_contact_idealization": false,
+    "not_external_validation": true
+  },
+  "remaining_evidence": [
+    "Resolve normal/tangential active-set cycling before refinement conclusions.",
+    "Compare plate section forces and rib/weld interface actions, not just axial anchor reactions.",
+    "Demonstrate connector/embedment idealization and compare received external benchmarks.",
+    "Connect only qualified component demands to existing resistance checks and exports."
+  ],
+  "implementation_sha256": {
+    "tools/base_shell/__init__.py": "67003470023d3f9060721e507bcbbf10d58c96f1f1d583e80196a2c38bdb45ae",
+    "tools/base_shell/diagnostic.py": "01931c6cf55f3fd01874c4ed3d7059ccb50f4af4090496ec175e8298e8c7cf95",
+    "tools/base_shell/foundation.py": "94793572fe3eacaec245e14e7e1000b6dbde6c0b5127a50fbbcda3b34581fc99",
+    "tools/base_shell/geometry.py": "c869cf7132cb15eeabaa6de07939002823b68421dd27aff4c311eaf0372ae42b",
+    "tools/base_shell/kernel.py": "c8839c2d72d522f1c83befe4e8c5095edcfc8962b8f56b9b0316c0ae82c079e7",
+    "tools/base_shell/recovery.py": "3a77155a56010a96f96d67517eed58b9987262b48b8ac1d06e41edc1fd10e49f",
+    "tests/test_base_shell.py": "ee5b79259c26b285edbc545b654d531fcac2c0fed2b07cfd1552ced6b892e876"
+  }
+}
