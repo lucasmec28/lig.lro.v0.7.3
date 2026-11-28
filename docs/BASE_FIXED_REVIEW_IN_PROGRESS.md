@@ -1,0 +1,162 @@
+# Base W engastada — revisão em andamento
+
+27/11/2026. End plate rotulada R03 e end plate de momento R01 concluídas e
+publicadas. Esta revisão ainda NÃO foi empacotada nem publicada no Streamlit.
+
+## Ordem após a emenda e o reboot
+
+1. Finalizar a base W engastada.
+2. Revisar chapa de cabeça engastada / end plate de momento.
+3. Duas talas para alma de coluna e de viga; planilha como referência auxiliar.
+4. Base W rotulada e demais famílias solicitadas.
+5. Aprofundar K do recorte W–gusset–W no fim da fila. O usuário adotou K=2,0
+   como hipótese de projeto; não é um K prescrito pela NBR.
+
+A emenda W N/M forte/V foi concluída antes desta retomada (árvore affd28a).
+O usuário autorizou avançar à próxima ligação assim que a anterior terminar,
+sem pedir autorização a cada etapa. Não iniciar outra família antes disso.
+
+## Geometria confirmada — sem dúvidas pendentes sobre as nervuras
+
+Fonte: esclarecimentos do usuário em 27/11/2026.
+- Seis nervuras no conjunto, três por mesa.
+- Duas no plano da alma: uma além da face externa de cada mesa.
+- Quatro paralelas às mesas: prolongamentos laterais da própria mesa,
+  uma em cada extremidade de cada mesa.
+- Quatro opções: nenhuma; alma; mesa; alma e mesa.
+- Espessura e altura independentes por família ativa.
+- Espessura sugerida: primeiro valor comercial estritamente maior que tw
+  para alma, ou tf para mesa. Sugestão editável, sem crédito resistente.
+- Largura automática até a extremidade da placa.
+- Um campo de trecho reto por família. O mesmo valor vale para o patamar
+  horizontal superior e para o patamar vertical da ponta. Usual: 20 mm.
+- Chumbadores: o usuário quer alternativas externas e entre as mesas.
+  Arranjos internos/mistos ainda exigem método de distribuição demonstrado.
+
+## Implementação local
+
+Pasta `base_plate_overlay/lro`, ainda ausente do builder/allowlist de produção.
+
+- 4/6/8 chumbadores externos, campo inteiro `external_anchor_count`.
+- B=(nb/2−1)a2+2a1; posições compartilhadas por equilíbrio, cone, desenho,
+  arruelas, interferências e relatórios. Resíduos de N/M usam nb/2 por linha.
+- Seis nervuras reais, planta/cortes e perfis cotados, larguras automáticas,
+  patamares comuns nas duas pontas. Entradas inativas preservadas.
+- Interface oferece espessura comercial sugerida sem sobrescrever valor
+  editado ao alterar o perfil. Importações legadas mantêm sua geometria.
+- Interferências calculadas com contornos reais de nervura, haste, furo e
+  arruela. Seis chumbadores externos têm barra central em cada linha: há
+  colisão verdadeira com a nervura central correspondente.
+- Avisos geométricos novos preservam os cálculos independentes e a
+  exportação. O aplicativo NÃO declara calculada a resistência das nervuras.
+- Assinaturas dos registros vinculadas às dimensões ativas das nervuras.
+- Word resumido: exatamente duas tabelas, dados/propriedades e verificações.
+  Completo: geometria, equações e componentes. Quantidades e soma das barras
+  adaptadas; removidas quebras manuais que causavam páginas vazias.
+- Flexão bruta da placa da chave sob cortante puro recebe todas as barras.
+- Adaptadores ACI adicionais e estados complementares da chave continuam
+  limitados a quatro barras quando aplicável, com pendência específica;
+  não se descarta o cálculo NBR nem o cone independente.
+
+## Validação concluída nesta etapa
+
+`python -m pytest -q tests/test_base_external_rows.py`: 65 testes passaram.
+Cobrem equilíbrio dos 12 exemplos em 4/6/8, reversão de M, tração analítica,
+cone e cortante com todas as barras, geometria das seis nervuras, colisão
+central verdadeira, assinaturas, importação, SVG e Word com duas tabelas.
+
+Comparação anterior dos 12 casos de quatro barras preservou resultados
+numéricos, geometria e IDs das verificações; identidade do resultado da
+placa da chave mudou pela extensão serializada, sem alterar resistências.
+AppTest sem exceções; alternar nenhuma/ambas preserva espessura editada.
+Croqui das seis nervuras e Word resumido conferidos visualmente.
+Documento completo compactado de 13 para 9 páginas no caso didático;
+páginas vazias removidas e as nove páginas conferidas visualmente.
+
+## Fontes e limites técnicos
+
+NBR fornecida: `06-NBR-8800-24-25.pdf`, páginas PDF 122–131, impressas
+100–109, seção 6.7. Fonte normativa, não o OCR auxiliar.
+- 6.7.1.1 admite outros métodos/configurações mediante 6.1.1.3.
+- 6.7.2.1: Tipo 1 com quatro a oito chumbadores; Tipo 2 com quatro.
+- Tipo 1: L=d+4a1; B=(nb/2−1)a2+2a1.
+- O modelo não qualifica automaticamente outros arranjos ou bases enrijecidas.
+
+AISC DG1, terceira edição (2024), seções 3.2.1 e 4.3.2, apêndice D:
+https://welovesteelconstruction.ssi-steel.com/wp-content/uploads/2024/10/Design_Guide_01__Base_Plate_and_Anchor_Rod_Design_3rd-Edition.pdf
+
+Bases enrijecidas exigem caminho de esforços estabelecido ou análise de
+linhas de plastificação; distribuição depende também da placa e das nervuras.
+Exemplo 4.7-7, de oito barras, é base com contraventamento/gusset, sem
+qualificação automática do detalhe atual. Errata AISC de 23/05/2025 conferida.
+
+SCI P207, seção 6.8: verificar esforços atraídos pelas nervuras, soldas,
+pressão e transferência; não define automaticamente a partilha do arranjo
+completo de seis nervuras. SCI P398, seção 5.5: componentes de bases.
+
+O candidato histórico `stiffened_base_kernels_candidate_20261017` compõe
+quatro chumbadores externos e duas nervuras alinhadas à alma. Usa faixas
+simétricas, modelos P207/P398/Bellei/DG1 e qualificações específicas. Não
+pode ser ativado silenciosamente para quatro nervuras laterais ou chumbadores
+internos. Ainda não foi incorporado ao módulo de produção desta revisão.
+
+## Pontos realmente pendentes
+
+1. Modelo demonstrado de distribuição/resistência do conjunto enrijecido,
+   inclusive nervuras, soldas, placa e receptores. Não inventar rateio igual.
+2. Modelo para chumbadores internos/mistos sob N/M, sem estender fórmulas
+   Tipo 1 ou Tipo 2 além de seu domínio.
+3. Concluir interface/MC do modelo resistente escolhido; empacotar, testar
+   integração e só então publicar/conferir no Streamlit.
+
+O usuário respondeu à pergunta de referência enviando o AISC DG1, 3ª edição.
+Leitura e aplicação registradas em `BASE_FIXED_DG1_ASSESSMENT.md`. O guia
+indica análise elástica com caminho estabelecido ou linhas de plastificação
+para bases enrijecidas e orienta o modelo local por MEF no Apêndice D; não
+contém um dimensionamento fechado do arranjo completo de seis nervuras.
+Não repetir a pergunta sobre possuir uma referência. Não há dúvida geométrica
+pendente. Falta definir o método local e validá-lo antes de dar crédito resistente.
+
+## Retomada de 27/11/2026 após o reboot
+
+Fontes recuperadas de `codex/base-fixed-review-20261127` (a7d1ef5) para o
+ramo atual `codex/w-splice-biaxial-r01`. O nome deste último é histórico;
+a emenda entregue tem escopo N/M forte/V.
+
+Interface isolada em `preview_base_fixed.py`:
+- Colunas de mesma largura: entradas à esquerda, desenho à direita.
+- Desenho acompanha a rolagem no desktop; no celular segue o fluxo normal.
+- Vistas ampliadas de planta/corte; conjunto, nervuras e ancoragem separados.
+- Texto de equilíbrio usa a quantidade real de barras por linha: 2, 3 ou 4.
+- Medidas editadas sobrevivem à desativação/reativação das nervuras.
+- Alterar entradas invalida o Word anterior. Resumido mantém duas tabelas.
+
+`base_local_geometry.py` prepara posições externas/internas/mistas, materiais
+elásticos explícitos, dados de malha e transporte estático das ações entre o
+topo numérico e a placa. Rejeita dados inválidos, colisões e JSON incompleto.
+Não expõe propriedades derivadas/resistentes do Tipo 1 para o modelo local.
+**Não gera malha, não resolve a base e não verifica suas resistências.**
+
+Validação desta retomada:
+- 96 testes de geometria, equilíbrio analítico, JSON, Word e interface passaram.
+- Desktop: painel sticky; celular: 390 px, sem transbordamento horizontal;
+  nenhuma exceção na interface.
+- CalculiX 2.24 executado nos exemplos oficiais `beam10p` (C3D10) e
+  `testmortar` (contato normal). Resultados conferem com referências do autor.
+  Procedimento em `tools/validate_base_solver.py`.
+  **Essa comparação não valida a base proposta.**
+
+## Pendências atuais
+
+A inclusão do motor local já foi autorizada. Não repetir essa pergunta.
+Falta implementar malha, conexões/contatos, solução e recuperação dos esforços,
+conferir casos de referência e refinamento e integrar ao cálculo NBR e à MC.
+
+DG1 D.6 recomenda comparação com ensaios. Foi solicitado ao usuário o arquivo
+`Benchmark Data (zip)` da AISC; download retornou HTTP 403. A pesquisa original
+de Hassan (2022), UC Davis, foi obtida como fonte complementar; ela não
+substitui automaticamente os dados brutos.
+
+ZIPs e carregador do Streamlit **não alterados nesta etapa**. Estes arquivos
+são revisão em andamento. Não declarar a base completa nem iniciar outra
+família antes de concluir seu modelo local.
