@@ -1,0 +1,151 @@
+"""CalculiX 2.24 deck, true mortar contact and consistent section loading."""
+from pathlib import Path
+import math
+import numpy as np
+
+# CCX tetrahedron face order. Only corners identify a face; mid-side nodes are
+# retained for integration and boundary conditions, never discarded.
+TET_FACES=((0,1,2),(0,3,1),(1,3,2),(2,3,0))
+
+
+def restored(model):
+    return ({int(k):np.asarray(v,dtype=float) for k,v in model['nodes'].items()},
+            {int(k):v for k,v in model['elements'].items()})
+
+
+def section_loads(model):
+    """Consistent quadratic nodal forces integrating the prescribed N, M, V.
+
+    Degree-three triangle integration is exact for N_i times linear traction.
+    The moment is transported from the plate top to the model top before any
+    distribution. The return includes equilibrium independently recomputed
+    from nodal forces and coordinates.
+    """
+    nodes,_=restored(model)
+    b=model['input']['base']['connection'];p=b['column']
+    d,bf,tw,tf=(p[n] for n in ('d','bf','tw','tf'))
+    area=2*bf*tf+(d-2*tf)*tw
+    iy=2*(bf*tf**3/12+bf*tf*((d-tf)/2)**2)+tw*(d-2*tf)**3/12
+    height=5*d
+    fx,fz,my=b['V'],-b['N'],b['M']-b['V']*height
+    loads={}
+    quadrature=[((1/3,1/3,1/3),-27/48),
+                ((.6,.2,.2),25/48),((.2,.6,.2),25/48),((.2,.2,.6),25/48)]
+    integrated_area=0.
+    for ids in model['faces']['COLUMN_TOP']:
+        xyz=np.array([nodes[n] for n in ids])
+        a=np.linalg.norm(np.cross(xyz[1]-xyz[0],xyz[2]-xyz[0]))/2
+        integrated_area+=a
+        for (l1,l2,l3),w in quadrature:
+            shape=np.array([l1*(2*l1-1),l2*(2*l2-1),l3*(2*l3-1),4*l1*l2,4*l2*l3,4*l3*l1])
+            x=float(shape@xyz[:,0])
+            traction=np.array([fx/area,0.,fz/area-my*x/iy])
+            for n,ni in zip(ids,shape):loads[n]=loads.get(n,np.zeros(3))+a*w*ni*traction
+    force=sum(loads.values(),start=np.zeros(3))
+    moment=sum((np.cross(nodes[n]-np.array([0.,0.,b['tp']]),v) for n,v in loads.items()),start=np.zeros(3))
+    fraction=.5 if model.get('symmetry_y') else 1.
+    target_f=fraction*np.array([b['V'],0.,-b['N']]);target_m=fraction*np.array([0.,b['M'],0.])
+    if not math.isclose(integrated_area,area*fraction,rel_tol=1e-9):
+        raise ValueError('A superfície carregada não corresponde à seção W informada.')
+    if not np.allclose(force,target_f,rtol=1e-9,atol=max(1.,np.linalg.norm(target_f))*1e-10):
+        raise ValueError('Forças nodais não equilibram a entrada.')
+    compared_m=moment.copy()
+    if model.get('symmetry_y'):compared_m[[0,2]]=0. # Antisymmetric moments cancel in mirrored half.
+    if not np.allclose(compared_m,target_m,rtol=1e-9,atol=max(1.,np.linalg.norm(target_m))*1e-9):
+        raise ValueError('Momentos nodais não equilibram a entrada.')
+    return loads,{'force':force.tolist(),'moment_at_plate_top':moment.tolist(),
+                  'loaded_area':integrated_area,'top_moment':my}
+
+
+def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
+    if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY'):
+        raise ValueError('Solver linear não reconhecido pelo adaptador.')
+    if contact_method not in ('mortar','penalty'):
+        raise ValueError('Método de contato não reconhecido pelo adaptador.')
+    contact_type='MORTAR' if contact_method=='mortar' else 'SURFACE TO SURFACE'
+    directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
+    nodes,elems=restored(model)
+    b=model['input']['base']['connection'];c=model['input']['local'];a=model['assembly']
+    anchors=sorted((n for n in model['sets'] if n.startswith('A') and n[1:].isdigit()),key=lambda n:int(n[1:]))
+    face_map={}
+    for eid,nn in elems.items():
+        for side,ii in enumerate(TET_FACES,1):
+            key=tuple(sorted(nn[j] for j in ii))
+            face_map.setdefault(key,[]).append((eid,side))
+    def surface_entries(name):
+        rows=[]
+        for nn in model['faces'][name]:
+            refs=face_map.get(tuple(sorted(nn[:3])),[])
+            if name=='PLATE_TOP' and len(refs)==2:
+                # Footprint of the welded column/ribs is not exposed contact.
+                continue
+            if len(refs)!=1:raise ValueError(name+': interface deve ser uma face externa única.')
+            rows.append(refs[0])
+        return rows
+    lines=['*HEADING','LRO base CFE development; N, mm, MPa; NOT qualified for design',
+           '*NODE,NSET=ALL_NODES']
+    lines.extend(f'{n},'+','.join(f'{v:.12g}' for v in xyz) for n,xyz in nodes.items())
+    lines.append('*ELEMENT,TYPE=C3D10,ELSET=ALL_ELEMENTS')
+    lines.extend(f'{eid},'+','.join(map(str,nn)) for eid,nn in elems.items())
+    def elset(name,ids):
+        lines.append('*ELSET,ELSET='+name)
+        for i in range(0,len(ids),16):lines.append(','.join(map(str,ids[i:i+16])))
+    for name,ids in model['sets'].items():elset(name,ids)
+    cement=set(model['sets']['GROUT'])|set(model['sets']['FOOTING'])
+    elset('STEEL',sorted(set(elems)-cement))
+    for name,prefix in (('STEEL','steel'),('FOOTING','concrete'),('GROUT','grout')):
+        lines.extend(['*MATERIAL,NAME='+name,'*ELASTIC',f'{c[prefix+"_E"]},{c[prefix+"_nu"]}',
+                      f'*SOLID SECTION,ELSET={name},MATERIAL={name}'])
+    for name in model['faces']:
+        if name=='FIXED' or name.startswith('SYMMETRY_'):continue
+        lines.append('*SURFACE,NAME='+name)
+        lines.extend(f'{eid},S{side}' for eid,side in surface_entries(name))
+    if not a['washer_welded']:
+        lines.append('*SURFACE,NAME=WASHERS_BOTTOM')
+        for name in anchors:
+            lines.extend(f'{eid},S{side}' for eid,side in surface_entries(name+'_WASHER_BOTTOM'))
+    fixed=sorted({n for nn in model['faces']['FIXED'] for n in nn})
+    lines.append('*NSET,NSET=FIXED')
+    for i in range(0,len(fixed),16):lines.append(','.join(map(str,fixed[i:i+16])))
+    lines.extend(['*BOUNDARY','FIXED,1,3'])
+    if model.get('symmetry_y'):
+        slave_nodes={n for name in anchors for face in model['faces'][name+'_BOTTOM'] for n in face}
+        sym=sorted({n for name,faces in model['faces'].items() if name.startswith('SYMMETRY_')
+                    for face in faces for n in face}-slave_nodes-set(fixed))
+        lines.append('*NSET,NSET=SYMMETRY')
+        for i in range(0,len(sym),16):lines.append(','.join(map(str,sym[i:i+16])))
+        lines.extend(['*BOUNDARY','SYMMETRY,2,2'])
+    for name in anchors:
+        lines.extend([f'*TIE,NAME={name}_ANCHORAGE,ADJUST=NO',f'{name}_BOTTOM,{name}_CONCRETE'])
+    lines.extend(['*CONTACT PAIR,INTERACTION=PLATE_GROUT,TYPE='+contact_type,
+                  'PLATE_BOTTOM,GROUT_TOP','*SURFACE INTERACTION,NAME=PLATE_GROUT'])
+    # No behavior card for mortar: exact normal hard contact. CCX's HARD
+    # penalty alternative is an approximation with its documented stiffness
+    # default; its penetration must be checked, not relabeled as exact contact.
+    if contact_method=='penalty':lines.append('*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=HARD')
+    lines.extend(['*FRICTION','0.45'])
+    if not a['washer_welded']:
+        lines.extend(['*CONTACT PAIR,INTERACTION=WASHER_PLATE,TYPE='+contact_type,
+                      'WASHERS_BOTTOM,PLATE_TOP'])
+        lines.append('*SURFACE INTERACTION,NAME=WASHER_PLATE')
+        if contact_method=='penalty':lines.append('*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=HARD')
+        if a['washer_friction']>0:lines.extend(['*FRICTION',str(a['washer_friction'])])
+    loads,balance=section_loads(model)
+    # User supplies already combined design actions from Robot. The artificial
+    # 5d loading segment must not introduce a second global P-delta moment.
+    # Contact remains nonlinear, but the elastic distribution uses nominal
+    # geometry (CCX *STEP documentation distinguishes these nonlinearities).
+    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver,'.25,1.,1e-6,.25','*CLOAD'])
+    for n,force in loads.items():
+        for dof,val in enumerate(force,1):
+            if abs(val)>1e-12:lines.append(f'{n},{dof},{val:.12g}')
+    lines.extend(['*NODE FILE,OUTPUT=3D,FREQUENCY=999','U,RF',
+                  '*EL FILE,OUTPUT=3D,FREQUENCY=999','S',
+                  '*NODE PRINT,NSET=FIXED,TOTALS=YES,FREQUENCY=999','RF',
+                  '*EL PRINT,ELSET=ALL_ELEMENTS,FREQUENCY=999','S',
+                  '*CONTACT FILE,FREQUENCY=999','CDIS,CSTR'])
+    for name in [*(n+'_BOTTOM' for n in anchors),'PLATE_BOTTOM','COLUMN_TOP']:
+        lines.extend([f'*SECTION PRINT,SURFACE={name},NAME={name},FREQUENCYF=999','SOF'])
+    lines.append('*END STEP')
+    (directory/'base.inp').write_text('\n'.join(lines)+'\n')
+    return balance
