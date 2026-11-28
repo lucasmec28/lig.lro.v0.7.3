@@ -1,6 +1,61 @@
 # Base W engastada — revisão em andamento
 
-## Atualização de 28/11/2026 — benchmark recebido
+## Continuação de 28/11/2026 — levantamento e hastes
+
+O caminho numérico que concluiu usa C3D10, materiais elásticos, contato
+mortar e pequenos deslocamentos. Os quatro incrementos de carga chegam
+a 100%. Não se atribui a solução a uma causa única comprovada dos problemas
+anteriores: formulação de contato, cinemática, tamanho de malha e tempo
+foram examinados em etapas distintas.
+
+O pequeno conjunto de diagnóstico `lift_patch.py` (7094 nós) concluiu em
+tração e em compressão com momento. A versão com simetria (3770 nós) também
+concluiu. São hastes retangulares e cabeças soldadas sintéticas, não a
+geometria de um projeto. A abertura e o contato coexistem no caso de momento.
+Forças e momento globais equilibraram as ações aplicadas. Os resultados
+nodais de abertura são diagnósticos: mortar impõe contato em sentido fraco;
+uma penetração nodal isolada não é uma verificação resistente.
+
+O caso sintético com W, hastes circulares e arruelas também concluiu:
+
+| Fator de malha | Nós | Elementos | Tração A2 (N) | Tração A4 (N) | Uz máximo no topo (mm) |
+|---|---:|---:|---:|---:|---:|
+| 2,5 — grosseira | 11615 | 6000 | 9997,536 | 10002,465 | 0,104378 |
+| 1,5 — grosseira | 26948 | 14164 | 10002,516 | 9997,484 | 0,106177 |
+| 1,0 — inicial | 59251 | 32660 | 9999,773 | 10000,227 | 0,107373 |
+
+São meia geometria e 20 kN aplicados; a base completa tem quatro barras e
+40 kN de tração. O contato está aberto nesse caso. Os fatores maiores que
+1 são apenas diagnósticos e não cumprem o tamanho inicial adotado a partir
+do DG1 D.5. Essa sequência ainda não é um estudo de refinamento abaixo da
+malha inicial, nem se adotou uma tolerância de aceitação resistente.
+
+A recuperação de forças das hastes utiliza as reações de seus vínculos,
+sem trocar silenciosamente por tensões nodais extrapoladas. O equilíbrio
+é conferido com as reações do bloco. A resultante do leito, quando obtida
+por equilíbrio do aço, recebe essa identificação explícita; a integração
+de pressões e a recuperação de momentos na placa ainda não estão prontas.
+
+O caso sintético com seis nervuras também concluiu sob N=40 kN (compressão),
+M=3 kN·m e V=2 kN: 27553 nós, 14601 elementos, malha diagnóstica fator 1,5.
+Foram quatro incrementos e aproximadamente 351 s. A primeira execução, com
+limite de 300 s, parou em 75%; a repetição manteve a mesma malha, cargas e
+critérios. A meia geometria equilibrou 20 kN, 1 kN e 1,5 kN·m.
+
+`forces.py` recupera forças nodais consistentes integrando as tensões nos
+pontos de Gauss. A regra/ordem foram conferidas no código oficial do solver
+2.24. Além do teste independente de trabalho virtual, as forças das duas
+hastes reproduziram RF com diferença relativa inferior a 3e-7; a resultante
+de apoio integrada diferiu do equilíbrio em menos de 0,001 N e 0,11 N·mm no
+plano analisado. Não atribuir forças de arestas compartilhadas a soldas
+individuais nem transformar essa conferência em aprovação das nervuras.
+
+Validação de software desta continuação: os sete testes anteriores do
+adaptador, três de leitura/resultantes e dois da integração passaram (12 no total).
+Foram preservados os resultados incompletos como falhas, sem aprová-los.
+A interface Streamlit e o pacote de produção permanecem inalterados.
+
+## Registro anterior de 28/11/2026 — benchmark recebido
 
 ### Publicação desta etapa
 
@@ -18,9 +73,9 @@ também a política de unidades do comparador, preservada até então no ramo
 local `codex/base-cfe-local-source-notes-20261128`.
 A autorização de publicação não equivale à validação do modelo estrutural.
 
-Nenhuma tentativa da base completa alcançou solução final aceita nesta
-etapa, inclusive o teste com pequenos deslocamentos, que atingiu seu limite
-de execução sem terminar o passo. Não usar saídas parciais como resultados.
+No registro inicial acima, nenhuma tentativa da base tinha concluído.
+A continuação de 28/11/2026 descrita a seguir superou essa etapa numérica.
+Isso não equivale à qualificação resistente nem à conclusão do aplicativo.
 
 ### Diagnóstico isolado do contato quadrático — 28/11/2026
 
@@ -219,7 +274,7 @@ jacobianos positivos. A primeira malha completa teve 277621 nós; a versão
 com simetria e malha ajustada teve aproximadamente 109461 nós. O caso
 compacto tem aproximadamente 59251 nós.
 
-A execução própria com contato ainda não foi validada. A tentativa maior
+Histórico das primeiras tentativas, antes dos diagnósticos abaixo: a tentativa maior
 com mortar foi encerrada pelo processo (retorno -9, sem saída final). A
 alternativa por penalidade com solver iterativo não convergiu; com solver
 direto chegou a iterar, mas ultrapassou o limite de execução antes de

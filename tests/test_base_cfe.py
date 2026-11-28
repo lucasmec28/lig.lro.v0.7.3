@@ -66,6 +66,7 @@ def test_stale_outputs_cannot_qualify_a_failed_solver(tmp_path,monkeypatch):
     exe=tmp_path/'ccx';exe.write_bytes(b'synthetic test executable')
     for ext in ('dat','frd','sta'):(tmp_path/('base.'+ext)).write_text('old completed output'*20)
     (tmp_path/'solver_result.json').write_text('{"completed":true}')
+    (tmp_path/'diagnostics.json').write_text('{"numerically_equilibrated":true}')
     def write(_model,d,**kwargs):
         (Path(d)/'base.inp').write_text('synthetic input')
         return {'force':[0.,0.,0.]}
@@ -77,5 +78,6 @@ def test_stale_outputs_cannot_qualify_a_failed_solver(tmp_path,monkeypatch):
     monkeypatch.setattr(run.subprocess,'run',fake_run)
     with pytest.raises(RuntimeError,match='incompleta'):run.solve({},tmp_path,exe)
     assert not (tmp_path/'base.dat').exists()
+    assert not (tmp_path/'diagnostics.json').exists()
     report=json.loads((tmp_path/'solver_result.json').read_text())
     assert report['completed'] is False and report['qualified_for_design'] is False

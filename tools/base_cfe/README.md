@@ -58,25 +58,70 @@ ao teste com atrito; o adaptador registra a opção usada e não aceita uma
 execução que não convergiu.
 
 As verificações de software (equilíbrio das cargas e rejeição de saída antiga)
-passaram. As malhas iniciais foram geradas e as interfaces inspecionadas nos
-dados. Os exemplos oficiais `beam10p` e `testmortar` reproduziram seus arquivos
-de referência. O teste próprio `contact_patch.py`, com C3D10 em compressão
-uniforme, concluiu tanto com mortar quanto por penalidade e reproduziu a
-reação e o deslocamento analíticos, incluindo a complacência da penalidade.
-Isso **não qualifica a base**: os testes do conjunto com chumbadores ainda
-não forneceram uma solução final validada. O teste isolado não abrange
-separação, ancoragem ou nervuras; sua finalidade é localizar a dificuldade
-numérica, sem criar verificações estruturais adicionais.
+passaram. Os exemplos oficiais `beam10p` e `testmortar` reproduziram seus
+arquivos de referência. Foram concluídos os seguintes diagnósticos próprios:
+
+- `contact_patch.py`: compressão uniforme com C3D10, resposta analítica
+  reproduzida por mortar e penalidade, incluindo a complacência da penalidade.
+- `lift_patch.py`: pequena placa com duas hastes retangulares e cabeças
+  soldadas, totalmente sintética. Tração, compressão com momento e a meia
+  geometria em tração concluíram com contato mortar. Forças e momento global
+  conferidos. Sem contato, o mesmo modelo atravessa o apoio; essa variante
+  é apenas um controle diagnóstico, nunca uma opção de dimensionamento.
+- `smoke.py --case tension`: W, placa perfurada, hastes circulares, arruelas,
+  graute e bloco, com geometria sintética. Três malhas concluíram com mortar
+  e pequenos deslocamentos: 11615, 26948 e 59251 nós. Na malha de 59251 nós,
+  a meia base recebe 20 kN e cada haste transmite aproximadamente 10 kN.
+
+- `smoke.py --case stiffened_nmv`: mesmo W sintético, seis nervuras,
+  N=40 kN de compressão, M=3 kN·m e V=2 kN. Na malha diagnóstica de fator
+  1,5 (27553 nós), os quatro incrementos concluíram em aproximadamente
+  351 s. O limite inicial de 300 s interrompeu o primeiro teste em 75%;
+  a repetição usou a mesma entrada e critérios, apenas com tempo suficiente.
+  Equilíbrio global conferido; resultado continua sem qualificação resistente.
+
+Os fatores de malha 2,5 e 1,5 são **grosseiros, exclusivamente diagnósticos**;
+o fator 1 usa o tamanho inicial do adaptador. Eles não constituem uma
+qualificação de convergência abaixo do tamanho inicial recomendado. O fator
+é registrado no modelo e na execução. Nenhuma tolerância resistente ou de
+aceitação do projeto foi escolhida pelo programa.
+
+`results.py` recupera reações e forças nas extremidades vinculadas das hastes,
+confere o equilíbrio global e registra deslocamentos e abertura do contato.
+`forces.py` integra as tensões dos pontos de Gauss de cada C3D10 para
+recuperar forças nodais consistentes por componente. A regra e a ordem dos
+pontos foram conferidas no código-fonte oficial do CalculiX 2.24 (gauss.f,
+shape10tet.f, resultsmech.f). Trabalho virtual, força e momento foram testados
+independentemente. No caso enrijecido, a integração reproduziu as reações
+nas hastes (diferenças relativas inferiores a 3e-7) e a ação de apoio obtida
+por equilíbrio (resíduo vertical inferior a 0,001 N; momento inferior a
+0,11 N·mm). Isso verifica a recuperação de resultantes; não dimensiona a
+placa, nervuras ou soldas. Forças em arestas compartilhadas não são atribuídas
+arbitrariamente a uma solda individual.
+
+A reação resultante do leito em `results.py` é identificada como **deduzida do equilíbrio**;
+não equivale a uma integração independente das pressões. O campo RF do
+CalculiX não contém as forças de contato mortar. Não usar esse campo na
+superfície da placa para afirmar pressão nula. `SECTION PRINT` extrapola e
+promedia tensões; sua resultante não substitui silenciosamente a reação da
+haste. Em meia geometria, apenas Fx, Fz e My são reportados para o leito;
+as componentes antissimétricas exigiriam incluir as ações no corte.
 
 ```bash
 python -m tools.base_cfe.contact_patch --executable /caminho/ccx_2.24 \
-  --output-dir /caminho/diagnostico --library-dir /caminho/bibliotecas
+  --output-dir /caminho/compressao --library-dir /caminho/bibliotecas
+python -m tools.base_cfe.lift_patch --case rocking --executable /caminho/ccx_2.24 \
+  --output-dir /caminho/levantamento --library-dir /caminho/bibliotecas
+python -m tools.base_cfe.smoke --case stiffened_nmv --mesh-factor 1.5 \
+  --output-dir /caminho/base --executable /caminho/ccx_2.24 \
+  --library-dir /caminho/bibliotecas --timeout 600
 ```
 
-Faltam concluir a solução do conjunto, recuperar/conferir esforços e
-comparar resultados com refinamento e referências. Só então integrar às
-verificações existentes, à interface, ao JSON e às duas tabelas do Word
-resumido. Não anunciar a base como concluída nem iniciar outra família.
+**Isto ainda não qualifica a base.** Faltam recuperar/conferir as ações nos
+componentes enrijecidos, comparar com refinamento e referências e integrar
+às verificações existentes. Interface, JSON e Word resumido com duas tabelas
+continuam dependendo dessa conclusão. O adaptador não está no pacote
+Streamlit; não anunciar a base completa nem iniciar outra família.
 
 ## Fontes
 

@@ -1,0 +1,1922 @@
+{
+  "date": "2026-11-28",
+  "qualified_for_design": false,
+  "note": "Synthetic diagnostics only. No benchmark validation or production integration claimed.",
+  "fine_stiffened_case": "running; no partial results accepted",
+  "cases": {
+    "compact_coarse_mortar": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "548bace2e42c8a612536e8cf808c7af5465eb00b3a17049af5b2ea212ec0f25b",
+        "load_equilibrium": {
+          "force": [
+            0.0,
+            0.0,
+            20000.0
+          ],
+          "moment_at_plate_top": [
+            216666.66666666663,
+            3.6834535421803594e-11,
+            0.0
+          ],
+          "loaded_area": 900.0000000000001,
+          "top_moment": 0.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "output_sha256": {
+          "dat": "2c064bd793087855648e9cc1a575aac00a16029f386359cc1bb986699e0b4b32",
+          "frd": "e38cab9b6aae522badf46036c5669e830403539f9212c4b979e553083a5328c7",
+          "sta": "ecf498eb7ec4f1c5cce2efbec507b07b524e5e0f794ef30241c187d4fb26e79d"
+        }
+      },
+      "seconds_reported_by_solver": 19.065664,
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 11615,
+        "elements": 6000,
+        "mesh_factor": 2.5,
+        "support": {
+          "force_N": [
+            6.000000041694875e-05,
+            1000.9523658999998,
+            -19999.999553499998
+          ],
+          "moment_Nmm": [
+            -478684.4789600299,
+            -0.023240803418957512,
+            4844.176817068972
+          ]
+        },
+        "balance_residual": [
+          6.000000041694875e-05,
+          1000.9523658999998,
+          0.0004465000019990839,
+          -478684.4789600299,
+          -0.023240803418957512,
+          4844.176817068972
+        ],
+        "normalized_equilibrium_error": 2.2325000099954195e-08,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              -116.57856999999996,
+              15.883560000000145,
+              -9997.536
+            ],
+            "moment_Nmm": [
+              -298516.53927547164,
+              -638707.0945176608,
+              2460.668426297252
+            ]
+          },
+          "A4": {
+            "force_N": [
+              116.58077999999999,
+              24.434160000000034,
+              -10002.465000000002
+            ],
+            "moment_Nmm": [
+              -298480.0787879233,
+              638706.9333162644,
+              -1933.2198242002032
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -0.002210000000033574,
+            null,
+            0.0010000000038417056
+          ],
+          "moment_Nmm": [
+            null,
+            0.16120139637496322,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          0.018556472,
+          0.063742913
+        ],
+        "top_uz_range_mm": [
+          0.104301,
+          0.104378
+        ]
+      },
+      "input": {
+        "connection_type": "base_fixed_local_cfe",
+        "schema": 1,
+        "base": {
+          "schema_version": 2,
+          "app_version": "0.9.44-beam-on-beam-partial-dev",
+          "connection_type": "base_plate_fixed",
+          "connection": {
+            "column": {
+              "name": "Synthetic compact I",
+              "family": "Soldado",
+              "mass": 1.0,
+              "d": 80.0,
+              "bf": 60.0,
+              "tw": 10.0,
+              "tf": 10.0,
+              "clear": 60.0,
+              "area": 1800.0,
+              "source": "Seção informada pelo usuário"
+            },
+            "project": "Synthetic solver integration only",
+            "plate_steel": "ASTM A36",
+            "tp": 25.0,
+            "db": 19.05,
+            "a1": 40.0,
+            "a2": 180.0,
+            "external_anchor_count": 4,
+            "fck": 30.0,
+            "grout_fck": 60.0,
+            "grout_t": 10.0,
+            "N": -40000.0,
+            "M": 0.0,
+            "V": 0.0,
+            "shear_path": "friction",
+            "external_shear_rd": 0.0,
+            "external_shear_ref": "",
+            "notes": "",
+            "lug_bh": 100.0,
+            "lug_bv": 100.0,
+            "lug_t": 19.05,
+            "lug_steel": "ASTM A36",
+            "external_shape": "other",
+            "anchor_shear_rd": 0.0,
+            "anchor_shear_ref": "",
+            "anchor_shear_confirmation": "",
+            "anchor_shear_model": "external",
+            "anchor_washer_t": 8.0,
+            "anchor_washer_side": 40.0,
+            "base_fixity": "fixed",
+            "anchor_type": "unspecified",
+            "cone_model": "off",
+            "cone_subset_envelope": false,
+            "hef": 80.0,
+            "anchor_projection_above_plate": 0.0,
+            "block_xmin": -100.0,
+            "block_xmax": 100.0,
+            "block_ymin": -90.0,
+            "block_ymax": 90.0,
+            "block_h": 120.0,
+            "anchor_head_width": 65.0,
+            "anchor_head_length": 65.0,
+            "anchor_head_t": 30.0,
+            "anchor_bearing_t": 10.0,
+            "anchor_nut_t": 12.0,
+            "anchor_bottom_cover": 50.0,
+            "anchor_head_hole": 22.0,
+            "anchor_nut_bearing_area": 300.0,
+            "anchor_detail_ref": "",
+            "anchor_detail_confirmed": false,
+            "weld_web_type": "unspecified",
+            "weld_flange_type": "unspecified",
+            "weld_web_measure": "leg",
+            "weld_flange_measure": "leg",
+            "weld_web_size": 6.0,
+            "weld_flange_size": 6.0,
+            "stiffener_detail": "none",
+            "stiffener_length": 60.0,
+            "stiffener_height": 120.0,
+            "stiffener_t": 8.0,
+            "stiffener_flat": 20.0,
+            "flange_stiffener_t": 0.0,
+            "flange_stiffener_height": 0.0,
+            "flange_stiffener_flat": 20.0,
+            "active_key": {
+              "method": "active_plate_strips_v1",
+              "orientation": "normal_x",
+              "continuous": false,
+              "concrete_filled": false,
+              "contact_full_depth": true,
+              "H": 100.0,
+              "b": 240.0,
+              "t": 25.0,
+              "secondary_length": 200.0,
+              "secondary_t": 10.0,
+              "cross_exclusion_positive": 20.0,
+              "cross_exclusion_negative": 20.0,
+              "d": 200.0,
+              "bf": 200.0,
+              "tw": 10.0,
+              "tf": 25.0,
+              "product": "rolled",
+              "radius": null,
+              "junction_exclusion": 30.0,
+              "geometry_ref": "",
+              "steel": "ASTM A36",
+              "sharing": "unknown_envelope",
+              "alpha_min": 0.0,
+              "alpha_max": 1.0,
+              "share_ref": "",
+              "share_signs": "both",
+              "contact_intervals": {},
+              "weld_geometry": {}
+            },
+            "upper_washer": {
+              "model": "off",
+              "layout": "unspecified",
+              "leg": 0.0,
+              "steel": "unspecified",
+              "process": "unspecified",
+              "base_hole": 0.0,
+              "centered": false
+            },
+            "single_key_weld": {
+              "model": "off",
+              "weld_type": "fillet",
+              "layout": "two_equal_continuous",
+              "measure": "leg",
+              "size": 8.0,
+              "real_length": 100.0,
+              "effective_length": 100.0,
+              "process": "smaw_e7018",
+              "single_pass_confirmed": false,
+              "execution_ref": "",
+              "detail_confirmed": false,
+              "qualification_signature": ""
+            },
+            "single_key_concrete": {
+              "model": "off",
+              "rod_restraint": "unknown",
+              "restraint_ref": "",
+              "filled_detail_ref": "",
+              "filled_detail_confirmed": false,
+              "vent_detail_ref": "",
+              "vents_confirmed": false,
+              "force_model_ref": "",
+              "force_model_confirmed": false,
+              "compression_policy": "no_gain",
+              "qualification_signature": ""
+            },
+            "concrete_components": {
+              "model": "off",
+              "bearing_area": 0.0,
+              "bearing_area_ref": "",
+              "bearing_confirmation": "",
+              "mechanical_resistance": 0.0,
+              "mechanical_ref": "",
+              "distribution_ref": "",
+              "distribution_confirmation": "",
+              "force_a1": 0.0,
+              "force_a2": 0.0,
+              "force_a3": 0.0,
+              "force_a4": 0.0,
+              "parallel_model": "pending",
+              "optional_envelope": false,
+              "area_tension": 0.0,
+              "area_shear": 0.0,
+              "steel_area_ref": "",
+              "ductile": false,
+              "ductility_ref": ""
+            },
+            "column_weld": {
+              "model": "off",
+              "column_steel": "unspecified",
+              "process": "unspecified",
+              "web_length": 0.0,
+              "procedure_ref": "",
+              "detail_confirmed": false,
+              "cjp_detail": "unspecified",
+              "cjp_charpy_confirmed": false,
+              "base_charpy_confirmed": false,
+              "inspection_ref": "",
+              "flange_length": 0.0,
+              "flange_effective_length": 0.0,
+              "web_effective_length": 0.0,
+              "qualification_method": "unspecified",
+              "transfer_ref": "",
+              "allocation_basis": "",
+              "effective_length_basis": "",
+              "execution_ref": "",
+              "qualification_signature": "",
+              "normal_transfer": "welded",
+              "bearing_area": 0.0,
+              "bearing_ref": "",
+              "bearing_basis": ""
+            },
+            "direct_shear": {
+              "model": "off",
+              "material_name": "",
+              "material_basis": "unspecified",
+              "material_specification": "",
+              "material_reference": "",
+              "material_quality_reference": "",
+              "material_protocol": "",
+              "ductility_reference": "",
+              "certification_reference": "",
+              "supplementary_application_accepted": false,
+              "fy": 0.0,
+              "fu": 0.0,
+              "thread_area": 0.0,
+              "thread_standard": "metric",
+              "thread_tpi": 0.0,
+              "thread_area_source": "documented",
+              "thread_manufacture": "unspecified",
+              "thread_compliance": "unspecified",
+              "thread_reference": "",
+              "hole_diameter": 0.0,
+              "hole_kind": "unspecified",
+              "hole_basis": "en_normal_nominal",
+              "normal_hole_tolerance_verified": false,
+              "execution_reference": "",
+              "grout_complete": false,
+              "grout_cured": false,
+              "no_free_standoff": false,
+              "grout_reference": "",
+              "service_slip_requirement": "ordinary_bearing",
+              "service_total_limit": 0.0,
+              "plate_transfer_complete": false,
+              "plate_transfer_reference": "",
+              "static_loading": false,
+              "torsion_z": 0.0
+            }
+          },
+          "fixed_assumptions": [
+            "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+            "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+            "Aço dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura à tração do aço; na rota nativa de arruelas soldadas, também o cortante com a tração individual simultânea. Arruelas especiais em aço fy=345 MPa.",
+            "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+            "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+            "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+            "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+            "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+            "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+            "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+            "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito."
+          ]
+        },
+        "local": {
+          "plate_length": 180.0,
+          "plate_width": 140.0,
+          "anchor_layout": "external",
+          "external_per_row": 2,
+          "external_offset": 65.0,
+          "external_pitch": 60.0,
+          "internal_rows": 2,
+          "internal_pitch": 160.0,
+          "internal_gauge": 130.0,
+          "rod_pitch_diameter": 17.0,
+          "steel_E": 200000.0,
+          "steel_nu": 0.3,
+          "concrete_E": 27000.0,
+          "concrete_nu": 0.2,
+          "grout_E": 33000.0,
+          "grout_nu": 0.2,
+          "mesh_size": 40.0,
+          "convergence_percent": 5.0
+        }
+      },
+      "assembly": {
+        "plate_hole": 33.0,
+        "washer_hole": 20.55,
+        "nut_bearing_area": 300.0,
+        "nut_height": 12.0,
+        "washer_welded": true,
+        "washer_friction": 0.0,
+        "grout_length": 180.0,
+        "grout_width": 140.0
+      }
+    },
+    "compact_medium_mortar": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "9b4c2fe7a217b7c025e8cecbb871cae1a9d11dafa109dcf2d202ae57d33b26c0",
+        "load_equilibrium": {
+          "force": [
+            0.0,
+            0.0,
+            19999.999999999993
+          ],
+          "moment_at_plate_top": [
+            216666.6666666668,
+            -1.014086592476815e-10,
+            0.0
+          ],
+          "loaded_area": 899.9999999999997,
+          "top_moment": 0.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "output_sha256": {
+          "dat": "c81f3bd42f4c81a22b9307f799949784c105e27f470e519dab09b12ff461dc98",
+          "frd": "5907d9f99612eab150eb83c631305f7323ba4dab76e9f2b569768c1d63302bf2",
+          "sta": "ecf498eb7ec4f1c5cce2efbec507b07b524e5e0f794ef30241c187d4fb26e79d"
+        }
+      },
+      "seconds_reported_by_solver": 87.834053,
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 26948,
+        "elements": 14164,
+        "mesh_factor": 1.5,
+        "support": {
+          "force_N": [
+            -5.090000032481612e-05,
+            1354.9160773999995,
+            -20000.000343100015
+          ],
+          "moment_Nmm": [
+            -421561.0780146888,
+            0.022368323639966547,
+            -6776.733825450385
+          ]
+        },
+        "balance_residual": [
+          -5.090000032481612e-05,
+          1354.9160773999995,
+          -0.000343100015015807,
+          -421561.0780146888,
+          0.022368323639966547,
+          -6776.733825450385
+        ],
+        "normalized_equilibrium_error": 1.715500075079035e-08,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              -122.59233139999999,
+              36.30756699999999,
+              -10002.515538000001
+            ],
+            "moment_Nmm": [
+              -298121.0871171028,
+              -638525.9208586509,
+              1332.0465046272839
+            ]
+          },
+          "A4": {
+            "force_N": [
+              122.59371189999999,
+              26.870975999999878,
+              -9997.4836
+            ],
+            "moment_Nmm": [
+              -298251.0838884165,
+              638525.704825,
+              -1918.9350451773275
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -0.001380499999996232,
+            null,
+            -0.000862000000779517
+          ],
+          "moment_Nmm": [
+            null,
+            0.21603365091141313,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          0.019362362,
+          0.06549092100000001
+        ],
+        "top_uz_range_mm": [
+          0.105969,
+          0.106177
+        ]
+      },
+      "input": {
+        "connection_type": "base_fixed_local_cfe",
+        "schema": 1,
+        "base": {
+          "schema_version": 2,
+          "app_version": "0.9.44-beam-on-beam-partial-dev",
+          "connection_type": "base_plate_fixed",
+          "connection": {
+            "column": {
+              "name": "Synthetic compact I",
+              "family": "Soldado",
+              "mass": 1.0,
+              "d": 80.0,
+              "bf": 60.0,
+              "tw": 10.0,
+              "tf": 10.0,
+              "clear": 60.0,
+              "area": 1800.0,
+              "source": "Seção informada pelo usuário"
+            },
+            "project": "Synthetic solver integration only",
+            "plate_steel": "ASTM A36",
+            "tp": 25.0,
+            "db": 19.05,
+            "a1": 40.0,
+            "a2": 180.0,
+            "external_anchor_count": 4,
+            "fck": 30.0,
+            "grout_fck": 60.0,
+            "grout_t": 10.0,
+            "N": -40000.0,
+            "M": 0.0,
+            "V": 0.0,
+            "shear_path": "friction",
+            "external_shear_rd": 0.0,
+            "external_shear_ref": "",
+            "notes": "",
+            "lug_bh": 100.0,
+            "lug_bv": 100.0,
+            "lug_t": 19.05,
+            "lug_steel": "ASTM A36",
+            "external_shape": "other",
+            "anchor_shear_rd": 0.0,
+            "anchor_shear_ref": "",
+            "anchor_shear_confirmation": "",
+            "anchor_shear_model": "external",
+            "anchor_washer_t": 8.0,
+            "anchor_washer_side": 40.0,
+            "base_fixity": "fixed",
+            "anchor_type": "unspecified",
+            "cone_model": "off",
+            "cone_subset_envelope": false,
+            "hef": 80.0,
+            "anchor_projection_above_plate": 0.0,
+            "block_xmin": -100.0,
+            "block_xmax": 100.0,
+            "block_ymin": -90.0,
+            "block_ymax": 90.0,
+            "block_h": 120.0,
+            "anchor_head_width": 65.0,
+            "anchor_head_length": 65.0,
+            "anchor_head_t": 30.0,
+            "anchor_bearing_t": 10.0,
+            "anchor_nut_t": 12.0,
+            "anchor_bottom_cover": 50.0,
+            "anchor_head_hole": 22.0,
+            "anchor_nut_bearing_area": 300.0,
+            "anchor_detail_ref": "",
+            "anchor_detail_confirmed": false,
+            "weld_web_type": "unspecified",
+            "weld_flange_type": "unspecified",
+            "weld_web_measure": "leg",
+            "weld_flange_measure": "leg",
+            "weld_web_size": 6.0,
+            "weld_flange_size": 6.0,
+            "stiffener_detail": "none",
+            "stiffener_length": 60.0,
+            "stiffener_height": 120.0,
+            "stiffener_t": 8.0,
+            "stiffener_flat": 20.0,
+            "flange_stiffener_t": 0.0,
+            "flange_stiffener_height": 0.0,
+            "flange_stiffener_flat": 20.0,
+            "active_key": {
+              "method": "active_plate_strips_v1",
+              "orientation": "normal_x",
+              "continuous": false,
+              "concrete_filled": false,
+              "contact_full_depth": true,
+              "H": 100.0,
+              "b": 240.0,
+              "t": 25.0,
+              "secondary_length": 200.0,
+              "secondary_t": 10.0,
+              "cross_exclusion_positive": 20.0,
+              "cross_exclusion_negative": 20.0,
+              "d": 200.0,
+              "bf": 200.0,
+              "tw": 10.0,
+              "tf": 25.0,
+              "product": "rolled",
+              "radius": null,
+              "junction_exclusion": 30.0,
+              "geometry_ref": "",
+              "steel": "ASTM A36",
+              "sharing": "unknown_envelope",
+              "alpha_min": 0.0,
+              "alpha_max": 1.0,
+              "share_ref": "",
+              "share_signs": "both",
+              "contact_intervals": {},
+              "weld_geometry": {}
+            },
+            "upper_washer": {
+              "model": "off",
+              "layout": "unspecified",
+              "leg": 0.0,
+              "steel": "unspecified",
+              "process": "unspecified",
+              "base_hole": 0.0,
+              "centered": false
+            },
+            "single_key_weld": {
+              "model": "off",
+              "weld_type": "fillet",
+              "layout": "two_equal_continuous",
+              "measure": "leg",
+              "size": 8.0,
+              "real_length": 100.0,
+              "effective_length": 100.0,
+              "process": "smaw_e7018",
+              "single_pass_confirmed": false,
+              "execution_ref": "",
+              "detail_confirmed": false,
+              "qualification_signature": ""
+            },
+            "single_key_concrete": {
+              "model": "off",
+              "rod_restraint": "unknown",
+              "restraint_ref": "",
+              "filled_detail_ref": "",
+              "filled_detail_confirmed": false,
+              "vent_detail_ref": "",
+              "vents_confirmed": false,
+              "force_model_ref": "",
+              "force_model_confirmed": false,
+              "compression_policy": "no_gain",
+              "qualification_signature": ""
+            },
+            "concrete_components": {
+              "model": "off",
+              "bearing_area": 0.0,
+              "bearing_area_ref": "",
+              "bearing_confirmation": "",
+              "mechanical_resistance": 0.0,
+              "mechanical_ref": "",
+              "distribution_ref": "",
+              "distribution_confirmation": "",
+              "force_a1": 0.0,
+              "force_a2": 0.0,
+              "force_a3": 0.0,
+              "force_a4": 0.0,
+              "parallel_model": "pending",
+              "optional_envelope": false,
+              "area_tension": 0.0,
+              "area_shear": 0.0,
+              "steel_area_ref": "",
+              "ductile": false,
+              "ductility_ref": ""
+            },
+            "column_weld": {
+              "model": "off",
+              "column_steel": "unspecified",
+              "process": "unspecified",
+              "web_length": 0.0,
+              "procedure_ref": "",
+              "detail_confirmed": false,
+              "cjp_detail": "unspecified",
+              "cjp_charpy_confirmed": false,
+              "base_charpy_confirmed": false,
+              "inspection_ref": "",
+              "flange_length": 0.0,
+              "flange_effective_length": 0.0,
+              "web_effective_length": 0.0,
+              "qualification_method": "unspecified",
+              "transfer_ref": "",
+              "allocation_basis": "",
+              "effective_length_basis": "",
+              "execution_ref": "",
+              "qualification_signature": "",
+              "normal_transfer": "welded",
+              "bearing_area": 0.0,
+              "bearing_ref": "",
+              "bearing_basis": ""
+            },
+            "direct_shear": {
+              "model": "off",
+              "material_name": "",
+              "material_basis": "unspecified",
+              "material_specification": "",
+              "material_reference": "",
+              "material_quality_reference": "",
+              "material_protocol": "",
+              "ductility_reference": "",
+              "certification_reference": "",
+              "supplementary_application_accepted": false,
+              "fy": 0.0,
+              "fu": 0.0,
+              "thread_area": 0.0,
+              "thread_standard": "metric",
+              "thread_tpi": 0.0,
+              "thread_area_source": "documented",
+              "thread_manufacture": "unspecified",
+              "thread_compliance": "unspecified",
+              "thread_reference": "",
+              "hole_diameter": 0.0,
+              "hole_kind": "unspecified",
+              "hole_basis": "en_normal_nominal",
+              "normal_hole_tolerance_verified": false,
+              "execution_reference": "",
+              "grout_complete": false,
+              "grout_cured": false,
+              "no_free_standoff": false,
+              "grout_reference": "",
+              "service_slip_requirement": "ordinary_bearing",
+              "service_total_limit": 0.0,
+              "plate_transfer_complete": false,
+              "plate_transfer_reference": "",
+              "static_loading": false,
+              "torsion_z": 0.0
+            }
+          },
+          "fixed_assumptions": [
+            "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+            "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+            "Aço dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura à tração do aço; na rota nativa de arruelas soldadas, também o cortante com a tração individual simultânea. Arruelas especiais em aço fy=345 MPa.",
+            "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+            "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+            "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+            "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+            "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+            "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+            "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+            "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito."
+          ]
+        },
+        "local": {
+          "plate_length": 180.0,
+          "plate_width": 140.0,
+          "anchor_layout": "external",
+          "external_per_row": 2,
+          "external_offset": 65.0,
+          "external_pitch": 60.0,
+          "internal_rows": 2,
+          "internal_pitch": 160.0,
+          "internal_gauge": 130.0,
+          "rod_pitch_diameter": 17.0,
+          "steel_E": 200000.0,
+          "steel_nu": 0.3,
+          "concrete_E": 27000.0,
+          "concrete_nu": 0.2,
+          "grout_E": 33000.0,
+          "grout_nu": 0.2,
+          "mesh_size": 40.0,
+          "convergence_percent": 5.0
+        }
+      },
+      "assembly": {
+        "plate_hole": 33.0,
+        "washer_hole": 20.55,
+        "nut_bearing_area": 300.0,
+        "nut_height": 12.0,
+        "washer_welded": true,
+        "washer_friction": 0.0,
+        "grout_length": 180.0,
+        "grout_width": 140.0
+      }
+    },
+    "compact_small_mortar": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "417b7bd545eb09f3950edd2bd3b66ed41b9c41a27dd7fa854414161a5427c0d8",
+        "load_equilibrium": {
+          "force": [
+            0.0,
+            0.0,
+            20000.000000000015
+          ],
+          "moment_at_plate_top": [
+            216666.66666666666,
+            -4.843059286940843e-11,
+            0.0
+          ],
+          "loaded_area": 900.0000000000005,
+          "top_moment": 0.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "output_sha256": {
+          "dat": "99638bf4fd9d4612a2feb7b9d5dca508cdd483d5965dd877096776e1fc92a50c",
+          "frd": "aaf62f9bfd83b5f053d7eea56d8fbad8adeb4309bf5ab95cd22dd48f02b71e40",
+          "sta": "ecf498eb7ec4f1c5cce2efbec507b07b524e5e0f794ef30241c187d4fb26e79d"
+        }
+      },
+      "seconds_reported_by_solver": 342.966545,
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 59251,
+        "elements": 32660,
+        "mesh_factor": 1.0,
+        "support": {
+          "force_N": [
+            9.47000000870446e-05,
+            1419.2797418170016,
+            -19999.999696599996
+          ],
+          "moment_Nmm": [
+            -410237.16524947056,
+            0.005626804105077099,
+            899.0591456175064
+          ]
+        },
+        "balance_residual": [
+          9.47000000870446e-05,
+          1419.2797418170016,
+          0.0003034000037587248,
+          -410237.16524947056,
+          0.005626804105077099,
+          899.0591456175064
+        ],
+        "normalized_equilibrium_error": 1.517000018793624e-08,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              -127.89842342000006,
+              25.565154300000017,
+              -9999.773247000003
+            ],
+            "moment_Nmm": [
+              -298367.4837197017,
+              -638409.6813693288,
+              2132.1482605678575
+            ]
+          },
+          "A4": {
+            "force_N": [
+              127.89857239999996,
+              20.125645349999886,
+              -10000.226599999998
+            ],
+            "moment_Nmm": [
+              -298509.3183462637,
+              638409.6543934513,
+              -2524.3401834254614
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -0.00014897999990637345,
+            null,
+            -0.00015300000086426735
+          ],
+          "moment_Nmm": [
+            null,
+            0.026975877466611564,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          0.020405711,
+          0.066712849
+        ],
+        "top_uz_range_mm": [
+          0.10721,
+          0.107373
+        ]
+      },
+      "input": {
+        "connection_type": "base_fixed_local_cfe",
+        "schema": 1,
+        "base": {
+          "schema_version": 2,
+          "app_version": "0.9.44-beam-on-beam-partial-dev",
+          "connection_type": "base_plate_fixed",
+          "connection": {
+            "column": {
+              "name": "Synthetic compact I",
+              "family": "Soldado",
+              "mass": 1.0,
+              "d": 80.0,
+              "bf": 60.0,
+              "tw": 10.0,
+              "tf": 10.0,
+              "clear": 60.0,
+              "area": 1800.0,
+              "source": "Seção informada pelo usuário"
+            },
+            "project": "Nova base — chumbadores com arruelas soldadas",
+            "plate_steel": "ASTM A36",
+            "tp": 25.0,
+            "db": 19.05,
+            "a1": 40.0,
+            "a2": 80.0,
+            "external_anchor_count": 4,
+            "fck": 30.0,
+            "grout_fck": 60.0,
+            "grout_t": 10.0,
+            "N": -40000.0,
+            "M": 0.0,
+            "V": 0.0,
+            "shear_path": "anchors",
+            "external_shear_rd": 0.0,
+            "external_shear_ref": "",
+            "notes": "",
+            "lug_bh": 100.0,
+            "lug_bv": 100.0,
+            "lug_t": 19.05,
+            "lug_steel": "ASTM A36",
+            "external_shape": "other",
+            "anchor_shear_rd": 0.0,
+            "anchor_shear_ref": "",
+            "anchor_shear_confirmation": "",
+            "anchor_shear_model": "welded_washer",
+            "anchor_washer_t": 8.0,
+            "anchor_washer_side": 40.0,
+            "base_fixity": "fixed",
+            "anchor_type": "unspecified",
+            "cone_model": "off",
+            "cone_subset_envelope": false,
+            "hef": 80.0,
+            "anchor_projection_above_plate": 0.0,
+            "block_xmin": -100.0,
+            "block_xmax": 100.0,
+            "block_ymin": -90.0,
+            "block_ymax": 90.0,
+            "block_h": 120.0,
+            "anchor_head_width": 65.0,
+            "anchor_head_length": 65.0,
+            "anchor_head_t": 30.0,
+            "anchor_bearing_t": 10.0,
+            "anchor_nut_t": 12.0,
+            "anchor_bottom_cover": 50.0,
+            "anchor_head_hole": 22.0,
+            "anchor_nut_bearing_area": 300.0,
+            "anchor_detail_ref": "",
+            "anchor_detail_confirmed": false,
+            "weld_web_type": "unspecified",
+            "weld_flange_type": "unspecified",
+            "weld_web_measure": "leg",
+            "weld_flange_measure": "leg",
+            "weld_web_size": 6.0,
+            "weld_flange_size": 6.0,
+            "stiffener_detail": "none",
+            "stiffener_length": 60.0,
+            "stiffener_height": 120.0,
+            "stiffener_t": 12.5,
+            "stiffener_flat": 20.0,
+            "flange_stiffener_t": 19.05,
+            "flange_stiffener_height": 120.0,
+            "flange_stiffener_flat": 20.0,
+            "active_key": {
+              "method": "active_plate_strips_v1",
+              "orientation": "normal_x",
+              "continuous": false,
+              "concrete_filled": false,
+              "contact_full_depth": true,
+              "H": 100.0,
+              "b": 240.0,
+              "t": 25.0,
+              "secondary_length": 200.0,
+              "secondary_t": 10.0,
+              "cross_exclusion_positive": 20.0,
+              "cross_exclusion_negative": 20.0,
+              "d": 200.0,
+              "bf": 200.0,
+              "tw": 10.0,
+              "tf": 25.0,
+              "product": "rolled",
+              "radius": null,
+              "junction_exclusion": 30.0,
+              "geometry_ref": "",
+              "steel": "ASTM A36",
+              "sharing": "unknown_envelope",
+              "alpha_min": 0.0,
+              "alpha_max": 1.0,
+              "share_ref": "",
+              "share_signs": "both",
+              "contact_intervals": {},
+              "weld_geometry": {}
+            },
+            "upper_washer": {
+              "model": "off",
+              "layout": "unspecified",
+              "leg": 0.0,
+              "steel": "unspecified",
+              "process": "unspecified",
+              "base_hole": 0.0,
+              "centered": false
+            },
+            "single_key_weld": {
+              "model": "off",
+              "weld_type": "fillet",
+              "layout": "two_equal_continuous",
+              "measure": "leg",
+              "size": 8.0,
+              "real_length": 100.0,
+              "effective_length": 100.0,
+              "process": "smaw_e7018",
+              "single_pass_confirmed": false,
+              "execution_ref": "",
+              "detail_confirmed": false,
+              "qualification_signature": ""
+            },
+            "single_key_concrete": {
+              "model": "off",
+              "rod_restraint": "unknown",
+              "restraint_ref": "",
+              "filled_detail_ref": "",
+              "filled_detail_confirmed": false,
+              "vent_detail_ref": "",
+              "vents_confirmed": false,
+              "force_model_ref": "",
+              "force_model_confirmed": false,
+              "compression_policy": "no_gain",
+              "qualification_signature": ""
+            },
+            "concrete_components": {
+              "model": "off",
+              "bearing_area": 0.0,
+              "bearing_area_ref": "",
+              "bearing_confirmation": "",
+              "mechanical_resistance": 0.0,
+              "mechanical_ref": "",
+              "distribution_ref": "",
+              "distribution_confirmation": "",
+              "force_a1": 0.0,
+              "force_a2": 0.0,
+              "force_a3": 0.0,
+              "force_a4": 0.0,
+              "parallel_model": "pending",
+              "optional_envelope": false,
+              "area_tension": 0.0,
+              "area_shear": 0.0,
+              "steel_area_ref": "",
+              "ductile": false,
+              "ductility_ref": ""
+            },
+            "column_weld": {
+              "model": "off",
+              "column_steel": "unspecified",
+              "process": "unspecified",
+              "web_length": 0.0,
+              "procedure_ref": "",
+              "detail_confirmed": false,
+              "cjp_detail": "unspecified",
+              "cjp_charpy_confirmed": false,
+              "base_charpy_confirmed": false,
+              "inspection_ref": "",
+              "flange_length": 0.0,
+              "flange_effective_length": 0.0,
+              "web_effective_length": 0.0,
+              "qualification_method": "unspecified",
+              "transfer_ref": "",
+              "allocation_basis": "",
+              "effective_length_basis": "",
+              "execution_ref": "",
+              "qualification_signature": "",
+              "normal_transfer": "welded",
+              "bearing_area": 0.0,
+              "bearing_ref": "",
+              "bearing_basis": ""
+            },
+            "direct_shear": {
+              "model": "off",
+              "material_name": "",
+              "material_basis": "unspecified",
+              "material_specification": "",
+              "material_reference": "",
+              "material_quality_reference": "",
+              "material_protocol": "",
+              "ductility_reference": "",
+              "certification_reference": "",
+              "supplementary_application_accepted": false,
+              "fy": 0.0,
+              "fu": 0.0,
+              "thread_area": 0.0,
+              "thread_standard": "metric",
+              "thread_tpi": 0.0,
+              "thread_area_source": "documented",
+              "thread_manufacture": "unspecified",
+              "thread_compliance": "unspecified",
+              "thread_reference": "",
+              "hole_diameter": 0.0,
+              "hole_kind": "unspecified",
+              "hole_basis": "en_normal_nominal",
+              "normal_hole_tolerance_verified": false,
+              "execution_reference": "",
+              "grout_complete": false,
+              "grout_cured": false,
+              "no_free_standoff": false,
+              "grout_reference": "",
+              "service_slip_requirement": "ordinary_bearing",
+              "service_total_limit": 0.0,
+              "plate_transfer_complete": false,
+              "plate_transfer_reference": "",
+              "static_loading": false,
+              "torsion_z": 0.0
+            }
+          },
+          "fixed_assumptions": [
+            "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+            "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+            "Aço dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura à tração do aço; na rota nativa de arruelas soldadas, também o cortante com a tração individual simultânea. Arruelas especiais em aço fy=345 MPa.",
+            "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+            "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+            "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+            "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+            "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+            "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+            "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+            "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito.",
+            "Cortante nativo pelos chumbadores: arruelas especiais quadradas idênticas, soldadas à face superior da placa e com furos-padrão db+1,5 mm, montadas com todas as barras efetivamente mobilizadas. Espessura e lado são os informados; aço da arruela fy=345 MPa. A seleção desta rota adota esse detalhe, e não o simples contato em furos alargados da placa.",
+            "NBR 6.7.2.5: VRd=ΣVRd,i. A fonte imprime índice i na raiz e índice 1 no termo subtrativo; adota-se explicitamente Ft,máx simultâneo no termo subtrativo de todas as barras como limite conservador. Cada resistência condicionada à tração Ft,Sd,i do equilíbrio N–M da mesma combinação. Não se presume V/4 nem se apresenta uma distribuição elástica de cortante. Roscas atravessam o plano de corte: Fv,Rd=0,45 Ab fub/γa2 conforme 6.3.3.2. Mantêm-se a verificação independente da ruptura à tração e o limite adicional Fv,Rd√[1−(Ft,Sd,i/Ft,Rd)²] da interação geral de 6.3.3.4, além da expressão especial com coeficiente 0,533.",
+            "As ações N/M/V desta rota são referidas à face superior da placa, onde as arruelas transmitem o cortante. M informado é preservado: não se adiciona automaticamente V·tp ou V·graute. O parâmetro α inclui o braço local tp+ta/2 da NBR 6.7.2.5. Aplicação global excêntrica, torção ou outro detalhe exigem modelo específico/rota documentada.",
+            "Cada solda de arruela deve ser dimensionada para Fv,Rd não reduzido da respectiva barra, e não para VRd,i ou V/4. O submodelo local de solda e furo só é calculado quando explicitamente selecionado e com dados completos; flexão acoplada e transferência local à placa continuam a complementar. O limite local 5db²σc,Rd não verifica cone de concreto, arrancamento, pryout, bordas, interação ou grupo, nem substitui o bloco armado.",
+            "O cortante total é resistido por esta rota, sem soma de atrito ou chave. O atendimento das verificações calculadas não aprova a ancoragem nem a base completa."
+          ]
+        },
+        "local": {
+          "plate_length": 180.0,
+          "plate_width": 140.0,
+          "anchor_layout": "external",
+          "external_per_row": 2,
+          "external_offset": 65.0,
+          "external_pitch": 60.0,
+          "internal_rows": 2,
+          "internal_pitch": 160.0,
+          "internal_gauge": 130.0,
+          "rod_pitch_diameter": 17.0,
+          "steel_E": 200000.0,
+          "steel_nu": 0.3,
+          "concrete_E": 27000.0,
+          "concrete_nu": 0.2,
+          "grout_E": 33000.0,
+          "grout_nu": 0.2,
+          "mesh_size": 40.0,
+          "convergence_percent": 5.0
+        }
+      },
+      "assembly": {
+        "plate_hole": 33.0,
+        "washer_hole": 20.55,
+        "nut_bearing_area": 300.0,
+        "nut_height": 12.0,
+        "washer_welded": true,
+        "washer_friction": 0.0,
+        "grout_length": 180.0,
+        "grout_width": 140.0
+      }
+    },
+    "compact_stiffened_nmv_complete": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "4d85507f212a4e503a661eb45ae20ea861a1c91d796946227314ac22f09c178f",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999997,
+            0.0,
+            -20000.000000000007
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666677,
+            1500000.0000000002,
+            -10833.333333333347
+          ],
+          "loaded_area": 899.9999999999998,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 1.5,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "elapsed_seconds": 351.45720575999985,
+        "output_sha256": {
+          "dat": "5a3b7ec5212fe4fc71701525e8ceac914e34f0e7e078c91ba5fd30bb50154159",
+          "frd": "bb952253e5a0b66e50a24439b814437b6fbe39fab3f01d03f1e190954488a50f",
+          "sta": "3f1c2ea834accc2bc0f4740ef5d1c1c5f6f1b0b0e5461727db5c4ff7043accb0"
+        },
+        "normalized_equilibrium_error": 4.6685301646538416e-07
+      },
+      "seconds_reported_by_solver": 351.400319,
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 27553,
+        "elements": 14601,
+        "mesh_factor": 1.5,
+        "support": {
+          "force_N": [
+            -999.9998779200005,
+            -6868.259114100001,
+            20000.0005801
+          ],
+          "moment_Nmm": [
+            373998.52000078995,
+            -1499994.811457975,
+            -285930.0499976503
+          ]
+        },
+        "balance_residual": [
+          0.00012207999952806858,
+          -6868.259114100001,
+          0.0005801000006613322,
+          373998.52000078995,
+          5.188542024930939,
+          -285930.0499976503
+        ],
+        "normalized_equilibrium_error": 4.6685301646538416e-07,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              30.255904000000008,
+              15.194422000000003,
+              -3967.409273
+            ],
+            "moment_Nmm": [
+              -118378.66980151933,
+              -260416.04457297592,
+              -1882.7847125639937
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -28.7823076,
+              -26.051942199999992,
+              1915.8565470000003
+            ],
+            "moment_Nmm": [
+              55471.186826078454,
+              -122525.02203744584,
+              -913.0841981677697
+            ]
+          }
+        },
+        "bed_from_steel_equilibrium": {
+          "force_N": [
+            -1001.4735964,
+            null,
+            22051.552726
+          ],
+          "moment_Nmm": [
+            null,
+            -1117058.9333895782,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          -5.848000000000008e-05,
+          0.020283795099999998
+        ],
+        "top_uz_range_mm": [
+          -0.174465,
+          0.0871632
+        ]
+      },
+      "input": {
+        "connection_type": "base_fixed_local_cfe",
+        "schema": 1,
+        "base": {
+          "schema_version": 2,
+          "app_version": "0.9.44-beam-on-beam-partial-dev",
+          "connection_type": "base_plate_fixed",
+          "connection": {
+            "column": {
+              "name": "Synthetic compact I",
+              "family": "Soldado",
+              "mass": 1.0,
+              "d": 80.0,
+              "bf": 60.0,
+              "tw": 10.0,
+              "tf": 10.0,
+              "clear": 60.0,
+              "area": 1800.0,
+              "source": "Seção informada pelo usuário"
+            },
+            "project": "Synthetic solver integration only",
+            "plate_steel": "ASTM A36",
+            "tp": 25.0,
+            "db": 19.05,
+            "a1": 40.0,
+            "a2": 180.0,
+            "external_anchor_count": 4,
+            "fck": 30.0,
+            "grout_fck": 60.0,
+            "grout_t": 10.0,
+            "N": 40000.0,
+            "M": 3000000.0,
+            "V": 2000.0,
+            "shear_path": "friction",
+            "external_shear_rd": 0.0,
+            "external_shear_ref": "",
+            "notes": "",
+            "lug_bh": 100.0,
+            "lug_bv": 100.0,
+            "lug_t": 19.05,
+            "lug_steel": "ASTM A36",
+            "external_shape": "other",
+            "anchor_shear_rd": 0.0,
+            "anchor_shear_ref": "",
+            "anchor_shear_confirmation": "",
+            "anchor_shear_model": "external",
+            "anchor_washer_t": 8.0,
+            "anchor_washer_side": 40.0,
+            "base_fixity": "fixed",
+            "anchor_type": "unspecified",
+            "cone_model": "off",
+            "cone_subset_envelope": false,
+            "hef": 80.0,
+            "anchor_projection_above_plate": 0.0,
+            "block_xmin": -100.0,
+            "block_xmax": 100.0,
+            "block_ymin": -90.0,
+            "block_ymax": 90.0,
+            "block_h": 120.0,
+            "anchor_head_width": 65.0,
+            "anchor_head_length": 65.0,
+            "anchor_head_t": 30.0,
+            "anchor_bearing_t": 10.0,
+            "anchor_nut_t": 12.0,
+            "anchor_bottom_cover": 50.0,
+            "anchor_head_hole": 22.0,
+            "anchor_nut_bearing_area": 300.0,
+            "anchor_detail_ref": "",
+            "anchor_detail_confirmed": false,
+            "weld_web_type": "unspecified",
+            "weld_flange_type": "unspecified",
+            "weld_web_measure": "leg",
+            "weld_flange_measure": "leg",
+            "weld_web_size": 6.0,
+            "weld_flange_size": 6.0,
+            "stiffener_detail": "both",
+            "stiffener_length": 60.0,
+            "stiffener_height": 40.0,
+            "stiffener_t": 12.5,
+            "stiffener_flat": 20.0,
+            "flange_stiffener_t": 12.5,
+            "flange_stiffener_height": 40.0,
+            "flange_stiffener_flat": 20.0,
+            "active_key": {
+              "method": "active_plate_strips_v1",
+              "orientation": "normal_x",
+              "continuous": false,
+              "concrete_filled": false,
+              "contact_full_depth": true,
+              "H": 100.0,
+              "b": 240.0,
+              "t": 25.0,
+              "secondary_length": 200.0,
+              "secondary_t": 10.0,
+              "cross_exclusion_positive": 20.0,
+              "cross_exclusion_negative": 20.0,
+              "d": 200.0,
+              "bf": 200.0,
+              "tw": 10.0,
+              "tf": 25.0,
+              "product": "rolled",
+              "radius": null,
+              "junction_exclusion": 30.0,
+              "geometry_ref": "",
+              "steel": "ASTM A36",
+              "sharing": "unknown_envelope",
+              "alpha_min": 0.0,
+              "alpha_max": 1.0,
+              "share_ref": "",
+              "share_signs": "both",
+              "contact_intervals": {},
+              "weld_geometry": {}
+            },
+            "upper_washer": {
+              "model": "off",
+              "layout": "unspecified",
+              "leg": 0.0,
+              "steel": "unspecified",
+              "process": "unspecified",
+              "base_hole": 0.0,
+              "centered": false
+            },
+            "single_key_weld": {
+              "model": "off",
+              "weld_type": "fillet",
+              "layout": "two_equal_continuous",
+              "measure": "leg",
+              "size": 8.0,
+              "real_length": 100.0,
+              "effective_length": 100.0,
+              "process": "smaw_e7018",
+              "single_pass_confirmed": false,
+              "execution_ref": "",
+              "detail_confirmed": false,
+              "qualification_signature": ""
+            },
+            "single_key_concrete": {
+              "model": "off",
+              "rod_restraint": "unknown",
+              "restraint_ref": "",
+              "filled_detail_ref": "",
+              "filled_detail_confirmed": false,
+              "vent_detail_ref": "",
+              "vents_confirmed": false,
+              "force_model_ref": "",
+              "force_model_confirmed": false,
+              "compression_policy": "no_gain",
+              "qualification_signature": ""
+            },
+            "concrete_components": {
+              "model": "off",
+              "bearing_area": 0.0,
+              "bearing_area_ref": "",
+              "bearing_confirmation": "",
+              "mechanical_resistance": 0.0,
+              "mechanical_ref": "",
+              "distribution_ref": "",
+              "distribution_confirmation": "",
+              "force_a1": 0.0,
+              "force_a2": 0.0,
+              "force_a3": 0.0,
+              "force_a4": 0.0,
+              "parallel_model": "pending",
+              "optional_envelope": false,
+              "area_tension": 0.0,
+              "area_shear": 0.0,
+              "steel_area_ref": "",
+              "ductile": false,
+              "ductility_ref": ""
+            },
+            "column_weld": {
+              "model": "off",
+              "column_steel": "unspecified",
+              "process": "unspecified",
+              "web_length": 0.0,
+              "procedure_ref": "",
+              "detail_confirmed": false,
+              "cjp_detail": "unspecified",
+              "cjp_charpy_confirmed": false,
+              "base_charpy_confirmed": false,
+              "inspection_ref": "",
+              "flange_length": 0.0,
+              "flange_effective_length": 0.0,
+              "web_effective_length": 0.0,
+              "qualification_method": "unspecified",
+              "transfer_ref": "",
+              "allocation_basis": "",
+              "effective_length_basis": "",
+              "execution_ref": "",
+              "qualification_signature": "",
+              "normal_transfer": "welded",
+              "bearing_area": 0.0,
+              "bearing_ref": "",
+              "bearing_basis": ""
+            },
+            "direct_shear": {
+              "model": "off",
+              "material_name": "",
+              "material_basis": "unspecified",
+              "material_specification": "",
+              "material_reference": "",
+              "material_quality_reference": "",
+              "material_protocol": "",
+              "ductility_reference": "",
+              "certification_reference": "",
+              "supplementary_application_accepted": false,
+              "fy": 0.0,
+              "fu": 0.0,
+              "thread_area": 0.0,
+              "thread_standard": "metric",
+              "thread_tpi": 0.0,
+              "thread_area_source": "documented",
+              "thread_manufacture": "unspecified",
+              "thread_compliance": "unspecified",
+              "thread_reference": "",
+              "hole_diameter": 0.0,
+              "hole_kind": "unspecified",
+              "hole_basis": "en_normal_nominal",
+              "normal_hole_tolerance_verified": false,
+              "execution_reference": "",
+              "grout_complete": false,
+              "grout_cured": false,
+              "no_free_standoff": false,
+              "grout_reference": "",
+              "service_slip_requirement": "ordinary_bearing",
+              "service_total_limit": 0.0,
+              "plate_transfer_complete": false,
+              "plate_transfer_reference": "",
+              "static_loading": false,
+              "torsion_z": 0.0
+            }
+          },
+          "fixed_assumptions": [
+            "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+            "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+            "Aço dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura à tração do aço; na rota nativa de arruelas soldadas, também o cortante com a tração individual simultânea. Arruelas especiais em aço fy=345 MPa.",
+            "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+            "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+            "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+            "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+            "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+            "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+            "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+            "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito."
+          ]
+        },
+        "local": {
+          "plate_length": 180.0,
+          "plate_width": 140.0,
+          "anchor_layout": "external",
+          "external_per_row": 2,
+          "external_offset": 65.0,
+          "external_pitch": 60.0,
+          "internal_rows": 2,
+          "internal_pitch": 160.0,
+          "internal_gauge": 130.0,
+          "rod_pitch_diameter": 17.0,
+          "steel_E": 200000.0,
+          "steel_nu": 0.3,
+          "concrete_E": 27000.0,
+          "concrete_nu": 0.2,
+          "grout_E": 33000.0,
+          "grout_nu": 0.2,
+          "mesh_size": 40.0,
+          "convergence_percent": 5.0
+        }
+      },
+      "assembly": {
+        "plate_hole": 33.0,
+        "washer_hole": 20.55,
+        "nut_bearing_area": 300.0,
+        "nut_height": 12.0,
+        "washer_welded": true,
+        "washer_friction": 0.0,
+        "grout_length": 180.0,
+        "grout_width": 140.0
+      },
+      "interface_forces": {
+        "qualified_for_design": false,
+        "method": "C3D10 integration-point consistent nodal forces",
+        "comparisons": {
+          "A2": {
+            "integrated_stresses": {
+              "force_N": [
+                30.255946195375643,
+                15.194367331432753,
+                -3967.4080998725085
+              ],
+              "moment_Nmm": [
+                -118378.63748194979,
+                -260415.9746647747,
+                -1882.7809549573803
+              ]
+            },
+            "relative_force_difference": 2.9619217710674205e-07
+          },
+          "A4": {
+            "integrated_stresses": {
+              "force_N": [
+                -28.78215818429457,
+                -26.052046857621026,
+                1915.856025554318
+              ],
+              "moment_Nmm": [
+                55471.1563542942,
+                -122525.0027347331,
+                -913.0955021671405
+              ]
+            },
+            "relative_force_difference": 2.882893888817644e-07
+          },
+          "bed": {
+            "integrated_stresses": {
+              "force_N": [
+                -1001.4738429040032,
+                -5534.318142329114,
+                22051.552297284354
+              ],
+              "moment_Nmm": [
+                568982.3931629425,
+                -1117059.0366151908,
+                -264512.21125320334
+              ]
+            },
+            "plane_residual_N_N_Nmm": [
+              -0.0002465040031438548,
+              -0.0004287156480131671,
+              -0.1032256125472486
+            ]
+          }
+        }
+      }
+    },
+    "lift_mortar_tension": {
+      "elements": 3888,
+      "force_N": 10000.0,
+      "moment_Nmm": 0.0,
+      "method": "mortar",
+      "case": "tension",
+      "diagnostic_only": true,
+      "qualified_for_design": false,
+      "nodes": 7094,
+      "input_sha256": "4ca66d11a1f0274bcfaebb72a27af08d9e7db463cd6912d0bd4301a4ad0a41be",
+      "returncode": 0,
+      "completed": true,
+      "elapsed_seconds": 34.34471463599948,
+      "support": {
+        "force_N": [
+          -3.214600060630346e-05,
+          -2.337999996981921e-05,
+          -9999.999845580005
+        ],
+        "moment_Nmm": [
+          0.005617399997163375,
+          -0.13161575991830432,
+          -0.0021706700019876735
+        ]
+      },
+      "balance_residual": [
+        -3.214600060630346e-05,
+        -2.337999996981921e-05,
+        0.00015441999494214542,
+        0.005617399997163375,
+        -0.13161575991830432,
+        -0.0021706700019876735
+      ],
+      "normalized_equilibrium_error": 9.401125708450309e-08,
+      "numerically_equilibrated": true,
+      "anchor_end_actions": {
+        "1": {
+          "force_N": [
+            -1023.3326000000001,
+            7.163145000000021,
+            -6684.98897
+          ],
+          "moment_Nmm": [
+            78.19934999999987,
+            -232912.99579999998,
+            -272.67530000000033
+          ]
+        },
+        "2": {
+          "force_N": [
+            1037.9845400000002,
+            12.093277999999998,
+            -6661.80196
+          ],
+          "moment_Nmm": [
+            229.79833999999983,
+            231828.3972,
+            475.57861999999955
+          ]
+        }
+      },
+      "nodal_gap_range_mm": [
+        -0.00044864199999999996,
+        0.0286311904
+      ],
+      "gap_note": "Mortar enforces weak contact; nodal gaps are diagnostic, not a pointwise design criterion.",
+      "bed_from_steel_equilibrium": {
+        "force_N": [
+          -14.651940000000081,
+          -19.25642300000002,
+          3346.790929999999
+        ],
+        "moment_Nmm": [
+          -307.9976899999997,
+          1084.5985999999684,
+          -202.9033199999992
+        ]
+      }
+    },
+    "lift_mortar_rocking": {
+      "elements": 3888,
+      "force_N": -20000.0,
+      "moment_Nmm": 800000.0,
+      "method": "mortar",
+      "case": "rocking",
+      "diagnostic_only": true,
+      "qualified_for_design": false,
+      "nodes": 7094,
+      "input_sha256": "c6042fce4ad8678731b1e8116ef43e8b960ab9c4d276fc50498cc88d7226eb73",
+      "returncode": 0,
+      "completed": true,
+      "elapsed_seconds": 30.42784075399868,
+      "support": {
+        "force_N": [
+          1.924000163100459e-05,
+          0.0002256279999759414,
+          20000.000128800006
+        ],
+        "moment_Nmm": [
+          -0.022793379987149365,
+          -799980.0187200995,
+          0.00528346000669444
+        ]
+      },
+      "balance_residual": [
+        1.924000163100459e-05,
+        0.0002256279999759414,
+        0.00012880000576842576,
+        -0.022793379987149365,
+        19.981279900530353,
+        0.00528346000669444
+      ],
+      "normalized_equilibrium_error": 7.136171393046555e-06,
+      "numerically_equilibrated": true,
+      "anchor_end_actions": {
+        "1": {
+          "force_N": [
+            -1584.0225200000002,
+            -10.615547999999976,
+            -8542.23237
+          ],
+          "moment_Nmm": [
+            -628.0664400000014,
+            -295176.70420000004,
+            449.39644
+          ]
+        },
+        "2": {
+          "force_N": [
+            -1432.77198,
+            1.1363480000000052,
+            3662.0642499999994
+          ],
+          "moment_Nmm": [
+            -52.5453600000003,
+            -108328.2456,
+            81.0724699999999
+          ]
+        }
+      },
+      "nodal_gap_range_mm": [
+        -0.00032327599999999995,
+        0.0317507228
+      ],
+      "gap_note": "Mortar enforces weak contact; nodal gaps are diagnostic, not a pointwise design criterion.",
+      "bed_from_steel_equilibrium": {
+        "force_N": [
+          3016.7945,
+          9.47919999999997,
+          24880.168120000002
+        ],
+        "moment_Nmm": [
+          680.6118000000017,
+          -396495.05019999994,
+          -530.4689099999998
+        ]
+      }
+    },
+    "lift_half_mortar_tension": {
+      "elements": 1944,
+      "force_N": 5000.0,
+      "moment_Nmm": 0.0,
+      "symmetry_y": true,
+      "method": "mortar",
+      "case": "tension",
+      "diagnostic_only": true,
+      "qualified_for_design": false,
+      "nodes": 3770,
+      "input_sha256": "07d21e1a0bf28135f658f935e987106b55f214459b155195315865b2797b73ff",
+      "returncode": 0,
+      "completed": true,
+      "elapsed_seconds": 25.11706866900022,
+      "support": {
+        "force_N": [
+          4.9220000399863295e-05,
+          1187.0771988200004,
+          -5000.00003991
+        ],
+        "moment_Nmm": [
+          24257.298297000016,
+          -0.04087119998393973,
+          359.7937279499997
+        ]
+      },
+      "balance_residual": [
+        4.9220000399863295e-05,
+        1187.0771988200004,
+        -3.9909999941301066e-05,
+        24257.298297000016,
+        -0.04087119998393973,
+        359.7937279499997
+      ],
+      "normalized_equilibrium_error": 5.838742854848533e-08,
+      "numerically_equilibrated": true,
+      "anchor_end_actions": {
+        "1": {
+          "force_N": [
+            -509.47855000000004,
+            451.28565000000003,
+            -3343.13462
+          ],
+          "moment_Nmm": [
+            -7030.710499999999,
+            -116434.9143,
+            -14921.452350000001
+          ]
+        },
+        "2": {
+          "force_N": [
+            519.5955799999999,
+            433.73629900000003,
+            -3334.3367100000005
+          ],
+          "moment_Nmm": [
+            -7472.486030000001,
+            116136.04500000001,
+            13846.50197
+          ]
+        }
+      },
+      "nodal_gap_range_mm": [
+        -0.0006221379999999999,
+        0.0287407087
+      ],
+      "gap_note": "Mortar enforces weak contact; nodal gaps are diagnostic, not a pointwise design criterion.",
+      "bed_from_steel_equilibrium": {
+        "force_N": [
+          -10.117029999999886,
+          null,
+          1677.4713300000003
+        ],
+        "moment_Nmm": [
+          null,
+          298.8692999999912,
+          null
+        ]
+      }
+    },
+    "lift_open_tension": {
+      "elements": 3888,
+      "force_N": 10000.0,
+      "moment_Nmm": 0.0,
+      "method": "open",
+      "case": "tension",
+      "diagnostic_only": true,
+      "qualified_for_design": false,
+      "nodes": 7094,
+      "input_sha256": "64085c86adfa767ddeb26ccfce178002214ab77e0b043fd40d83144697cc76a4",
+      "returncode": 0,
+      "completed": true,
+      "elapsed_seconds": 0.8708466189982573,
+      "support": {
+        "force_N": [
+          1.3069100043394677e-05,
+          -4.6680000110210784e-05,
+          -9999.999694810002
+        ],
+        "moment_Nmm": [
+          -0.0004976000002159253,
+          0.00997718604480724,
+          0.0009577299987313381
+        ]
+      },
+      "balance_residual": [
+        1.3069100043394677e-05,
+        -4.6680000110210784e-05,
+        0.0003051899984711781,
+        -0.0004976000002159253,
+        0.00997718604480724,
+        0.0009577299987313381
+      ],
+      "normalized_equilibrium_error": 3.051899984711781e-08,
+      "numerically_equilibrated": true,
+      "anchor_end_actions": {
+        "1": {
+          "force_N": [
+            -1859.45317,
+            -1.2267129999999824,
+            -5000.973343000001
+          ],
+          "moment_Nmm": [
+            -112.19738999999959,
+            -139159.80462,
+            31.71020999999996
+          ]
+        },
+        "2": {
+          "force_N": [
+            1859.4532299999998,
+            1.2265609999999967,
+            -4999.028069999999
+          ],
+          "moment_Nmm": [
+            112.1978299999987,
+            139159.80190000002,
+            -31.71560999999906
+          ]
+        }
+      },
+      "nodal_gap_range_mm": [
+        -0.019258825,
+        0.0357090531
+      ],
+      "gap_note": "Mortar enforces weak contact; nodal gaps are diagnostic, not a pointwise design criterion.",
+      "bed_from_steel_equilibrium": {
+        "force_N": [
+          -5.999999984851456e-05,
+          0.00015199999998571911,
+          0.00141299999995681
+        ],
+        "moment_Nmm": [
+          -0.00043999999911648047,
+          0.0027199999894946814,
+          0.0053999999990992364
+        ]
+      }
+    }
+  }
+}

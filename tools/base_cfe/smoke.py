@@ -19,6 +19,9 @@ def main():
     parser.add_argument('--library-dir')
     parser.add_argument('--contact-method',choices=['mortar','penalty'],default='mortar')
     parser.add_argument('--timeout',type=int,default=600)
+    parser.add_argument('--mesh-factor',type=float,default=1.,
+                        help='>1: malha grosseira somente para diagnóstico; <1: refinamento')
+    parser.add_argument('--case',choices=['tension','stiffened_nmv'],default='tension')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory(prefix='lro_cfe_smoke_') as temp:
@@ -37,10 +40,15 @@ def main():
                     grout_t=10.,hef=80.,block_h=120.,block_xmin=-100.,block_xmax=100.,
                     block_ymin=-90.,block_ymax=90.,anchor_washer_side=40.,anchor_washer_t=8.,
                     stiffener_detail='none',N=-40000.,V=0.,M=0.)
+        if args.case=='stiffened_nmv':
+            b=replace(b,stiffener_detail='both',stiffener_t=12.5,
+                      stiffener_height=40.,stiffener_flat=20.,
+                      flange_stiffener_t=12.5,flange_stiffener_height=40.,
+                      flange_stiffener_flat=20.,N=40000.,V=2000.,M=3000000.)
         c=LocalBase(b,180.,140.,'external',2,65.,60.,2,160.,130.,17.,
                     200000.,.3,27000.,.2,33000.,.2,40.,5.)
         a=Assembly(33.,20.55,300.,12.,True,0.,180.,140.)
-        model=generate(c,a,args.output_dir,symmetry_y=True)
+        model=generate(c,a,args.output_dir,symmetry_y=True,mesh_factor=args.mesh_factor)
         print(json.dumps({'nodes':len(model['nodes']),'elements':len(model['elements']),
                           'minimum_jacobian':model['minimum_jacobian'],
                           'qualified_for_design':False}),flush=True)

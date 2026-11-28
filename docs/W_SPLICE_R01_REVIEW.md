@@ -1,8 +1,13 @@
 # Emenda W por talas — revisão iniciada em 27/11/2026
 
-Estado: análise inicial concluída; nova interface e novo domínio ainda não
-publicados. A revisão WWG-R04 anterior já foi concluída. Esta emenda passou
-a ser a prioridade antes das placas de base e da ligação de duas talas ao apoio.
+Registro histórico da análise inicial. Atualização de 28/11/2026: após a
+discussão biaxial, o usuário autorizou explicitamente o escopo N de tração/
+compressão, momento apenas no eixo forte e um cortante. A emenda unificada
+com talas internas opcionais foi implementada no ramo de revisão no commit
+`affd28a`. As perguntas abertas abaixo pertencem à análise inicial e já não
+são pendências desse domínio. A prévia biaxial permanece separada; não
+atribuir suas cinco ações ao módulo N/M forte/V. A etapa corrente é a base
+engastada, conforme `FILA_LIGACOES.md`.
 
 ## Solicitação do usuário
 

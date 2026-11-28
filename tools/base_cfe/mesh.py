@@ -55,7 +55,7 @@ class Assembly:
             raise ValueError('O graute ultrapassa o bloco informado.')
 
 
-def generate(c, assembly, directory, *, symmetry_y=False):
+def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -63,6 +63,8 @@ def generate(c, assembly, directory, *, symmetry_y=False):
     the actual concrete block; the shank has no bond to grout or concrete.
     """
     import gmsh
+    if isinstance(mesh_factor,bool) or not isinstance(mesh_factor,(int,float)) or not math.isfinite(mesh_factor) or mesh_factor<=0:
+        raise ValueError('Fator de malha deve ser positivo e finito.')
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
@@ -219,6 +221,9 @@ def generate(c, assembly, directory, *, symmetry_y=False):
             group_size[f'A{i}']=min(c.mesh_size,c.rod_pitch_diameter/4)
             for suffix in ('_WASHER','_NUT'):
                 group_size[f'A{i}'+suffix]=min(c.mesh_size,c.anchor_washer_t/2,c.rod_pitch_diameter/4)
+        # Values > 1 are deliberately coarse diagnostics, not DG1 D.5 meshes.
+        # Values < 1 allow an explicit refinement study of the same geometry.
+        group_size={name:size*mesh_factor for name,size in group_size.items()}
         # Restricted background fields permit a coarse far-field footing without
         # making the complete block as fine as the small anchor-hole vertices.
         field_ids=[]
@@ -298,6 +303,8 @@ def generate(c, assembly, directory, *, symmetry_y=False):
                'element':'C3D10','qualified_for_design':False,
                'symmetry_y':symmetry_y,
                'minimum_jacobian':float(min(determinants)),
+               'mesh_factor':float(mesh_factor),
+               'coarse_diagnostic_mesh':mesh_factor>1.,
                'gmsh_file_is_geometry_preview_only':True,
                'group_mesh_sizes':group_size}
         (directory/'mesh.json').write_text(json.dumps(model,separators=(',',':')))

@@ -10,8 +10,10 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 from .deck import write
+from .results import base_summary
 
 
 def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solver='SPOOLES',contact_method='mortar'):
@@ -26,22 +28,28 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
     if version.returncode not in (0,201) or not re.search(r'\bVersion\s+2\.24\b',version.stdout):
         raise ValueError('Este adaptador foi preparado para CalculiX 2.24.')
     balance=write(model,directory,linear_solver=linear_solver,contact_method=contact_method)
-    for pattern in ('base.dat','base.frd','base.sta','base.cvg','base*.nam','solver_result.json'):
+    for pattern in ('base.dat','base.frd','base.sta','base.cvg','base*.nam','solver_result.json','diagnostics.json'):
         for path in directory.glob(pattern):path.unlink()
     provenance={'solver':'CalculiX 2.24','executable_sha256':sha256(executable.read_bytes()).hexdigest(),
                 'input_sha256':sha256((directory/'base.inp').read_bytes()).hexdigest(),
                 'load_equilibrium':balance,'qualified_for_design':False,
                 'completed':False,'linear_solver':linear_solver,'contact_method':contact_method,
-                'kinematics':'small_displacement_with_unilateral_contact'}
+                'kinematics':'small_displacement_with_unilateral_contact',
+                'mesh_factor':model.get('mesh_factor',1.),
+                'coarse_diagnostic_mesh':model.get('coarse_diagnostic_mesh',False),
+                'numerically_equilibrated':False}
     (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
+    started=time.monotonic()
     with (directory/'solver.log').open('w') as log:
         try:
             result=subprocess.run([str(executable),'-i','base'],cwd=directory,env=env,
                                   stdout=log,stderr=subprocess.STDOUT,timeout=timeout)
         except subprocess.TimeoutExpired:
+            provenance['elapsed_seconds']=time.monotonic()-started
             provenance['failure']='Limite de tempo; nenhum resultado qualificado.'
             (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
             raise RuntimeError(provenance['failure'])
+    provenance['elapsed_seconds']=time.monotonic()-started
     log=(directory/'solver.log').read_text(errors='replace')
     missing_ties=list(directory.glob('base*WarnNodeMissMasterIntersect.nam'))
     sta=(directory/'base.sta').read_text() if (directory/'base.sta').exists() else ''
@@ -56,7 +64,16 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
         raise RuntimeError(provenance['failure'])
     provenance['completed']=True
     provenance['output_sha256']={ext:sha256((directory/('base.'+ext)).read_bytes()).hexdigest() for ext in ('dat','frd','sta')}
+    try:
+        diagnostics=base_summary(directory,model)
+        (directory/'diagnostics.json').write_text(json.dumps(diagnostics,indent=2))
+        provenance['numerically_equilibrated']=diagnostics['numerically_equilibrated']
+        provenance['normalized_equilibrium_error']=diagnostics['normalized_equilibrium_error']
+    except (ValueError,KeyError,OSError) as exc:
+        provenance['diagnostics_failure']=str(exc)
     (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
+    if not provenance['numerically_equilibrated']:
+        raise RuntimeError('Solver concluído, mas equilíbrio ou recuperação de resultados não conferidos.')
     return provenance
 
 

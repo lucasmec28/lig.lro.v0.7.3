@@ -1,31 +1,31 @@
 # Fila de revisão — Ligações LRO
 
-Atualizada por orientação do usuário em 27/11/2026. Trabalhar em uma
+Atualizada em 28/11/2026 conforme as últimas orientações do usuário. Trabalhar em uma
 ligação por vez e concluir antes de iniciar a seguinte.
 
 ## Etapa corrente
 
-Emenda W por talas: revisão iniciada. Modelos existentes e fontes comparados;
-aguarda-se definição do usuário sobre momento somente no eixo forte ou
-também no eixo fraco antes de definir o novo domínio de esforços.
+Placa de base W engastada: concluir o motor local já autorizado, a distribuição
+dos esforços e a integração às verificações, interface e exportações.
+O motor permanece em desenvolvimento, fora do pacote Streamlit.
+
+A emenda unificada N/M forte/V, com talas internas opcionais, foi implementada
+no ramo de revisão no commit `affd28a`. O usuário delimitou expressamente
+esse domínio depois da discussão biaxial; não voltar a pedir essa decisão.
+Isso não significa que a prévia biaxial esteja qualificada ou publicada.
 
 ## Próximas etapas, em ordem
 
-1. **Emenda W por talas — EM ANDAMENTO, NOVA PRIORIDADE.** Unificar os cartões
-   “Emenda W · tração axial” e “Emenda W · N/M/V” em uma única ligação.
-   Cobrir N de tração/compressão, momentos e cortante pelos métodos
-   tecnicamente sustentados. Rever entradas necessárias, automações,
-   desenho dinâmico cotado, salvar/abrir JSON e Word completo/resumido.
-   Resumo com duas tabelas: entradas/propriedades e resultados.
-   Análise inicial e decisões em aberto: `W_SPLICE_R01_REVIEW.md`.
-2. **Placa de base W engastada — EM ANDAMENTO, RETOMAR APÓS EMENDA.**
+1. **Placa de base W engastada — EM ANDAMENTO.**
    Concluir revisão incluindo motor local já autorizado, disposições de
    chumbadores externas e entre mesas, nervuras e exportações.
-3. **Placa de base W rotulada — PENDENTE.** Rever após a base engastada.
-4. **Ligação de duas talas à alma de coluna ou viga — PENDENTE.**
+2. **End plate de momento — PRÓXIMA REVISÃO.** Retomar a revisão existente
+   EP-M-R01 conforme a ordem mais recente solicitada pelo usuário.
+3. **Ligação de duas talas à alma de coluna ou viga — PENDENTE.**
    Trata-se de ligação viga–apoio, distinta da emenda W prioritária acima.
+4. **Placa de base W rotulada e demais ligações indicadas — PENDENTES.**
 5. **Investigar K do recorte W — PENDENTE, ÚLTIMA PRIORIDADE.**
-   Só iniciar depois de concluídas as etapas 1–4. Rever referências e
+   Só iniciar depois de concluídas as etapas anteriores. Rever referências e
    hipótese local em balanço, incluindo a continuidade no W completo,
    flexibilidade do gusset e da união parafusada. Não alterar K por inferência.
 
