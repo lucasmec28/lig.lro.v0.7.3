@@ -1,0 +1,5 @@
+# Development only. The production Streamlit package is unchanged.
+PyniteFEA==3.2.0
+numpy>=2,<3
+scipy>=1.14,<2
+gmsh==4.15.2
