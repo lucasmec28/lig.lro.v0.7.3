@@ -1,5 +1,83 @@
 # Base W engastada — revisão em andamento
 
+## Continuação — atrito e esforços locais, 28/11/2026
+
+Implementado contato local de Coulomb com aderência elástica, deslizamento,
+liberação ao abrir e tangente acoplada não simétrica. Coeficiente 0,45 e
+penalidades pertencem ao caso sintético comparativo; não foram atribuídos
+como valores universais aos projetos. A formulação está rastreada à
+documentação constitutiva do Abaqus, sem importar critérios resistentes.
+O preditor de aderência apenas inicia a solução; suas reações não são
+aceitas como resultado. Cada incremento exige equilíbrio independente.
+
+A malha que ciclava com aderência rígida agora concluiu com Coulomb.
+Quatro e oito incrementos reproduziram as forças do caso proporcional.
+A sensibilidade da razão de penalidade tangencial de 0,001 para 1 mudou
+a tração média em aproximadamente -0,45% e a compressão em -1,69% no caso
+com cascas de 10 mm e apoio de 20 mm. Isso é sensibilidade numérica,
+sem tolerância resistente adotada por inferência.
+
+**41 testes passaram**: solução analítica, movimentos rígidos, contato,
+tangente de atrito por diferenças finitas, descarregamento/abertura,
+equilíbrio, cortes em eixos físicos e integração sólida independente.
+Inclui os testes anteriores de sólidos; não equivale à validação externa.
+
+Caso sintético NMV, apoio Hex8 de 20 mm, razão tangencial 0,001:
+
+| Tamanho de casca | Cascas | Tração média por barra | Compressão média por barra |
+|---|---:|---:|---:|
+| 10 mm | 1904 | 4,1024 kN | 1,6954 kN |
+| 6 mm | 4504 | 4,1616 kN | 1,7569 kN |
+| 4 mm | 8968 | 4,1645 kN | 1,7748 kN |
+
+Dois últimos tamanhos: +0,071% na tração e +1,015% na compressão.
+A referência sólida grosseira permanece em 3,9674/1,9159 kN; portanto,
+a comparação entre modelos ainda difere, mesmo com forças menos sensíveis
+à malha do aço. O sólido também não é uma referência convergida exata.
+
+A opção numérica de reaproveitamento LU/GMRES confere o resíduo da matriz
+corrente e refatora se necessário. No caso de 10 mm reproduziu as forças
+com diferença inferior a 0,000001 N. A malha de 4 mm concluiu em cerca de
+290 s de parede, inclusive pós-processamento, após a tentativa anterior
+com fatorações diretas atingir o limite de tempo. As falhas permanecem
+registradas; não se aceitou resultado parcial. Não prometer esse desempenho
+no Streamlit, nem atribuir toda a diferença de tempo a uma causa isolada.
+
+Cortes agora integram N, V e M em eixos físicos, na espessura real do
+sólido e na superfície média das cascas. Refinar a integração sólida
+(grade de 5 para 2,5 mm) mudou pouco os componentes principais, mas não
+refina a malha da análise sólida. No corte x=+45 mm, as cascas de 4 mm
+dão Vz=11,601 kN e My=-151,221 kN.mm; o sólido dá 16,967 kN e
+-152,812 kN.mm. A membrana Fx é 6,770 contra 2,424 kN. A concordância
+mais próxima do momento não elimina as diferenças de cortante e membrana.
+Os demais cortes, inclusive a sensibilidade nas bordas, estão registrados.
+
+O apoio de 10 mm também concluiu, com cascas de 6 mm, em aproximadamente
+397 s de parede. Em relação ao apoio de 20 mm com as mesmas cascas,
+a tração média variou -0,931% e a compressão -1,779%. Porém, no corte
+x=+45 mm, Vz mudou de 11,705 para 15,701 kN, My de -147,780 para
+-155,164 kN.mm e Fx de 6,026 para 4,975 kN. Portanto, o apoio mais
+grosseiro ainda influencia significativamente a distribuição local,
+mesmo quando as forças dos chumbadores variam pouco. O resultado mais
+refinado continua diferente do sólido, principalmente em membrana;
+não se escolheu a malha pelo resultado que mais se aproxima da referência.
+
+Ações das seis nervuras foram comparadas entre malhas. O canto compartilhado
+continua separado, sem atribuição arbitrária à solda da raiz ou do pé.
+Diferenças de idealização identificadas: conector axial versus haste/porca
+sólidas, apoio Hex8 sem os furos das hastes e transferência por offsets
+rígidos nas junções. São diferenças do modelo; não foi demonstrado que
+uma delas, isoladamente, explica os desvios locais.
+
+**Base ainda em desenvolvimento, sem aprovação resistente nova e sem
+implantação no Streamlit.** Faltam fechar a recuperação/qualificação das
+solicitações locais e reproduzir a montagem dos ensaios externos recebidos
+(arruelas apoiadas/porcas de nivelamento diferem do caso soldado sintético).
+Não falta reenvio dos documentos. Nenhuma família seguinte foi iniciada.
+Registro desta continuação: `BASE_SHELL_CONTACT_VALIDATION_20261128.json`.
+O histórico abaixo é preservado e descreve etapas anteriores.
+
+
 ## Motor de cascas autorizado — 28/11/2026
 
 Publicação: código e testes enviados ao ramo `codex/w-splice-biaxial-r01`,

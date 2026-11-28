@@ -90,7 +90,7 @@ class ShellSystem:
         self.nodes=[];self.elements=[];self.constraints={};self.fixed=set()
         self.springs=[];self.loads={};self.ground_constraints=set();self.tangent_constraints=set()
         self.matrix_terms=[];self.contact_supports={};self.gauge_fixed=set()
-        self.trace=None;self.solve_time_limit=120.
+        self.trace=None;self.solve_time_limit=120.;self.reuse_linear=False
 
     def node(self,xyz):
         if len(xyz)!=3 or not np.isfinite(xyz).all():raise ValueError('Invalid node')
@@ -198,6 +198,8 @@ class ShellSystem:
         independent=[i for i in range(6*len(self.nodes)) if i not in self.constraints and i not in self.fixed]
         u=np.zeros(self.K.shape[0]) if initial_full is None else np.asarray(initial_full)[independent].copy()
         history=[]
+        from .linear import NewtonLinearSolver
+        linear=NewtonLinearSolver() if self.reuse_linear else None
         def energy(v):
             d,a,q=self.law(v)
             return .5*v@(self.K@v)+.5*d@q-self.F@v
@@ -217,9 +219,11 @@ class ShellSystem:
             diag=H.diagonal()
             if np.any(diag<=0):raise RuntimeError('Unrestrained degree of freedom')
             S=diags(1/np.sqrt(diag))
-            with warnings.catch_warnings():
-                warnings.simplefilter('error',MatrixRankWarning)
-                step=S@spsolve((S@H@S).tocsc(),-S@g,permc_spec='MMD_AT_PLUS_A')
+            if linear is not None:step=linear.solve(H,-g)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('error',MatrixRankWarning)
+                    step=S@spsolve((S@H@S).tocsc(),-S@g,permc_spec='MMD_AT_PLUS_A')
             if not np.isfinite(step).all():raise RuntimeError('Nonfinite shell solution')
             old=energy(u);alpha=1.
             while energy(u+alpha*step)>old+1e-4*alpha*(g@step)+1e-11*max(1.,abs(old)):
@@ -227,13 +231,20 @@ class ShellSystem:
                 if alpha<2**-30:raise RuntimeError('Contact line search failed')
             u+=alpha*step
         else:raise RuntimeError('Contact did not converge')
+        result=self.finish_solution(u,assembly,start,history)
+        if linear is not None:result['linear_solver_statistics']=linear.statistics
+        return result
+
+    def finish_solution(self,u,assembly,start,history,extra_internal=None):
+        """Recover physical/MPC reactions after a converged equilibrium solve."""
         self.U=np.asarray(self.T@u).ravel();self.u=u
         self.displacements=self.U.reshape(-1,6)
         d,a,q=self.law(u)
         self.spring_actions=-q
         # Constraint residuals carry actual reactions/MPC forces; drilling is
         # listed separately, never hidden in the reported physical foundation.
-        self.constraint_residual=self.Kfull@self.U+self.Bfull.T@q-self.Ffull
+        extra=np.zeros_like(self.U) if extra_internal is None else np.asarray(extra_internal)
+        self.constraint_residual=self.Kfull@self.U+self.Bfull.T@q+extra-self.Ffull
         # Support reactions include forces passed to fixed masters through MPCs.
         # Reading the raw full residual at a fixed node would miss those forces.
         independent=[i for i in range(len(self.U)) if i not in self.constraints]
@@ -241,8 +252,9 @@ class ShellSystem:
         self.support_actions=np.zeros_like(self.U)
         for i,dof in enumerate(independent):
             if dof in self.fixed:self.support_actions[dof]=reduced_reaction[i]
-        self.tangent_actions=np.zeros_like(self.U)
+        self.tangent_actions=-extra
         if self.tangent_constraints:
+            if extra_internal is not None:raise ValueError('Do not mix friction forces and sticking MPCs')
             # Recover multipliers for all MPC/support equations together. A
             # contact node can also be master of welded shells above it.
             cr=[];cc=[];cv=[];order=list(self.constraints)+sorted(self.fixed)

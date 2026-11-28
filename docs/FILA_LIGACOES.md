@@ -8,12 +8,15 @@ ligação por vez e concluir antes de iniciar a seguinte.
 Placa de base W engastada: concluir o motor local já autorizado, a distribuição
 dos esforços e a integração às verificações, interface e exportações.
 O motor permanece em desenvolvimento, fora do pacote Streamlit.
-Em 28/11, implementado o candidato de cascas/componentes autorizado:
-30 testes passaram; caso NMV com seis nervuras resolveu em cerca de 28 s.
-Há diferença de compressão nos chumbadores e ciclos de contato em malhas
-alternativas. Registrar como desenvolvimento, sem aprovação resistente.
+Em 28/11, o contato de Coulomb superou o ciclo da aderência rígida no
+caso NMV com seis nervuras; 41 testes passaram. Cascas de 10/6/4 mm
+concluíram com apoio de 20 mm. Entre 6 e 4 mm, as forças médias das barras
+variaram 0,071% em tração e 1,015% em compressão. O apoio de 10 mm também
+concluiu e revelou sensibilidade local significativa, apesar da pequena
+variação nas barras. Persistem diferenças frente ao sólido; falta qualificação externa e
+integração resistente. Não declarar a base concluída por esses testes.
 Detalhes em `BASE_FIXED_REVIEW_IN_PROGRESS.md` e
-`BASE_SHELL_DIAGNOSTICS_20261128.json`.
+`BASE_SHELL_CONTACT_VALIDATION_20261128.json`; histórico anterior preservado.
 
 A emenda unificada N/M forte/V, com talas internas opcionais, foi implementada
 no ramo de revisão no commit `affd28a`. O usuário delimitou expressamente

@@ -122,7 +122,7 @@ def create_base(c,assembly,*,size,bed_k,anchor_length,anchor_sense,shear_model='
     from lro.base_stiffeners import ribs
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
-    if shear_model not in ('none','ideal_sticking'):raise ValueError('Unknown shear model')
+    if shear_model not in ('none','ideal_sticking','coulomb_penalty'):raise ValueError('Unknown shear model')
     if c.V!=0 and shear_model=='none':raise ValueError('Select an explicit shear-transfer model; V was not discarded')
     if not assembly.washer_welded:raise ValueError('Seated washer contact is not implemented')
     if min(size,bed_k,anchor_length)<=0:raise ValueError('Positive mesh/stiffness/length required')
@@ -213,7 +213,7 @@ def create_base(c,assembly,*,size,bed_k,anchor_length,anchor_sense,shear_model='
               'anchor_sense':anchor_sense,'bearing_patches':bearing,'meshed_bed_area_mm2':sum(areas.values()),
               'shear_model':shear_model,'plate_mid_z_mm':z,
               'reference_actions':{'N_N':c.N,'M_Nmm':c.M,'V_N':c.V},
-              'limitations':['Shear, when selected, uses ideal sticking at compressed bed nodes; no local slip solver',
+              'limitations':['Contact formulation and friction parameters must be explicitly recorded in the diagnostic',
                   'Equivalent concrete bed stiffness supplied explicitly; grout compliance not included',
                   'Axial anchor connectors; no concrete motion at rod embedment',
                   'Welded washer overlap tied; axial force distributed over nut bearing patch',

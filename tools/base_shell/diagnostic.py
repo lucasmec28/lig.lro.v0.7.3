@@ -1,7 +1,7 @@
 """Run an explicitly synthetic shell/component base diagnostic.
 
 Uses the compact geometry from tools.base_cfe.smoke. The NM case explicitly
-has V=0. The NMV case uses ideal sticking on compressed contact. No project
+has V=0. The NMV case uses the explicitly selected contact model. No project
 inputs are changed; stiffness and rod-end idealizations are recorded in full.
 """
 import argparse
@@ -40,6 +40,11 @@ def fixture(case):
 def evaluate(system,groups,meta):
     if meta['shear_model']=='ideal_sticking':
         result=system.solve_sticking(groups['PLATE']['nodes'],meta['plate_mid_z_mm'])
+    elif meta['shear_model']=='coulomb_penalty':
+        from .friction import solve_coulomb
+        result=solve_coulomb(system,groups['PLATE']['nodes'],meta['plate_mid_z_mm'],
+                             mu=meta['friction_coefficient'],tangent_ratio=meta['tangent_penalty_ratio'],
+                             increments=meta['load_increments'])
     else:result=system.solve()
     f=-np.array(result['spring_force_on_shell'])
     springs=system.Bfull.T@(-f)
@@ -66,17 +71,21 @@ def evaluate(system,groups,meta):
         if s.name.startswith('A'):
             result['anchors'][s.name]={'force_on_shell_N':-float(f[i]),
                                      'extension_mm':float(result['spring_displacement'][i])}
+            first=meta.get('foundation',{}).get('first_node',len(system.nodes))
+            result['anchors'][s.name]['top_average_uz_mm']=float(sum(w*system.U[d] for d,w in s.weights.items() if d//6<first))
+            result['anchors'][s.name]['bottom_average_uz_mm']=float(-sum(w*system.U[d] for d,w in s.weights.items() if d//6>=first))
         elif f[i]<0:
             compression-=f[i];areas+=s.area
     result['bed']={'compression_N':compression,'active_lumped_area_mm2':areas}
     bed_gaps=[result['spring_displacement'][i] for i,s in enumerate(system.springs) if s.name.startswith('BED')]
     result['bed']['relative_displacement_range_mm']=[min(bed_gaps),max(bed_gaps)]
-    if meta['shear_model']=='ideal_sticking':
+    if meta['shear_model'] in ('ideal_sticking','coulomb_penalty'):
         steel_side=system.tangent_actions.copy()
         if 'foundation' in meta:steel_side[6*meta['foundation']['first_node']:]=0.
         result['bed']['tangential_reaction_on_steel']=system.resultant(steel_side,origin).tolist()
-        result['bed']['mu_for_diagnostic']=.45
-        result['bed']['V_over_mu_C_diagnostic']=abs(meta['reference_actions']['V_N'])/(.45*compression)
+        coefficient=meta.get('friction_coefficient',.45)
+        result['bed']['mu_for_diagnostic']=coefficient
+        result['bed']['V_over_mu_C_diagnostic']=abs(meta['reference_actions']['V_N'])/(coefficient*compression)
         result['bed']['friction_ratio_is_design_approval']=False
     top=max(p[2] for p in system.nodes)
     uz=[system.displacements[n,2] for n,p in enumerate(system.nodes) if abs(p[2]-top)<1e-7]
@@ -97,6 +106,12 @@ def main():
     ap.add_argument('--foundation',choices=('winkler','coupled'),default='winkler')
     ap.add_argument('--foundation-size',type=float,default=20.)
     ap.add_argument('--penalty-factor',type=float,default=1000.)
+    ap.add_argument('--contact-model',choices=('ideal_sticking','coulomb_penalty'),default='ideal_sticking')
+    ap.add_argument('--friction-coefficient',type=float,default=.45,help='Synthetic fixture coefficient, matching its solid reference')
+    ap.add_argument('--tangent-ratio',type=float,default=1.,help='Numerical tangential/normal penalty ratio')
+    ap.add_argument('--load-increments',type=int,default=4)
+    ap.add_argument('--step-time-limit',type=float,default=120.,help='Diagnostic wall-time budget per numerical solve, seconds')
+    ap.add_argument('--reuse-linear',action='store_true',help='Reuse LU as a checked GMRES preconditioner')
     args=ap.parse_args()
     out=args.output_dir;out.mkdir(parents=True,exist_ok=True)
     for name in ('result.json','model.json','fields.npz','plate_gauss.json','rib_actions.json','progress.json'):(out/name).unlink(missing_ok=True)
@@ -115,19 +130,27 @@ def main():
         length=c.washer_top_z+a.nut_height/2-c.anchor_bottom_z
         system,groups,meta=create_base(c,a,size=args.mesh_size,bed_k=k*args.bed_multiplier,
                                       anchor_length=length,anchor_sense=args.anchor_sense,
-                                      shear_model='ideal_sticking' if args.case=='stiffened_nmv' or args.foundation=='coupled' and args.case!='tension' else 'none')
+                                      shear_model=args.contact_model if args.case=='stiffened_nmv' or args.foundation=='coupled' and args.case!='tension' else 'none')
         if args.foundation=='coupled':
             from .foundation import add_foundation
             meta['foundation']=add_foundation(system,c,a,groups,mesh_size=args.foundation_size,penalty_factor=args.penalty_factor)
             meta['bed_stiffness_N_mm3']=None
             meta['limitations']=[v for v in meta['limitations'] if not v.startswith(('Equivalent concrete','Axial anchor'))]
             meta['limitations'].append('Axial rods follow deforming embedment; rod bending and shear omitted')
+            meta['limitations'].append('Hex8 support has no shank bores; the solid comparison contains those voids')
         meta.update({'case':args.case,'fixture':c.to_dict(),'assembly':a.__dict__,
+                     'friction_coefficient':args.friction_coefficient,'tangent_penalty_ratio':args.tangent_ratio,
+                     'load_increments':args.load_increments,
                      'foundation_reference':'Hassan 2022 Eq 3.5 / IDEA concrete block' if args.foundation=='winkler' else 'DG1 elastic continuum, coupled to shells',
                      'Aeff_assumed_for_diagnostic_mm2':c.L*c.B if args.foundation=='winkler' else None,
                      'Aeff_is_actual_compressed_area':False,'bed_multiplier':args.bed_multiplier,
                      'versions':{p:importlib.metadata.version(p) for p in ('PyniteFEA','numpy','scipy','gmsh')}})
         print(json.dumps({'stage':'mesh','nodes':len(system.nodes),'elements':len(system.elements)}),flush=True)
+        if not np.isfinite(args.step_time_limit) or args.step_time_limit<=0:raise ValueError('Positive diagnostic time limit required')
+        system.solve_time_limit=args.step_time_limit
+        meta['step_time_limit_seconds']=args.step_time_limit
+        system.reuse_linear=args.reuse_linear
+        meta['reuse_linear_factorization']=args.reuse_linear
         system.trace=lambda state:(out/'progress.json').write_text(json.dumps(state))
         model={'nodes':[p.tolist() for p in system.nodes],'elements':system.elements,'groups':groups,
                'constraints':system.constraints,'fixed':sorted(system.fixed),'input':meta}

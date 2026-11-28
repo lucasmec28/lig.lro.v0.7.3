@@ -1,0 +1,5923 @@
+{
+  "date": "2026-11-28",
+  "scope": "Synthetic elastic shell/component contact and section diagnostics; not design qualification",
+  "qualified_for_design": false,
+  "streamlit_changed": false,
+  "tests": {
+    "passed": 41,
+    "suite": [
+      "tests/test_base_shell.py",
+      "tests/test_base_cfe.py",
+      "tests/test_base_cfe_results.py",
+      "tests/test_base_cfe_forces.py",
+      "tests/test_base_cfe_plate.py"
+    ]
+  },
+  "runs": {
+    "coulomb_h10_f20_p1000_t1_s4": {
+      "completed": false,
+      "qualified_for_design": false,
+      "input": {},
+      "file_sha256": {
+        "result.json": "c1cb9a4a0e829488163c40370bd5ed160da58c0bc395150e01a1e38c41803696",
+        "model.json": "5458afb9e609980f036a8c6ca03f3f7a32cb08958bec2292df320e76fa17ff27",
+        "progress.json": "d745e8c3ab4a3c902f5fd2c583037144739a74656d84ab2269b7a435b64f9bc3"
+      },
+      "postprocess_complete": false
+    },
+    "coulomb_h10_f20_p1000_t001_s4": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 3170,
+      "elements": 1904,
+      "independent_dofs": 13686,
+      "total_seconds": 82.6859034179979,
+      "wall_seconds": 85.35158350599886,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 2.924192385140085e-13,
+      "physical_balance_residual": [
+        1.5807017916813493e-09,
+        -2.2238122454609766e-10,
+        3.790773916989565e-09,
+        -9.749292075866833e-07,
+        1.1711381375789642e-06,
+        -2.616502570162993e-08
+      ],
+      "drilling_energy_fraction": 1.7393338820692794e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4104.990941232957,
+          "extension_mm": 0.011664985239330567
+        },
+        "A2": {
+          "force_on_shell_N": -4099.843468895111,
+          "extension_mm": 0.011650357877248545
+        },
+        "A3": {
+          "force_on_shell_N": 1693.0530465341583,
+          "extension_mm": -0.004811079751443435
+        },
+        "A4": {
+          "force_on_shell_N": 1697.7842818100185,
+          "extension_mm": -0.004824524309652406
+        }
+      },
+      "bed": {
+        "compression_N": 44813.99708178705,
+        "active_lumped_area_mm2": 4604.666074482725,
+        "relative_displacement_range_mm": [
+          -2.1230568236267622e-05,
+          0.02040084813413697
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.9999999571833,
+          -1.0760579982616036e-08,
+          0.0,
+          0.0,
+          0.0,
+          2.0960783331247512e-06
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09917536336544995,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15642899535887556,
+        0.07035310060644674
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 6,
+            "relative_residual": 4.444416979067486e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 6,
+            "relative_residual": 8.745461137842269e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 6,
+            "relative_residual": 9.631318257647109e-11,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 6,
+            "relative_residual": 3.003507581010075e-11,
+            "closed_points": 137,
+            "sliding_points": 84
+          }
+        ],
+        "closed_points": 137,
+        "sliding_points": 84,
+        "maximum_elastic_slip_mm": 0.0024639236845020508,
+        "maximum_plastic_slip_mm": 0.0047541572628100525,
+        "maximum_limit_excess_N": 2.842170943040401e-14,
+        "qualified_for_design": false
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 10.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 291.23346247627626,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 291.2334624762762,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 291.2334624762764,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 291.2334624762763,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21866.06193723535,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "d52492f8753334d9c240b0552cb660e005e0e302116019e01563d82fd8db34df",
+        "plate_gauss.json": "aad772fc03ae3413345b858dcdcdb5402914c09e465530caad9bca36a24b99fa",
+        "model.json": "59e026632e1187d6e329c4bc9def145403d71607b14863ab8d393ea2d58bd912",
+        "rib_actions.json": "9069a76e53a8f19af870dcaf8c9665729f2fd3d3b1c1d4cbaaa6b73532a03e68",
+        "progress.json": "a0e422e8351ed19b7fa5f6fa7d7388836241e9f6432e2c4a24147e36610ee79e",
+        "fields.npz": "0d78544c9a7283bdfcc085e5363789a82a4ada7de4a32febd3cf1298bfa16f15"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1596.317885332347,
+              -0.11718574447838215,
+              -2921.815960078765,
+              12.336530822131358,
+              -71679.1493851667,
+              5.1389912434438365
+            ],
+            "root": [
+              1469.2120036399315,
+              -0.28890773376869916,
+              3366.6892000782473,
+              -10.197464860571326,
+              71675.58311216594,
+              -5.119067587159155
+            ],
+            "shared_corner": [
+              127.08757409551606,
+              0.4060934782469392,
+              -445.47372357189124,
+              -2.139065961546737,
+              0.0,
+              -0.019923656318688643
+            ],
+            "other": [
+              0.018307596918376134,
+              2.540190280342358e-13,
+              0.6004835725143494,
+              -2.4495075817384745e-12,
+              3.5662731326500228,
+              -9.578389791671138e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9216.658890080982,
+              2.0119151070967485,
+              11498.554375429689,
+              24.393359000597787,
+              -320104.6456163924,
+              11.922998628541094
+            ],
+            "root": [
+              9377.312483591588,
+              -2.199303699770146,
+              -11687.766144959387,
+              -3.96341076572115,
+              320106.28293836716,
+              -11.89001952258791
+            ],
+            "shared_corner": [
+              -160.62304432571761,
+              0.18738859267330166,
+              188.86707713035594,
+              -20.429948234738397,
+              0.0,
+              -0.03297910571692064
+            ],
+            "other": [
+              -0.03054918492421166,
+              6.572520305780927e-14,
+              0.34469239940244734,
+              -4.03637865904628e-13,
+              -1.6373228111533855,
+              1.993611549332323e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              12.068946766992028,
+              -1107.4358962294523,
+              -2589.7812335354765,
+              45814.314117190355,
+              362.3518982538384,
+              -165.6237086371077
+            ],
+            "root": [
+              -61.4751023942418,
+              1253.7785621091246,
+              3124.0000442339074,
+              -45813.81466236758,
+              -752.1280901228546,
+              12.053095800508004
+            ],
+            "shared_corner": [
+              49.406155627235506,
+              -146.3598995597887,
+              -534.2934676777977,
+              0.0,
+              389.7761918664727,
+              153.57061283021716
+            ],
+            "other": [
+              3.1886937534864046e-11,
+              0.01723368012319426,
+              0.07465697932794768,
+              -0.49945503151682913,
+              8.66598840489394e-10,
+              7.682632056319494e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              14.321505037144503,
+              1100.2767497147854,
+              -2589.734032220542,
+              -45414.084940913024,
+              363.3055963045424,
+              166.7813296407366
+            ],
+            "root": [
+              -61.80950160016401,
+              -1241.674926827623,
+              3134.9518851598864,
+              45413.64212229798,
+              -749.0888782231485,
+              -18.43887407326315
+            ],
+            "shared_corner": [
+              47.48799656302328,
+              141.40733773690098,
+              -545.2917307207158,
+              0.0,
+              385.7832819164522,
+              -148.3424555616225
+            ],
+            "other": [
+              5.563105531791734e-12,
+              -0.009160624077590995,
+              0.07387778131016276,
+              0.44281882422510876,
+              1.7267685088040686e-10,
+              -1.6304965315166837e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -45.152934831043,
+              4333.389961011496,
+              8057.443780444604,
+              -165852.81685976696,
+              -5254.915103871495,
+              1196.2332398716208
+            ],
+            "root": [
+              68.82316506442774,
+              -4998.977321878196,
+              -9148.414060790477,
+              165851.793749733,
+              6037.713118838993,
+              -1037.4901768616191
+            ],
+            "shared_corner": [
+              -23.670230233374355,
+              665.5947030494362,
+              1091.1505422678565,
+              0.0,
+              -782.7980149734345,
+              -158.743063016787
+            ],
+            "other": [
+              -9.558576152812748e-12,
+              -0.007342182734660696,
+              -0.18026192194312785,
+              1.0231105775200113,
+              -3.073992660301637e-10,
+              -2.10272773256444e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -49.87648368225264,
+              -4397.560262562069,
+              8053.2636439877,
+              165575.67412022015,
+              -5364.334865574887,
+              -1196.8943147142734
+            ],
+            "root": [
+              76.5529898118655,
+              4999.517797242035,
+              -9134.296953731246,
+              -165574.74441686843,
+              6166.635603169868,
+              1024.6561582620916
+            ],
+            "shared_corner": [
+              -26.676506129616627,
+              -601.9491201322331,
+              1081.2152192873855,
+              0.0,
+              -802.3007376019244,
+              172.23815645955256
+            ],
+            "other": [
+              6.31317220722849e-12,
+              -0.008414547729337585,
+              -0.18190954378057,
+              -0.9297038966612858,
+              2.678805346241343e-10,
+              -6.827032094050419e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_predict_h10_f20_p1000_t001_s8": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 3170,
+      "elements": 1904,
+      "independent_dofs": 13686,
+      "total_seconds": 33.13357183300104,
+      "wall_seconds": 35.78574876999846,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 1.9298277345901042e-13,
+      "physical_balance_residual": [
+        -2.9142483981559053e-09,
+        -6.579288225339042e-10,
+        3.819877747446299e-09,
+        -7.729404387646355e-07,
+        2.2631138563156128e-07,
+        -2.1534333427553065e-08
+      ],
+      "drilling_energy_fraction": 1.7393338820978667e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4104.990941159219,
+          "extension_mm": 0.01166498523912103
+        },
+        "A2": {
+          "force_on_shell_N": -4099.8434688512025,
+          "extension_mm": 0.011650357877123771
+        },
+        "A3": {
+          "force_on_shell_N": 1693.0530465238553,
+          "extension_mm": -0.004811079751414157
+        },
+        "A4": {
+          "force_on_shell_N": 1697.784281683581,
+          "extension_mm": -0.004824524309293114
+        }
+      },
+      "bed": {
+        "compression_N": 44813.9970818028,
+        "active_lumped_area_mm2": 4604.666074482725,
+        "relative_displacement_range_mm": [
+          -2.1230568235629244e-05,
+          0.020400848133868815
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.999994019779,
+          5.608224356024039e-07,
+          0.0,
+          0.0,
+          0.0,
+          -0.000333395676307191
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09917536336541509,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15642899535872282,
+        0.07035310060624789
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 8,
+        "load_steps": [
+          {
+            "load_fraction": 0.125,
+            "iterations": 6,
+            "relative_residual": 4.444416979067486e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.25,
+            "iterations": 1,
+            "relative_residual": 4.44441698421557e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.375,
+            "iterations": 1,
+            "relative_residual": 4.444410935217789e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 4.444398801185645e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.625,
+            "iterations": 1,
+            "relative_residual": 4.444406219573561e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 4.444410777343237e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.875,
+            "iterations": 1,
+            "relative_residual": 4.444414356486807e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 4.4444168761058214e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          }
+        ],
+        "closed_points": 137,
+        "sliding_points": 84,
+        "maximum_elastic_slip_mm": 0.0024639236852088704,
+        "maximum_plastic_slip_mm": 0.004754157263858596,
+        "maximum_limit_excess_N": 1.4210854715202004e-14,
+        "qualified_for_design": false
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 10.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 291.23346247627626,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 291.2334624762762,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 291.2334624762764,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 291.2334624762763,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21866.06193723535,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 8,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "0b74a77e10be17c918ea1504b50c15d6515944753d8ce68b454b8e83463183de",
+        "plate_gauss.json": "8c03fee8386b3eae1cb8541fedc00474f96006493627bc17102fc7f303cf013a",
+        "model.json": "6485ca2a71b963ea789c6db6e49814cf781f7c0878f05182a364b0e1c6f1e258",
+        "rib_actions.json": "b66342948268ea3a01d44943a5ed0add0189d1fdce8d84f23d1df1248154d062",
+        "progress.json": "5414f2a56d6d212c299512e6813dc8cce6639a8916fd2a7842e3f8eb0cc64a95",
+        "fields.npz": "0caaa767ba8cc3def345b469e06313a51e62ef8558168166c714b20d27cfe7af"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1596.3178853169368,
+              -0.11718574564553919,
+              -2921.8159600484123,
+              12.336530824689627,
+              -71679.14938414327,
+              5.138991287168018
+            ],
+            "root": [
+              1469.2120036195233,
+              -0.2889077329477612,
+              3366.6892000497373,
+              -10.197464863082622,
+              71675.58311114495,
+              -5.119067630950619
+            ],
+            "shared_corner": [
+              127.08757410051282,
+              0.40609347859331635,
+              -445.4737235736775,
+              -2.1390659615965557,
+              0.0,
+              -0.019923656256567668
+            ],
+            "other": [
+              0.018307596914439728,
+              8.881784197001252e-14,
+              0.6004835723915676,
+              -2.1788306498999866e-13,
+              3.5662731277775075,
+              -5.097143144638811e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9216.658889977105,
+              2.01191510390732,
+              11498.554375391324,
+              24.393359033065742,
+              -320104.645615336,
+              11.922998384552514
+            ],
+            "root": [
+              9377.31248351524,
+              -2.1993036906879246,
+              -11687.766144920384,
+              -3.9634108620996216,
+              320106.2829373132,
+              -11.89001927854215
+            ],
+            "shared_corner": [
+              -160.62304435322397,
+              0.18738858678059767,
+              188.8670771296247,
+              -20.429948170828233,
+              0.0,
+              -0.03297910577268226
+            ],
+            "other": [
+              -0.030549184971732757,
+              -3.6637359812630166e-14,
+              0.34469239948703034,
+              2.14369252786253e-13,
+              -1.6373228136238303,
+              -1.3988527715393865e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              12.068946767552,
+              -1107.4358962226042,
+              -2589.7812335324425,
+              45814.3141172047,
+              362.3518983517802,
+              -165.6237086392054
+            ],
+            "root": [
+              -61.47510239622477,
+              1253.7785621048224,
+              3124.000044230468,
+              -45813.81466238087,
+              -752.128090238571,
+              12.053095798341076
+            ],
+            "shared_corner": [
+              49.406155628678206,
+              -146.35989956233766,
+              -534.2934676774223,
+              0.0,
+              389.7761918847649,
+              153.57061283509793
+            ],
+            "other": [
+              6.711742273068921e-12,
+              0.017233680129834283,
+              0.07465697934046389,
+              -0.49945503221774357,
+              2.6097931255412036e-10,
+              9.358963073711223e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              14.321505033785602,
+              1100.2767497144623,
+              -2589.7340322310656,
+              -45414.08494117122,
+              363.3055962298042,
+              166.78132967409152
+            ],
+            "root": [
+              -61.80950159669943,
+              -1241.6749268301332,
+              3134.951885171695,
+              45413.64212255461,
+              -749.0888781388945,
+              -18.43887410704042
+            ],
+            "shared_corner": [
+              47.487996562922675,
+              141.40733773974176,
+              -545.2917307220386,
+              0.0,
+              385.78328190728956,
+              -148.34245556129315
+            ],
+            "other": [
+              1.7030821197749901e-12,
+              -0.009160624080262636,
+              0.07387778137510992,
+              0.4428188264074712,
+              -6.552009585585544e-11,
+              -1.5686586915082143e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -45.15293482960776,
+              4333.389961098258,
+              8057.443780546612,
+              -165852.8168627303,
+              -5254.915103893248,
+              1196.233239710019
+            ],
+            "root": [
+              68.82316506272238,
+              -4998.977321985589,
+              -9148.414060867537,
+              165851.79375269666,
+              6037.713118849703,
+              -1037.49017672245
+            ],
+            "shared_corner": [
+              -23.67023023311296,
+              665.594703070086,
+              1091.150542242889,
+              0.0,
+              -782.7980149626752,
+              -158.7430629945983
+            ],
+            "other": [
+              3.6344260934129125e-12,
+              -0.007342182756161719,
+              -0.18026192192260737,
+              1.023110577379342,
+              1.1741856879724308e-10,
+              1.2530736536973058e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -49.87648371530288,
+              -4397.560262678743,
+              8053.263644086886,
+              165575.67412284669,
+              -5364.334866342756,
+              -1196.8943147412858
+            ],
+            "root": [
+              76.55298984283125,
+              4999.517797353047,
+              -9134.2969538245,
+              -165574.74441949697,
+              6166.635604052039,
+              1024.6561582699064
+            ],
+            "shared_corner": [
+              -26.676506127525926,
+              -601.9491201265475,
+              1081.2152192813537,
+              0.0,
+              -802.300737715932,
+              172.23815647872112
+            ],
+            "other": [
+              4.686029342337861e-12,
+              -0.008414547753744728,
+              -0.18190954371384294,
+              -0.9297038953601839,
+              7.41622831954076e-11,
+              -1.4600030872430657e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_predictor_h10_f20_p1000_t1_s4": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 3170,
+      "elements": 1904,
+      "independent_dofs": 13686,
+      "total_seconds": 192.19874129100208,
+      "wall_seconds": 194.70833433499865,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 2.545855312664695e-13,
+      "physical_balance_residual": [
+        -7.785274647176266e-10,
+        -5.242917211489839e-11,
+        2.5029294192790985e-09,
+        -1.019661794998683e-06,
+        4.66126948595047e-07,
+        -4.106459527974948e-08
+      ],
+      "drilling_energy_fraction": 1.754577350796196e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4084.1099953487565,
+          "extension_mm": 0.011605648707530744
+        },
+        "A2": {
+          "force_on_shell_N": -4083.755332432912,
+          "extension_mm": 0.011604640876396037
+        },
+        "A3": {
+          "force_on_shell_N": 1664.8900646088205,
+          "extension_mm": -0.004731050154994209
+        },
+        "A4": {
+          "force_on_shell_N": 1668.757075355194,
+          "extension_mm": -0.004742038881625414
+        }
+      },
+      "bed": {
+        "compression_N": 44834.218187818115,
+        "active_lumped_area_mm2": 4687.471088003824,
+        "relative_displacement_range_mm": [
+          -2.097758908013725e-05,
+          0.020287434674519454
+        ],
+        "tangential_reaction_on_steel": [
+          -2000.0000000007692,
+          -7.782574584780377e-11,
+          0.0,
+          0.0,
+          0.0,
+          -3.556851879693568e-08
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09913063334406581,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.1562412015760096,
+        0.07033175267198429
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 1.0,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 19,
+            "relative_residual": 3.5420459923597806e-12,
+            "closed_points": 139,
+            "sliding_points": 126
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 15,
+            "relative_residual": 4.953273152647637e-12,
+            "closed_points": 139,
+            "sliding_points": 126
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 15,
+            "relative_residual": 1.8177568632705536e-13,
+            "closed_points": 139,
+            "sliding_points": 126
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 23,
+            "relative_residual": 1.4023378684694958e-13,
+            "closed_points": 139,
+            "sliding_points": 126
+          }
+        ],
+        "closed_points": 139,
+        "sliding_points": 126,
+        "maximum_elastic_slip_mm": 6.455057939198667e-06,
+        "maximum_plastic_slip_mm": 0.004631595623554696,
+        "maximum_limit_excess_N": 5.684341886080802e-14,
+        "qualified_for_design": false
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 10.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 291.23346247627626,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 291.2334624762762,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 291.2334624762764,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 291.2334624762763,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21866.06193723535,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 1.0,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "5da7c105822d2997de7ac05c601731a6135d5b60c9725cafcbc00e9ee337890e",
+        "plate_gauss.json": "4e6b32a59c5079bc2a402e211bb05d95ceef651217ab636d2fe803bbb3be6214",
+        "model.json": "5458afb9e609980f036a8c6ca03f3f7a32cb08958bec2292df320e76fa17ff27",
+        "rib_actions.json": "69e88ca5c2153ad99e6bd1b4986935d86689cfbb3d48fdb3653e6ff736d6b6ff",
+        "progress.json": "a33f5a41ec54c0dc6758ae3631574f26671e6703c13b68d1f6d2183481e70ed2",
+        "fields.npz": "28b50d127fe150554f2aad24cc54436d975919fdad96aff28b36796834ac6bd1"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1574.476681877688,
+              0.0616836162106722,
+              -2903.9484661642527,
+              8.953199055835723,
+              -71049.22439895138,
+              0.5501020357032047
+            ],
+            "root": [
+              1447.2871267735622,
+              -0.4952484581949026,
+              3350.6008846515597,
+              -6.80548359159798,
+              71045.65836170434,
+              -0.5362293011825265
+            ],
+            "shared_corner": [
+              127.16986789575247,
+              0.43356484198418244,
+              -447.2518478550328,
+              -2.147715464227934,
+              0.0,
+              -0.013872734556198196
+            ],
+            "other": [
+              0.01968720837973592,
+              -1.2434497875801753e-14,
+              0.5994293677713358,
+              -6.58043855481862e-13,
+              3.5660373774312464,
+              -2.3866560725833667e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9030.958326165835,
+              3.5978525006158364,
+              11535.854236926196,
+              17.979948759184605,
+              -315814.56195353915,
+              30.52687487740775
+            ],
+            "root": [
+              9211.302026296027,
+              -2.9938186819669346,
+              -11732.914677079225,
+              -0.49796874454977313,
+              315816.0526265416,
+              -30.475774305982
+            ],
+            "shared_corner": [
+              -180.3591597192049,
+              -0.6040338186489436,
+              196.69931715970597,
+              -17.4819800144611,
+              0.0,
+              -0.0511005710805873
+            ],
+            "other": [
+              0.015459588973953942,
+              4.196643033083092e-14,
+              0.36112299337310105,
+              -1.3738480455309283e-12,
+              -1.4906738363315344,
+              3.2032274582504675e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              13.408149626846333,
+              -1123.167568631242,
+              -2606.6444714092227,
+              46299.78641886935,
+              420.18824554955216,
+              -160.25816229044597
+            ],
+            "root": [
+              -63.21423325101513,
+              1270.5969230610299,
+              3139.124380049244,
+              -46299.29032504862,
+              -815.8360954628685,
+              6.474403920026759
+            ],
+            "shared_corner": [
+              49.80608362418454,
+              -147.4457599614486,
+              -532.5547137531267,
+              0.0,
+              395.6478499115575,
+              153.78375836463212
+            ],
+            "other": [
+              -9.066969397508728e-12,
+              0.01640553167151637,
+              0.07480511308513016,
+              -0.4960940302573747,
+              -2.228824231559764e-10,
+              -1.1605043672511577e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              15.97293838542575,
+              1116.9821621597603,
+              -2605.685580623301,
+              -45892.22719609946,
+              427.0771184851215,
+              154.9817941757344
+            ],
+            "root": [
+              -63.69209642251653,
+              -1259.0332807825318,
+              3148.6839115889366,
+              45891.78902263895,
+              -818.2015815363259,
+              -7.337618191095032
+            ],
+            "shared_corner": [
+              47.71915803707962,
+              142.05927863810223,
+              -543.0723081217395,
+              0.0,
+              391.12446304883446,
+              -147.6441759785119
+            ],
+            "other": [
+              1.6485035558844174e-11,
+              -0.008160015345566762,
+              0.0739771560660678,
+              0.4381736708227242,
+              3.3347160791098227e-10,
+              -3.217605106450028e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -53.916887709263705,
+              4281.36863735385,
+              7969.8986870377385,
+              -163420.78473977433,
+              -5385.742923113196,
+              1253.019529423844
+            ],
+            "root": [
+              66.96730759429462,
+              -4927.058187923471,
+              -9073.983959698167,
+              163419.62583061485,
+              6172.157731759376,
+              -1130.603350931919
+            ],
+            "shared_corner": [
+              -13.050419885021455,
+              645.7193937307431,
+              1104.2658121991678,
+              0.0,
+              -786.4148086519283,
+              -122.41617849948796
+            ],
+            "other": [
+              -4.689582056016661e-12,
+              -0.02984316112384988,
+              -0.18053953871801554,
+              1.1589097032741926,
+              -1.5521238658088908e-10,
+              4.0342627627642965e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -46.60635007893683,
+              -4363.214663275756,
+              7960.8663471269765,
+              163265.81205013613,
+              -5404.417370240653,
+              -1316.7625695236811
+            ],
+            "root": [
+              81.14001549548163,
+              4934.18172341066,
+              -9059.008836685352,
+              -163264.79480650593,
+              6302.141116141545,
+              1112.7531062844282
+            ],
+            "shared_corner": [
+              -34.53366541654097,
+              -570.9737496022778,
+              1098.3240800397616,
+              0.0,
+              -897.7237459068306,
+              204.00946324653998
+            ],
+            "other": [
+              2.7924329515371937e-12,
+              0.006689467373860225,
+              -0.18159048134720734,
+              -1.0172441747161263,
+              1.9927309350627903e-11,
+              -1.153629540525223e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_predict_h10_f30_p1000_t001_s4": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 2724,
+      "elements": 1904,
+      "independent_dofs": 12762,
+      "total_seconds": 27.529507995997847,
+      "wall_seconds": 30.39181790300063,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 4.631037085492231e-13,
+      "physical_balance_residual": [
+        1.948819772223942e-09,
+        -3.210491872351895e-10,
+        1.9354047253727913e-09,
+        -8.231463652919047e-07,
+        1.8547289073467255e-06,
+        -4.962805633113021e-08
+      ],
+      "drilling_energy_fraction": 1.7604732664943616e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4059.7753082713825,
+          "extension_mm": 0.011536497820324149
+        },
+        "A2": {
+          "force_on_shell_N": -4053.817687454784,
+          "extension_mm": 0.011519568292370969
+        },
+        "A3": {
+          "force_on_shell_N": 1737.5991004348307,
+          "extension_mm": -0.0049376644549569805
+        },
+        "A4": {
+          "force_on_shell_N": 1742.1042149370535,
+          "extension_mm": -0.004950466454991149
+        }
+      },
+      "bed": {
+        "compression_N": 44633.889680357264,
+        "active_lumped_area_mm2": 3524.3239067767004,
+        "relative_displacement_range_mm": [
+          -2.6142297197771433e-05,
+          0.018962295706645444
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.9999999748381,
+          4.044835577587946e-09,
+          0.0,
+          0.0,
+          0.0,
+          1.8202122191723902e-06
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09957555741328053,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15619053779463643,
+        0.06954150212799365
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 7,
+            "relative_residual": 1.0066747254656819e-11,
+            "closed_points": 102,
+            "sliding_points": 50
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 1.0066747254656819e-11,
+            "closed_points": 102,
+            "sliding_points": 50
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 1.0066472690218547e-11,
+            "closed_points": 102,
+            "sliding_points": 50
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 1.0067004658817697e-11,
+            "closed_points": 102,
+            "sliding_points": 50
+          }
+        ],
+        "closed_points": 102,
+        "sliding_points": 50,
+        "maximum_elastic_slip_mm": 0.0023978923929780793,
+        "maximum_plastic_slip_mm": 0.0047969304047105294,
+        "maximum_limit_excess_N": 1.4210854715202004e-14,
+        "qualified_for_design": false
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 10.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 291.23346247627626,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 291.2334624762762,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 291.2334624762764,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 291.2334624762763,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21866.06193723535,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 474,
+          "first_node": 2250,
+          "elements": 310,
+          "mesh_size_mm": 30.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "0e7e4fcaf2ae1b11f1b598899ab55e8250dab0f7cc6504a89e423e9faee83a66",
+        "plate_gauss.json": "fab7f81b8b4c5a1da52a94faf72e8fc2a4d7fc53cf35252e0c7ddadfea7b73eb",
+        "model.json": "0357d54455f38ef59b5c5216b7ce9dcfb60d9c4ac4b9c6057aa76025a6ed1489",
+        "rib_actions.json": "cae50e7f160637065c6dfa9cf30099701b4694247f2e97165481c6492116c774",
+        "progress.json": "d2f12262fd1f89517142673bf3546589934fa6f06f1c99c3902bbc1168111dfe",
+        "fields.npz": "34442dfbec21855c88982ab631aa581a03aabb700b2fa01610cccd71e282f937"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1559.5644092296102,
+              -0.4788971227155008,
+              -2881.1420584046227,
+              17.693723226480266,
+              -70317.35225538658,
+              11.156015111422697
+            ],
+            "root": [
+              1429.8132189999928,
+              0.039784406817018336,
+              3329.001404834541,
+              -15.583361859204206,
+              70313.77240876341,
+              -11.134487191322531
+            ],
+            "shared_corner": [
+              129.7306977648172,
+              0.43911271589853307,
+              -448.4606321350675,
+              -2.1103613672561945,
+              0.0,
+              -0.021527920153219915
+            ],
+            "other": [
+              0.020492464809521493,
+              -6.039613253960852e-14,
+              0.6012857052046456,
+              1.3190921256281237e-12,
+              3.579846753491055,
+              1.474311128591736e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -8949.31717755304,
+              2.061207701671619,
+              11727.374721349404,
+              23.541638040358507,
+              -315311.08200782666,
+              21.494957020595734
+            ],
+            "root": [
+              9189.88720280779,
+              -1.4241298038776833,
+              -11911.752009685886,
+              -7.095154600119535,
+              315312.7051417126,
+              -21.463072823104348
+            ],
+            "shared_corner": [
+              -240.54082840781035,
+              -0.6370778977939577,
+              184.01151365030364,
+              -16.4464834400792,
+              0.0,
+              -0.0318841972063344
+            ],
+            "other": [
+              -0.02919684698645142,
+              -8.770761894538737e-15,
+              0.3657746861827036,
+              -2.1614889834807575e-13,
+              -1.6231347351538665,
+              -1.818717278872313e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              13.553600828645402,
+              -1124.519446771506,
+              -2608.530187905162,
+              46351.58822689403,
+              459.8253410163138,
+              -173.50027454501304
+            ],
+            "root": [
+              -63.92237148381504,
+              1272.3605997618902,
+              3140.304558352962,
+              -46351.09253659105,
+              -863.6275776746626,
+              17.06185086626118
+            ],
+            "shared_corner": [
+              50.368770655181876,
+              -147.8574563097072,
+              -531.8491641861104,
+              0.0,
+              403.8022366566865,
+              156.43842367305342
+            ],
+            "other": [
+              -1.006528194125167e-12,
+              0.016303319330610577,
+              0.07479373825771418,
+              -0.4956905118922902,
+              -7.90874819343585e-11,
+              -5.4139362556838944e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              15.801485703129984,
+              1116.8816472254402,
+              -2609.324213005278,
+              -45942.31581822206,
+              459.2026898123432,
+              177.7526272883299
+            ],
+            "root": [
+              -64.2129651211419,
+              -1259.853108171847,
+              3152.4592620773888,
+              45941.87668175499,
+              -858.8343790625984,
+              -26.707983206615324
+            ],
+            "shared_corner": [
+              48.41147941799971,
+              142.97970298506928,
+              -543.209085450535,
+              0.0,
+              399.63168924785384,
+              -151.04464407569145
+            ],
+            "other": [
+              2.163513812547535e-11,
+              -0.008242038668530682,
+              0.07403637838320876,
+              0.43913667713230586,
+              5.947855384691228e-10,
+              -3.9708642472211366e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -43.026108781700145,
+              4260.021880533628,
+              7986.529627911039,
+              -163821.53748261882,
+              -5396.487425431715,
+              1497.991273764513
+            ],
+            "root": [
+              78.75345554673189,
+              -4913.025096175279,
+              -9155.654023789397,
+              163820.54582336618,
+              6336.904531113465,
+              -1267.737095660088
+            ],
+            "shared_corner": [
+              -35.727346765029125,
+              653.0134462086913,
+              1169.3040714616404,
+              0.0,
+              -940.4171056874571,
+              -230.25417811144732
+            ],
+            "other": [
+              2.6147972675971687e-12,
+              -0.010230567041517702,
+              -0.1796755832430037,
+              0.9916597982100077,
+              8.174039683408068e-11,
+              1.2264816816334616e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -44.963633594398985,
+              -4328.790733743583,
+              7911.396146160123,
+              163167.1893093657,
+              -5492.119275844566,
+              -1546.3817208937855
+            ],
+            "root": [
+              86.5937547191428,
+              4902.460603148914,
+              -9087.477443286863,
+              -163166.29645125385,
+              6482.275910178809,
+              1288.5090590393374
+            ],
+            "shared_corner": [
+              -41.630121124741635,
+              -573.6656349032532,
+              1176.2617296918377,
+              0.0,
+              -990.156634340085,
+              257.8726618615177
+            ],
+            "other": [
+              9.237055564881302e-13,
+              -0.0042345020714407156,
+              -0.18043256505911387,
+              -0.892858658636845,
+              9.281213543795283e-11,
+              -1.4828937420851126e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_predict_h6_f20_p1000_t001_s4": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 5962,
+      "elements": 4504,
+      "independent_dofs": 28686,
+      "total_seconds": 73.83055447900188,
+      "wall_seconds": 78.42088625199904,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 3.6645755416137036e-13,
+      "physical_balance_residual": [
+        6.085883796913549e-09,
+        -8.300840015351696e-10,
+        2.6193447411060333e-10,
+        -1.4676356840936933e-06,
+        1.248437911272049e-06,
+        2.5817575988185126e-07
+      ],
+      "drilling_energy_fraction": 1.0004564189405715e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4161.12895253754,
+          "extension_mm": 0.01182451033514884
+        },
+        "A2": {
+          "force_on_shell_N": -4162.020870841171,
+          "extension_mm": 0.011827044862994456
+        },
+        "A3": {
+          "force_on_shell_N": 1755.8784259173985,
+          "extension_mm": -0.004989608068229615
+        },
+        "A4": {
+          "force_on_shell_N": 1758.0115434728455,
+          "extension_mm": -0.00499566966133768
+        }
+      },
+      "bed": {
+        "compression_N": 44809.25985398999,
+        "active_lumped_area_mm2": 3602.2108831201153,
+        "relative_displacement_range_mm": [
+          -4.5467474977358216e-05,
+          0.019799064328446647
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.9999999310894,
+          3.2654437376322676e-08,
+          0.0,
+          0.0,
+          0.0,
+          -3.1933655009197537e-07
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09918584816902959,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15681264554949376,
+        0.07030543026747663
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 6,
+            "relative_residual": 1.772941686795103e-11,
+            "closed_points": 208,
+            "sliding_points": 119
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 1.7729447184441085e-11,
+            "closed_points": 208,
+            "sliding_points": 119
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 1.7707518256631675e-11,
+            "closed_points": 208,
+            "sliding_points": 119
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 1.769743297093868e-11,
+            "closed_points": 208,
+            "sliding_points": 119
+          }
+        ],
+        "closed_points": 208,
+        "sliding_points": 119,
+        "maximum_elastic_slip_mm": 0.0030355892111862287,
+        "maximum_plastic_slip_mm": 0.004712648467879706,
+        "maximum_limit_excess_N": 1.4210854715202004e-14,
+        "qualified_for_design": false
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 6.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 5042,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+        "plate_gauss.json": "5c37c4ca4c32757aee81450faabd7a8aa60a138e25c1b8cf5e41b3f002aac529",
+        "model.json": "0316a589e32d6c2fdd3649aebb8c633920997b802482e318c24b82e68711bf58",
+        "rib_actions.json": "8aaf2ba34846188a341f3bd70315511641cdd8e17862682f153c0a1e46716b9b",
+        "progress.json": "35699ccf681520addad4c41de4a33e6892beb4144ab2f1c8c1bd90aede6a3e62",
+        "fields.npz": "9eb1859d56667805bf15710479a57233aa04f0e196445535b7dccb4c01cd07c2"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1632.5783749564655,
+              1.830998780486672,
+              -3053.761920438119,
+              -36.2749515330031,
+              -72032.65827992922,
+              -9.140217501788468
+            ],
+            "root": [
+              1522.9432678528287,
+              -1.979340407183704,
+              3378.262003623304,
+              36.64433503880538,
+              72030.45380724985,
+              9.099275109423791
+            ],
+            "shared_corner": [
+              109.62976447352685,
+              0.14834162669703943,
+              -325.1447256221445,
+              -0.3693835059472152,
+              0.0,
+              0.04094239227464369
+            ],
+            "other": [
+              0.0053426300854013675,
+              -6.161737786669619e-15,
+              0.6446424369478336,
+              1.9615700861232e-13,
+              2.2044727120457352,
+              1.0515199938883955e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9208.402456804431,
+              6.12457057027202,
+              11590.047880076962,
+              -203.9085716425228,
+              -313508.54393463826,
+              124.92670381721732
+            ],
+            "root": [
+              9371.823414987028,
+              -8.616938205437574,
+              -11842.617040541241,
+              204.81578375626464,
+              313509.744145836,
+              -124.87870329261949
+            ],
+            "shared_corner": [
+              -163.43420323395378,
+              2.4923676351655537,
+              252.28762661680776,
+              -0.9072121138965239,
+              0.0,
+              -0.04800052442299618
+            ],
+            "other": [
+              0.013245051365117888,
+              -7.216449660063518e-16,
+              0.28153384748156896,
+              4.521314529373093e-14,
+              -1.2002110832918167,
+              -1.2592013426696485e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              21.463336821675036,
+              -1171.8949121142762,
+              -2897.383532233649,
+              45251.42608160918,
+              314.9475214696084,
+              -127.10315576297458
+            ],
+            "root": [
+              -49.24602043790661,
+              1240.446155613575,
+              3193.2500774760383,
+              -45251.27563389946,
+              -519.7589990832504,
+              50.79429061869844
+            ],
+            "shared_corner": [
+              27.782683616237655,
+              -68.56778015944806,
+              -295.91286852586836,
+              0.0,
+              204.81147761446374,
+              76.30886514598009
+            ],
+            "other": [
+              -3.22830651100503e-12,
+              0.016536660176665663,
+              0.04632328347828185,
+              -0.15044776751500324,
+              3.0159887548411637e-10,
+              -2.342140363257648e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              23.8837771819978,
+              1189.7842681088478,
+              -2913.5557909294707,
+              -45533.09706833279,
+              337.39584084193933,
+              105.55219890785428
+            ],
+            "root": [
+              -49.465541577954184,
+              -1256.9047723413717,
+              3188.006523944436,
+              45532.921036674736,
+              -531.795950684376,
+              -35.75463711155298
+            ],
+            "shared_corner": [
+              25.58176439590052,
+              67.14519957809074,
+              -274.49807070891035,
+              0.0,
+              194.40010984211932,
+              -69.79756179691263
+            ],
+            "other": [
+              4.8026249643839947e-11,
+              -0.024695345594604845,
+              0.04733769393487641,
+              0.1760317165919956,
+              1.176899447478212e-09,
+              -5.082512180404634e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -75.84392897030509,
+              4852.506354567093,
+              9006.338633343716,
+              -165643.54774801125,
+              -5934.06538687258,
+              1211.4345577423776
+            ],
+            "root": [
+              80.97400402623288,
+              -5132.919048527369,
+              -9513.847966918987,
+              165643.3090233801,
+              6334.8894210601175,
+              -1149.5181403114007
+            ],
+            "shared_corner": [
+              -5.130075055940964,
+              280.4381051134797,
+              507.61732244901833,
+              0.0,
+              -400.824034193684,
+              -61.91641743359203
+            ],
+            "other": [
+              1.368594126915923e-11,
+              -0.025411153222492544,
+              -0.1079888737330208,
+              0.23872482196296133,
+              4.818944663909035e-10,
+              1.9615343980008343e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -62.23646495062584,
+              -4884.985071620819,
+              8973.332504991315,
+              165238.93071887895,
+              -5866.833964424226,
+              -1292.2910267065788
+            ],
+            "root": [
+              76.60116684564443,
+              5130.751835731502,
+              -9467.899305127252,
+              -165238.68575272252,
+              6290.290231338502,
+              1208.5557242612144
+            ],
+            "shared_corner": [
+              -14.364701895018854,
+              -245.77968793930148,
+              494.6781896303527,
+              0.0,
+              -423.4562669199198,
+              83.73530244741822
+            ],
+            "other": [
+              -2.879474436667806e-12,
+              0.012923828643273794,
+              -0.11138949442769075,
+              -0.2449663455009894,
+              -2.1614683551295883e-10,
+              -1.5654032819092072e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_reuse_h10_f20": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 3170,
+      "elements": 1904,
+      "independent_dofs": 13686,
+      "total_seconds": 29.524706189997232,
+      "wall_seconds": 32.388671601998794,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 2.785830995942602e-13,
+      "physical_balance_residual": [
+        -4.963567334925756e-10,
+        -6.212097503066616e-10,
+        2.8303475119173527e-09,
+        -7.818443918949924e-07,
+        1.1157244443893433e-06,
+        -5.346498710423475e-08
+      ],
+      "drilling_energy_fraction": 1.7393338821005342e-06,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4104.99094115643,
+          "extension_mm": 0.011664985239113105,
+          "top_average_uz_mm": 0.013747931437040554,
+          "bottom_average_uz_mm": 0.002082946197927446
+        },
+        "A2": {
+          "force_on_shell_N": -4099.843468848861,
+          "extension_mm": 0.011650357877117119,
+          "top_average_uz_mm": 0.013730144780289227,
+          "bottom_average_uz_mm": 0.002079786903172107
+        },
+        "A3": {
+          "force_on_shell_N": 1693.0530465234865,
+          "extension_mm": -0.004811079751413109,
+          "top_average_uz_mm": -0.006781827307438478,
+          "bottom_average_uz_mm": -0.00197074755602537
+        },
+        "A4": {
+          "force_on_shell_N": 1697.7842816832338,
+          "extension_mm": -0.004824524309292128,
+          "top_average_uz_mm": -0.006797056497677651,
+          "bottom_average_uz_mm": -0.001972532188385524
+        }
+      },
+      "bed": {
+        "compression_N": 44813.99708180393,
+        "active_lumped_area_mm2": 4604.666074482725,
+        "relative_displacement_range_mm": [
+          -2.123056823562057e-05,
+          0.0204008481338567
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.9999940167777,
+          5.609440947296207e-07,
+          0.0,
+          0.0,
+          0.0,
+          -0.0003334646871735458
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09917536336541259,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15642899535870586,
+        0.07035310060622642
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 6,
+            "relative_residual": 4.444416299520501e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 4.444416289224335e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 4.444416227447337e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 4.44441604211634e-09,
+            "closed_points": 137,
+            "sliding_points": 84
+          }
+        ],
+        "closed_points": 137,
+        "sliding_points": 84,
+        "maximum_elastic_slip_mm": 0.002463923685207961,
+        "maximum_plastic_slip_mm": 0.004754157263857647,
+        "maximum_limit_excess_N": 2.842170943040401e-14,
+        "qualified_for_design": false
+      },
+      "linear_solver_statistics": {
+        "factorizations": 2,
+        "preconditioned_solves": 3,
+        "gmres_iterations": 198,
+        "seconds": 8.947849325999414
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 10.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 291.23346247627626,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 291.2334624762762,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 291.2334624762764,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 291.2334624762763,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21866.06193723535,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted",
+          "Hex8 support has no shank bores; the solid comparison contains those voids"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 2250,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "step_time_limit_seconds": 300.0,
+        "reuse_linear_factorization": true,
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "60976ed297f8df52967a2cd45992a0131957bc70b1796e6b4b8aaae6d125d5b4",
+        "plate_gauss.json": "13391c76b2bfb16400fea2aad59a1024269eb48a34b97388fcd5f7c98d5df333",
+        "model.json": "92aa86d7bcaf6637a14e2b31335a022440ed6be278adfe8e3126e1739d76d774",
+        "rib_actions.json": "d5c08327d4b9fe3a2977cf33c95a0dca70e679e0865d3cddb4c16842c637816c",
+        "progress.json": "0ebae84bd878c9f70d42e4ea1362d8ac531740747bdffc5dd7e4b29b7a71ecef",
+        "fields.npz": "3e0edfd72199c1e99c8ccc69a7b3ca464025c01a844b21cfeaadb9f6f62d6205"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1596.3178853155605,
+              -0.1171857456434715,
+              -2921.815960046527,
+              12.336530824266347,
+              -71679.1493840899,
+              5.138991286814132
+            ],
+            "root": [
+              1469.21200361809,
+              -0.288907732948287,
+              3366.68920004783,
+              -10.197464862644171,
+              71675.58311109318,
+              -5.119067630600706
+            ],
+            "shared_corner": [
+              127.08757410053147,
+              0.4060934785918846,
+              -445.4737235736311,
+              -2.1390659616128698,
+              0.0,
+              -0.019923656256521483
+            ],
+            "other": [
+              0.018307596965286166,
+              -1.2256862191861728e-13,
+              0.6004835723551878,
+              3.589717422645825e-12,
+              3.5662731266189707,
+              9.318641266075053e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9216.658889974346,
+              2.0119151038865377,
+              11498.554375388303,
+              24.393359033709164,
+              -320104.6456152421,
+              11.922998383866144
+            ],
+            "root": [
+              9377.31248351248,
+              -2.1993036906688648,
+              -11687.766144917361,
+              -3.96341086278003,
+              320106.2829372192,
+              -11.890019277856663
+            ],
+            "shared_corner": [
+              -160.62304435313854,
+              0.18738858678225379,
+              188.86707712970838,
+              -20.429948170791373,
+              0.0,
+              -0.03297910577282259
+            ],
+            "other": [
+              -0.03054918504676607,
+              5.218048215738236e-14,
+              0.34469239940335683,
+              -1.3651893464232635e-13,
+              -1.6373228135162547,
+              1.613980256061642e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              12.068946767538856,
+              -1107.4358962218175,
+              -2589.781233530707,
+              45814.314117170405,
+              362.35189835123873,
+              -165.6237086394348
+            ],
+            "root": [
+              -61.475102396180915,
+              1253.7785621039193,
+              3124.000044228551,
+              -45813.81466234812,
+              -752.1280902375739,
+              12.053095798786359
+            ],
+            "shared_corner": [
+              49.40615562866601,
+              -146.3598995622255,
+              -534.2934676771796,
+              0.0,
+              389.7761918846855,
+              153.570612835085
+            ],
+            "other": [
+              -1.7397638885086053e-11,
+              0.017233680128871498,
+              0.07465697930734194,
+              -0.49945503110728295,
+              -2.69250458388742e-10,
+              -2.6063786061504355e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              14.321505033826764,
+              1100.2767497140485,
+              -2589.7340322302002,
+              -45414.084941155765,
+              363.3055962319075,
+              166.78132967390067
+            ],
+            "root": [
+              -61.80950159673223,
+              -1241.674926829668,
+              3134.9518851707435,
+              45413.642122540456,
+              -749.0888781409606,
+              -18.438874106879553
+            ],
+            "shared_corner": [
+              47.487996562926774,
+              141.40733773967708,
+              -545.2917307219036,
+              0.0,
+              385.7832819075749,
+              -148.34245556133874
+            ],
+            "other": [
+              -1.1388223697395006e-11,
+              -0.009160624065494005,
+              0.07387778131416312,
+              0.44281882471462664,
+              -3.880508859084097e-10,
+              -3.718739709491595e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -45.15293482960479,
+              4333.389961097417,
+              8057.4437805449215,
+              -165852.81686269556,
+              -5254.915103891974,
+              1196.2332397093337
+            ],
+            "root": [
+              68.82316506271067,
+              -4998.977321984596,
+              -9148.414060865576,
+              165851.7937526614,
+              6037.713118848168,
+              -1037.490176721799
+            ],
+            "shared_corner": [
+              -23.6702302331053,
+              665.594703069951,
+              1091.1505422426312,
+              0.0,
+              -782.7980149624739,
+              -158.7430629945551
+            ],
+            "other": [
+              5.183409257369931e-12,
+              -0.0073421827773643145,
+              -0.18026192195456048,
+              1.0231105783988343,
+              1.887747579818162e-10,
+              9.68925798305311e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -49.87648371525319,
+              -4397.560262678208,
+              8053.263644085917,
+              165575.67412282884,
+              -5364.334866339297,
+              -1196.894314741155
+            ],
+            "root": [
+              76.5529898427622,
+              4999.517797352433,
+              -9134.29695382332,
+              -165574.74441947765,
+              6166.635604048093,
+              1024.6561582698637
+            ],
+            "shared_corner": [
+              -26.676506127506457,
+              -601.9491201264593,
+              1081.2152192811934,
+              0.0,
+              -802.300737715386,
+              172.238156478618
+            ],
+            "other": [
+              2.7107205369247822e-12,
+              -0.008414547769291403,
+              -0.18190954376638047,
+              -0.9297038967190019,
+              -3.921934600913746e-11,
+              -6.60716787602556e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_predict_h4_f20_p1000_t001_s4": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Diagnostic shell solve time limit; no completed result accepted",
+      "wall_seconds": 124.45541762100038,
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 4.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 305.6702440524022,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 305.6881780652863,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 305.685765531959,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 305.6702440524026,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21807.445840901994,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 9750,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "406907f8ef6425b5482e2346deaf39fe116e07cf7373b1a9b306b29fb57acd1d",
+        "model.json": "310219ce62d89d865ddbc66ae0d595749b1f653f47183b8ed4fd83a2ffb69239",
+        "progress.json": "6c7664f47c05819c0495f0e79003fdb056d72cc4a14a1f1db512e0e7cf032672"
+      },
+      "postprocess_complete": false
+    },
+    "coulomb_predict_h6_f10_p1000_t001_s4": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Diagnostic shell solve time limit; no completed result accepted",
+      "wall_seconds": 139.26541982900017,
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 6.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 5472,
+          "first_node": 5042,
+          "elements": 4572,
+          "mesh_size_mm": 10.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "cc57c0cc4961a47fd3f7fd48af7137c41bbc98951b60d6345ae50ba99df6de67",
+        "model.json": "fd19e3650a778f3479710f1643d7f054758667c76b94388e95e1481ea7388f46",
+        "progress.json": "9b46894470434b0a44658d89adb21f151a24916af75242ca0057d10390c4f9c2"
+      },
+      "postprocess_complete": false
+    },
+    "coulomb_h4_f20_budget300": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Coulomb load-step time limit; partial result rejected",
+      "wall_seconds": 645.0402508450024,
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 4.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 305.6702440524022,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 305.6881780652863,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 305.685765531959,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 305.6702440524026,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21807.445840901994,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted",
+          "Hex8 support has no shank bores; the solid comparison contains those voids"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 9750,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "step_time_limit_seconds": 300.0,
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "3dab5e97c9fb43bb696b0911b70b4146636cc84d8ca5974dd2e402f91a157575",
+        "model.json": "a40db9935cf905a75017ee2c0e88185a67a64ade1979f4da6ac11ee136e633e0",
+        "progress.json": "0993dcee573f3072f2b0ee33c265b7847b631c418560c3ec7f848ddac3675ff3"
+      },
+      "postprocess_complete": false
+    },
+    "coulomb_h6_f10_budget300": {
+      "completed": false,
+      "qualified_for_design": false,
+      "error": "Coulomb load-step time limit; partial result rejected",
+      "wall_seconds": 649.8074380469989,
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 6.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted",
+          "Hex8 support has no shank bores; the solid comparison contains those voids"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 5472,
+          "first_node": 5042,
+          "elements": 4572,
+          "mesh_size_mm": 10.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "step_time_limit_seconds": 300.0,
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "0208c3de0b41c0fc6b8ff6926a5e158088f24e6505618692c05fc0a69bce0671",
+        "model.json": "ec0743054d16985165207d1c8023bb8efa38c869e9a5e387dd0e23fee73de75e",
+        "progress.json": "c57659457a80c7645cfeaa36cf7bbb61113ae16a46dcf00f7b6b45109018af9a"
+      },
+      "postprocess_complete": false
+    },
+    "coulomb_reuse_h4_f20": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 10670,
+      "elements": 8968,
+      "independent_dofs": 55110,
+      "total_seconds": 282.1500581469991,
+      "wall_seconds": 289.71158966400253,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 1.473490659915717e-12,
+      "physical_balance_residual": [
+        1.3842281987308525e-08,
+        -1.3774030804825088e-09,
+        5.515175871551037e-09,
+        -2.880901774915401e-07,
+        5.900859832763672e-06,
+        -1.3097621831548167e-07
+      ],
+      "drilling_energy_fraction": 5.644281762166265e-07,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4165.22667989072,
+          "extension_mm": 0.011836154679746419,
+          "top_average_uz_mm": 0.01395186863361701,
+          "bottom_average_uz_mm": 0.0021157139538705975
+        },
+        "A2": {
+          "force_on_shell_N": -4163.836452779669,
+          "extension_mm": 0.011832204128097976,
+          "top_average_uz_mm": 0.013947195998443511,
+          "bottom_average_uz_mm": 0.0021149918703455397
+        },
+        "A3": {
+          "force_on_shell_N": 1773.723333659205,
+          "extension_mm": -0.005040317214336249,
+          "top_average_uz_mm": -0.007070609936296222,
+          "bottom_average_uz_mm": -0.0020302927219599744
+        },
+        "A4": {
+          "force_on_shell_N": 1775.8238573249562,
+          "extension_mm": -0.005046286186718071,
+          "top_average_uz_mm": -0.00707811034643881,
+          "bottom_average_uz_mm": -0.0020318241597207447
+        }
+      },
+      "bed": {
+        "compression_N": 44779.51594169288,
+        "active_lumped_area_mm2": 3045.3321244629683,
+        "relative_displacement_range_mm": [
+          -7.378275979711552e-05,
+          0.019796119446504074
+        ],
+        "tangential_reaction_on_steel": [
+          -1999.99999985289,
+          -3.0856735455664364e-07,
+          0.0,
+          0.0,
+          0.0,
+          -1.3277993012650313e-05
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09925173041690596,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15710738791180962,
+        0.07047974150892962
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 6,
+            "relative_residual": 6.060608521951867e-11,
+            "closed_points": 326,
+            "sliding_points": 168
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 6.060609022591153e-11,
+            "closed_points": 326,
+            "sliding_points": 168
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 6.061089970064641e-11,
+            "closed_points": 326,
+            "sliding_points": 168
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 6.060477354459099e-11,
+            "closed_points": 326,
+            "sliding_points": 168
+          }
+        ],
+        "closed_points": 326,
+        "sliding_points": 168,
+        "maximum_elastic_slip_mm": 0.003250284422885624,
+        "maximum_plastic_slip_mm": 0.00473842432568887,
+        "maximum_limit_excess_N": 7.105427357601002e-15,
+        "qualified_for_design": false
+      },
+      "linear_solver_statistics": {
+        "factorizations": 2,
+        "preconditioned_solves": 3,
+        "gmres_iterations": 262,
+        "seconds": 63.920506826994824
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 4.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 305.6702440524022,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 305.6881780652863,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 305.685765531959,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 305.6702440524026,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21807.445840901994,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted",
+          "Hex8 support has no shank bores; the solid comparison contains those voids"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 920,
+          "first_node": 9750,
+          "elements": 657,
+          "mesh_size_mm": 20.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "step_time_limit_seconds": 300.0,
+        "reuse_linear_factorization": true,
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "623b12c3a64fc5a7ae5c8475bb534a420674a2a46594e7b31393a3be82463ac0",
+        "plate_gauss.json": "c9a8b7c469d1d52b47cac1e12aa8b82f1384b628efeb86676c4d564a19a6f41d",
+        "model.json": "f10b79ebac9c52b170c9876a059dc4283ead541efd74308d718128f0471ab430",
+        "rib_actions.json": "726ebb89278878501233791404bf7114c2448ff0f673c4d5a7b0c7a6cdb538a9",
+        "progress.json": "4b9ebb569c45df9c5ca0095baeb73d8a91d0837c96276c0ae951f8ba54913c14",
+        "fields.npz": "2fb6d498fca49486ffdba77b27d48f74ec9073526d630ff8de103588752280d9"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1613.8980644253563,
+              -0.2505696471494705,
+              -3083.383957047614,
+              -8.937230323468082,
+              -71791.40382953918,
+              19.790013775761455
+            ],
+            "root": [
+              1506.287669941105,
+              0.42354298492641274,
+              3321.673887053201,
+              9.809121692185428,
+              71789.75629340815,
+              -19.823398464141984
+            ],
+            "shared_corner": [
+              107.59147897886442,
+              -0.1729733377769671,
+              -238.96314705492478,
+              -0.8718913686498884,
+              0.0,
+              0.03338468837655961
+            ],
+            "other": [
+              0.018915505487434814,
+              4.529709940470639e-14,
+              0.6732170492869045,
+              -1.2286093876929343e-13,
+              1.6475363413712745,
+              -4.794183443230884e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9281.415591172714,
+              5.252593604049188,
+              11890.061217071048,
+              -67.97859292949126,
+              -314550.7153176135,
+              56.86106604216846
+            ],
+            "root": [
+              9433.070811288391,
+              -9.069589930248867,
+              -12154.096351195585,
+              76.29605837871384,
+              314550.657811712,
+              -56.84054529944601
+            ],
+            "shared_corner": [
+              -151.69704982054418,
+              3.816996326199858,
+              264.0420796255494,
+              -8.317465449909253,
+              0.0,
+              -0.0205207426188716
+            ],
+            "other": [
+              0.04182970493434368,
+              -2.1671553440683056e-13,
+              -0.0069455009634111775,
+              3.4156193178939627e-12,
+              0.05750635712928306,
+              -7.427228213867058e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              27.752474658670657,
+              -1200.5472057994757,
+              -2962.229360451561,
+              44316.26571137932,
+              451.04413371653277,
+              -151.02558630984933
+            ],
+            "root": [
+              -46.29768699724822,
+              1248.0733969347668,
+              3152.752347389381,
+              -44316.128412314196,
+              -599.5456929041684,
+              100.46121129229755
+            ],
+            "shared_corner": [
+              18.54521233863393,
+              -47.558585396187084,
+              -190.556774557531,
+              0.0,
+              148.5015591854318,
+              50.56437501244662
+            ],
+            "other": [
+              -4.44855263737054e-11,
+              0.03239426098004383,
+              0.03378761960511201,
+              -0.13729914137091084,
+              -7.481967961600021e-10,
+              -5.289041440047786e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              28.602633371000802,
+              1214.738125144646,
+              -2983.3719944114027,
+              -44251.67571634999,
+              453.00895909689643,
+              149.65105068247735
+            ],
+            "root": [
+              -46.65754214714803,
+              -1259.128104060238,
+              3164.10911083803,
+              44251.571235810094,
+              -601.4765649503283,
+              -99.86693361459999
+            ],
+            "shared_corner": [
+              18.054908776170798,
+              44.42247463521639,
+              -180.75628574228676,
+              0.0,
+              148.4676058510786,
+              -49.784117062474834
+            ],
+            "other": [
+              -2.4585944391475323e-11,
+              -0.032495719714651594,
+              0.019169315581366364,
+              0.1044806162956394,
+              -1.0288104052960299e-09,
+              5.182469588452776e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -70.47068669667537,
+              4992.928758068643,
+              9129.649978082814,
+              -161806.01605273722,
+              -5878.713073749703,
+              1250.66991739691
+            ],
+            "root": [
+              79.55912375730048,
+              -5168.681566895924,
+              -9445.947088389992,
+              161805.7703993047,
+              6154.147244577046,
+              -1195.4938788736379
+            ],
+            "shared_corner": [
+              -9.088437060597691,
+              175.79595965213667,
+              316.38048417988165,
+              0.0,
+              -275.4341708304193,
+              -55.176038531527766
+            ],
+            "other": [
+              -2.779021457399722e-11,
+              -0.0431508249401773,
+              -0.08337387257924256,
+              0.24565366953074202,
+              -7.926711006775102e-10,
+              -2.5736104180813023e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -69.58972966070021,
+              -5060.01612043138,
+              9182.92432271295,
+              162058.38721943606,
+              -5819.254281587572,
+              -1225.4547710029665
+            ],
+            "root": [
+              76.87148884251222,
+              5201.44204641711,
+              -9482.666685727196,
+              -162058.13997387842,
+              6085.335038472705,
+              1175.3865722524833
+            ],
+            "shared_corner": [
+              -7.281759181791855,
+              -141.4630723109069,
+              299.8194358261431,
+              0.0,
+              -266.0807568884387,
+              50.06819875855448
+            ],
+            "other": [
+              -1.4737100428874328e-11,
+              0.03714632525337436,
+              -0.07707281181262715,
+              -0.24724580374127483,
+              -4.0024485472142317e-10,
+              3.527885480637108e-11
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    },
+    "coulomb_reuse_h6_f10": {
+      "completed": true,
+      "qualified_for_design": false,
+      "nodes": 10514,
+      "elements": 4504,
+      "independent_dofs": 39489,
+      "total_seconds": 391.9817279689996,
+      "wall_seconds": 396.8008697920013,
+      "numerical_equilibrium_checked": true,
+      "relative_balance_including_drilling": 4.732097245899929e-13,
+      "physical_balance_residual": [
+        -1.7987531464314088e-09,
+        1.2793321957360604e-11,
+        -3.2741809263825417e-10,
+        -1.8952218852064107e-06,
+        -1.193024218082428e-06,
+        1.6842750483192503e-07
+      ],
+      "drilling_energy_fraction": 9.968716583319052e-07,
+      "anchors": {
+        "A1": {
+          "force_on_shell_N": -4121.435350517759,
+          "extension_mm": 0.01171171464612412,
+          "top_average_uz_mm": 0.014497179116578853,
+          "bottom_average_uz_mm": 0.002785464470454736
+        },
+        "A2": {
+          "force_on_shell_N": -4124.2506989348585,
+          "extension_mm": 0.011719714906830951,
+          "top_average_uz_mm": 0.014507112168686298,
+          "bottom_average_uz_mm": 0.002787397261855355
+        },
+        "A3": {
+          "force_on_shell_N": 1724.839732398045,
+          "extension_mm": -0.004901406679497046,
+          "top_average_uz_mm": -0.007222789509079493,
+          "bottom_average_uz_mm": -0.002321382829582449
+        },
+        "A4": {
+          "force_on_shell_N": 1726.538894359655,
+          "extension_mm": -0.004906235118703165,
+          "top_average_uz_mm": -0.007229074631496335,
+          "bottom_average_uz_mm": -0.002322839512793172
+        }
+      },
+      "bed": {
+        "compression_N": 44794.30742269347,
+        "active_lumped_area_mm2": 5484.687961879166,
+        "relative_displacement_range_mm": [
+          -2.1592736522108025e-05,
+          0.020561700325511374
+        ],
+        "tangential_reaction_on_steel": [
+          -2000.0000000009095,
+          -8.273381979506667e-11,
+          0.0,
+          0.0,
+          0.0,
+          1.7707282040646533e-07
+        ],
+        "mu_for_diagnostic": 0.45,
+        "V_over_mu_C_diagnostic": 0.09921895660770551,
+        "friction_ratio_is_design_approval": false
+      },
+      "top_Uz_mm": [
+        -0.15713140333299513,
+        0.07057802706807477
+      ],
+      "friction": {
+        "model": "incremental_coulomb_penalty",
+        "coefficient": 0.45,
+        "tangent_normal_penalty_ratio": 0.001,
+        "increments": 4,
+        "load_steps": [
+          {
+            "load_fraction": 0.25,
+            "iterations": 8,
+            "relative_residual": 2.582625964938278e-13,
+            "closed_points": 290,
+            "sliding_points": 183
+          },
+          {
+            "load_fraction": 0.5,
+            "iterations": 1,
+            "relative_residual": 2.582625964938278e-13,
+            "closed_points": 290,
+            "sliding_points": 183
+          },
+          {
+            "load_fraction": 0.75,
+            "iterations": 1,
+            "relative_residual": 2.5575642344695994e-13,
+            "closed_points": 290,
+            "sliding_points": 183
+          },
+          {
+            "load_fraction": 1.0,
+            "iterations": 1,
+            "relative_residual": 2.798327791708759e-13,
+            "closed_points": 290,
+            "sliding_points": 183
+          }
+        ],
+        "closed_points": 290,
+        "sliding_points": 183,
+        "maximum_elastic_slip_mm": 0.0019463174282175319,
+        "maximum_plastic_slip_mm": 0.004816610459015515,
+        "maximum_limit_excess_N": 7.105427357601002e-15,
+        "qualified_for_design": false
+      },
+      "linear_solver_statistics": {
+        "factorizations": 2,
+        "preconditioned_solves": 5,
+        "gmres_iterations": 261,
+        "seconds": 63.90629257600449
+      },
+      "input": {
+        "type": "development_shell_components",
+        "qualified_for_design": false,
+        "mesh_size_mm": 6.0,
+        "bed_stiffness_N_mm3": null,
+        "anchor_length_mm": 129.0,
+        "anchor_sense": "both",
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "shear_model": "coulomb_penalty",
+        "plate_mid_z_mm": 12.5,
+        "reference_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "limitations": [
+          "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+          "Welded washer overlap tied; axial force distributed over nut bearing patch",
+          "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+          "Pynite drilling stabilization separately quantified",
+          "Axial rods follow deforming embedment; rod bending and shear omitted",
+          "Hex8 support has no shank bores; the solid comparison contains those voids"
+        ],
+        "foundation": {
+          "model": "coupled_elastic_hex8",
+          "nodes": 5472,
+          "first_node": 5042,
+          "elements": 4572,
+          "mesh_size_mm": 10.0,
+          "contact_penalty_factor": 1000.0,
+          "contact_penalty_N_mm3": 3300000.0,
+          "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+          "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+          "rod_shear_and_bending_included": false,
+          "qualified_for_design": false
+        },
+        "case": "stiffened_nmv",
+        "assembly": {
+          "plate_hole": 33.0,
+          "washer_hole": 20.55,
+          "nut_bearing_area": 300.0,
+          "nut_height": 12.0,
+          "washer_welded": true,
+          "washer_friction": 0.0,
+          "grout_length": 180.0,
+          "grout_width": 140.0
+        },
+        "friction_coefficient": 0.45,
+        "tangent_penalty_ratio": 0.001,
+        "load_increments": 4,
+        "foundation_reference": "DG1 elastic continuum, coupled to shells",
+        "Aeff_assumed_for_diagnostic_mm2": null,
+        "Aeff_is_actual_compressed_area": false,
+        "bed_multiplier": 1.0,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "step_time_limit_seconds": 300.0,
+        "reuse_linear_factorization": true,
+        "fixture_sha256": "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28"
+      },
+      "file_sha256": {
+        "result.json": "0921fe035a0ea7bdfe54ce85061253cf7f8c85b12dc05079c692efeee46ef777",
+        "plate_gauss.json": "7404c639da649941eab136a68fc139f4187fbe39292f4032833eb396cebeb5fe",
+        "model.json": "9b2139e14844a1b77942d67918fb9513d16bbaf949f70bc3db657554204788b4",
+        "rib_actions.json": "f63c0dd3843ceed339e446f19f450777ddbae4b01648748f7a7468e62582d4ee",
+        "progress.json": "e8de9d2b417d3de67663e9c6864ea34463e9d6e67a39b76573697aa22c0537d2",
+        "fields.npz": "a601cd2f9f7cf09af8ae72ab87aca500b5df89979e3552ec1e3654f08143045c"
+      },
+      "postprocess_complete": true,
+      "rib_actions": {
+        "NA1": {
+          "origin_mm": [
+            -40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -1604.8235796929837,
+              2.037318867928046,
+              -3031.7515090599018,
+              -40.04749764844021,
+              -71276.7126267736,
+              -13.443728824373256
+            ],
+            "root": [
+              1494.1709618856908,
+              -2.1887797364670294,
+              3358.1699626474747,
+              40.528725256680104,
+              71274.49822997309,
+              13.402835683800209
+            ],
+            "shared_corner": [
+              110.6463806761135,
+              0.15146086853894047,
+              -327.0654334841147,
+              -0.48122760838578954,
+              0.0,
+              0.04089314048310655
+            ],
+            "other": [
+              0.00623713118825453,
+              1.9539925233402755e-14,
+              0.6469798964726579,
+              -9.712371850379025e-14,
+              2.2143968314887483,
+              -2.8930432318999196e-13
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NA2": {
+          "origin_mm": [
+            40.0,
+            0.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -9258.750948066534,
+              6.635245776227077,
+              11666.55203776466,
+              -210.0886818740419,
+              -313467.44139850413,
+              110.56688849219796
+            ],
+            "root": [
+              9424.830529975792,
+              -10.45207900902735,
+              -11814.40226523444,
+              217.84474502106252,
+              313468.7051878013,
+              -110.55196267707245
+            ],
+            "shared_corner": [
+              -165.99695873043186,
+              3.8168332328003967,
+              147.55984200160583,
+              -7.756063147156574,
+              0.0,
+              -0.014925814970040197
+            ],
+            "other": [
+              -0.0826231788570908,
+              -5.756506382681437e-14,
+              0.290385468187651,
+              4.109236624490975e-13,
+              -1.2637892228971397,
+              -2.5392571874661743e-12
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM1": {
+          "origin_mm": [
+            -35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              22.150327080230504,
+              -1183.6989704910848,
+              -2903.1548034011917,
+              45556.13053515479,
+              345.95908340682297,
+              -125.16951406767258
+            ],
+            "root": [
+              -50.02297107141091,
+              1252.0787909163914,
+              3198.078379418681,
+              -45555.98287627937,
+              -551.753131416986,
+              48.89448958718825
+            ],
+            "shared_corner": [
+              27.872643991161812,
+              -68.39544606818363,
+              -294.96992113083104,
+              0.0,
+              205.7940480103715,
+              76.27502448152921
+            ],
+            "other": [
+              2.736000315195497e-11,
+              0.01562564289388746,
+              0.04634511334718283,
+              -0.1476589334947826,
+              1.0123437353552323e-09,
+              5.018511524397795e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM2": {
+          "origin_mm": [
+            -35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              24.652293410820384,
+              1200.823823773988,
+              -2918.470561987746,
+              -45814.85443200481,
+              371.3472510189243,
+              102.48243579498144
+            ],
+            "root": [
+              -50.339069112186976,
+              -1267.7259032435004,
+              3192.0777156268814,
+              45814.681163885725,
+              -567.0955816121566,
+              -32.623843963769716
+            ],
+            "shared_corner": [
+              25.686775701331353,
+              66.92591712045326,
+              -273.6545018916073,
+              0.0,
+              195.74833059323373,
+              -69.85859183204239
+            ],
+            "other": [
+              2.060157600070056e-11,
+              -0.023837650966314072,
+              0.04734825246613461,
+              0.17326817774322645,
+              6.769609185733139e-10,
+              -1.801810941675203e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM3": {
+          "origin_mm": [
+            35.0,
+            -30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -77.9102874792949,
+              4788.964965892452,
+              8924.243599852822,
+              -164131.79970802309,
+              -6115.703144560713,
+              1276.5435936818956
+            ],
+            "root": [
+              86.57661347587903,
+              -5053.531827082253,
+              -9468.652554368357,
+              164131.5185676761,
+              6550.249550724772,
+              -1202.7027438872606
+            ],
+            "shared_corner": [
+              -8.666325996589507,
+              264.5919557673203,
+              544.5170327351844,
+              0.0,
+              -434.54640617012103,
+              -73.8408497973528
+            ],
+            "other": [
+              7.241318655815121e-12,
+              -0.02509457753686206,
+              -0.1080782196563419,
+              0.28114053025495656,
+              1.8263136581380963e-10,
+              2.6243688925217706e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        },
+        "NM4": {
+          "origin_mm": [
+            35.0,
+            30.0,
+            25.0
+          ],
+          "component_nodal_actions": {
+            "foot": [
+              -66.43008079334643,
+              -4821.904324958474,
+              8895.306978516222,
+              163752.5976874708,
+              -6027.734660195092,
+              -1345.1236995052031
+            ],
+            "root": [
+              81.93058253777582,
+              5044.986019434169,
+              -9445.265872965843,
+              -163752.35092015273,
+              6475.413552680822,
+              1255.1926110663737
+            ],
+            "shared_corner": [
+              -15.500501744442161,
+              -223.09245252606095,
+              550.0674256806407,
+              0.0,
+              -447.67889249215966,
+              89.9310884410562
+            ],
+            "other": [
+              1.4835244144251192e-11,
+              0.010758050387750018,
+              -0.10853123102878115,
+              -0.2467675004985477,
+              4.163658891942451e-10,
+              -3.3579781063794127e-10
+            ]
+          },
+          "shared_corner_assigned_to_weld": false,
+          "qualified_for_design": false
+        }
+      }
+    }
+  },
+  "fixtures": {
+    "f5e585514b34aa2fae23bb7ff5c05991a9ee4be4b530b6d867d827b39531ee28": {
+      "connection_type": "base_fixed_local_cfe",
+      "schema": 1,
+      "base": {
+        "schema_version": 2,
+        "app_version": "0.9.44-beam-on-beam-partial-dev",
+        "connection_type": "base_plate_fixed",
+        "connection": {
+          "column": {
+            "name": "Synthetic compact I",
+            "family": "Soldado",
+            "mass": 1.0,
+            "d": 80.0,
+            "bf": 60.0,
+            "tw": 10.0,
+            "tf": 10.0,
+            "clear": 60.0,
+            "area": 1800.0,
+            "source": "Seção informada pelo usuário"
+          },
+          "project": "Synthetic shell diagnostic only",
+          "plate_steel": "ASTM A36",
+          "tp": 25.0,
+          "db": 19.05,
+          "a1": 40.0,
+          "a2": 180.0,
+          "external_anchor_count": 4,
+          "fck": 30.0,
+          "grout_fck": 60.0,
+          "grout_t": 10.0,
+          "N": 40000.0,
+          "M": 3000000.0,
+          "V": 2000.0,
+          "shear_path": "friction",
+          "external_shear_rd": 0.0,
+          "external_shear_ref": "",
+          "notes": "",
+          "lug_bh": 100.0,
+          "lug_bv": 100.0,
+          "lug_t": 19.05,
+          "lug_steel": "ASTM A36",
+          "external_shape": "other",
+          "anchor_shear_rd": 0.0,
+          "anchor_shear_ref": "",
+          "anchor_shear_confirmation": "",
+          "anchor_shear_model": "external",
+          "anchor_washer_t": 8.0,
+          "anchor_washer_side": 40.0,
+          "base_fixity": "fixed",
+          "anchor_type": "unspecified",
+          "cone_model": "off",
+          "cone_subset_envelope": false,
+          "hef": 80.0,
+          "anchor_projection_above_plate": 0.0,
+          "block_xmin": -100.0,
+          "block_xmax": 100.0,
+          "block_ymin": -90.0,
+          "block_ymax": 90.0,
+          "block_h": 120.0,
+          "anchor_head_width": 65.0,
+          "anchor_head_length": 65.0,
+          "anchor_head_t": 30.0,
+          "anchor_bearing_t": 10.0,
+          "anchor_nut_t": 12.0,
+          "anchor_bottom_cover": 50.0,
+          "anchor_head_hole": 22.0,
+          "anchor_nut_bearing_area": 300.0,
+          "anchor_detail_ref": "",
+          "anchor_detail_confirmed": false,
+          "weld_web_type": "unspecified",
+          "weld_flange_type": "unspecified",
+          "weld_web_measure": "leg",
+          "weld_flange_measure": "leg",
+          "weld_web_size": 6.0,
+          "weld_flange_size": 6.0,
+          "stiffener_detail": "both",
+          "stiffener_length": 60.0,
+          "stiffener_height": 40.0,
+          "stiffener_t": 12.5,
+          "stiffener_flat": 20.0,
+          "flange_stiffener_t": 12.5,
+          "flange_stiffener_height": 40.0,
+          "flange_stiffener_flat": 20.0,
+          "active_key": {
+            "method": "active_plate_strips_v1",
+            "orientation": "normal_x",
+            "continuous": false,
+            "concrete_filled": false,
+            "contact_full_depth": true,
+            "H": 100.0,
+            "b": 240.0,
+            "t": 25.0,
+            "secondary_length": 200.0,
+            "secondary_t": 10.0,
+            "cross_exclusion_positive": 20.0,
+            "cross_exclusion_negative": 20.0,
+            "d": 200.0,
+            "bf": 200.0,
+            "tw": 10.0,
+            "tf": 25.0,
+            "product": "rolled",
+            "radius": null,
+            "junction_exclusion": 30.0,
+            "geometry_ref": "",
+            "steel": "ASTM A36",
+            "sharing": "unknown_envelope",
+            "alpha_min": 0.0,
+            "alpha_max": 1.0,
+            "share_ref": "",
+            "share_signs": "both",
+            "contact_intervals": {},
+            "weld_geometry": {}
+          },
+          "upper_washer": {
+            "model": "off",
+            "layout": "unspecified",
+            "leg": 0.0,
+            "steel": "unspecified",
+            "process": "unspecified",
+            "base_hole": 0.0,
+            "centered": false
+          },
+          "single_key_weld": {
+            "model": "off",
+            "weld_type": "fillet",
+            "layout": "two_equal_continuous",
+            "measure": "leg",
+            "size": 8.0,
+            "real_length": 100.0,
+            "effective_length": 100.0,
+            "process": "smaw_e7018",
+            "single_pass_confirmed": false,
+            "execution_ref": "",
+            "detail_confirmed": false,
+            "qualification_signature": ""
+          },
+          "single_key_concrete": {
+            "model": "off",
+            "rod_restraint": "unknown",
+            "restraint_ref": "",
+            "filled_detail_ref": "",
+            "filled_detail_confirmed": false,
+            "vent_detail_ref": "",
+            "vents_confirmed": false,
+            "force_model_ref": "",
+            "force_model_confirmed": false,
+            "compression_policy": "no_gain",
+            "qualification_signature": ""
+          },
+          "concrete_components": {
+            "model": "off",
+            "bearing_area": 0.0,
+            "bearing_area_ref": "",
+            "bearing_confirmation": "",
+            "mechanical_resistance": 0.0,
+            "mechanical_ref": "",
+            "distribution_ref": "",
+            "distribution_confirmation": "",
+            "force_a1": 0.0,
+            "force_a2": 0.0,
+            "force_a3": 0.0,
+            "force_a4": 0.0,
+            "parallel_model": "pending",
+            "optional_envelope": false,
+            "area_tension": 0.0,
+            "area_shear": 0.0,
+            "steel_area_ref": "",
+            "ductile": false,
+            "ductility_ref": ""
+          },
+          "column_weld": {
+            "model": "off",
+            "column_steel": "unspecified",
+            "process": "unspecified",
+            "web_length": 0.0,
+            "procedure_ref": "",
+            "detail_confirmed": false,
+            "cjp_detail": "unspecified",
+            "cjp_charpy_confirmed": false,
+            "base_charpy_confirmed": false,
+            "inspection_ref": "",
+            "flange_length": 0.0,
+            "flange_effective_length": 0.0,
+            "web_effective_length": 0.0,
+            "qualification_method": "unspecified",
+            "transfer_ref": "",
+            "allocation_basis": "",
+            "effective_length_basis": "",
+            "execution_ref": "",
+            "qualification_signature": "",
+            "normal_transfer": "welded",
+            "bearing_area": 0.0,
+            "bearing_ref": "",
+            "bearing_basis": ""
+          },
+          "direct_shear": {
+            "model": "off",
+            "material_name": "",
+            "material_basis": "unspecified",
+            "material_specification": "",
+            "material_reference": "",
+            "material_quality_reference": "",
+            "material_protocol": "",
+            "ductility_reference": "",
+            "certification_reference": "",
+            "supplementary_application_accepted": false,
+            "fy": 0.0,
+            "fu": 0.0,
+            "thread_area": 0.0,
+            "thread_standard": "metric",
+            "thread_tpi": 0.0,
+            "thread_area_source": "documented",
+            "thread_manufacture": "unspecified",
+            "thread_compliance": "unspecified",
+            "thread_reference": "",
+            "hole_diameter": 0.0,
+            "hole_kind": "unspecified",
+            "hole_basis": "en_normal_nominal",
+            "normal_hole_tolerance_verified": false,
+            "execution_reference": "",
+            "grout_complete": false,
+            "grout_cured": false,
+            "no_free_standoff": false,
+            "grout_reference": "",
+            "service_slip_requirement": "ordinary_bearing",
+            "service_total_limit": 0.0,
+            "plate_transfer_complete": false,
+            "plate_transfer_reference": "",
+            "static_loading": false,
+            "torsion_z": 0.0
+          }
+        },
+        "fixed_assumptions": [
+          "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+          "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+          "Aço dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura à tração do aço; na rota nativa de arruelas soldadas, também o cortante com a tração individual simultânea. Arruelas especiais em aço fy=345 MPa.",
+          "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+          "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+          "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+          "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+          "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+          "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+          "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+          "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito."
+        ]
+      },
+      "local": {
+        "plate_length": 180.0,
+        "plate_width": 140.0,
+        "anchor_layout": "external",
+        "external_per_row": 2,
+        "external_offset": 65.0,
+        "external_pitch": 60.0,
+        "internal_rows": 2,
+        "internal_pitch": 160.0,
+        "internal_gauge": 130.0,
+        "rod_pitch_diameter": 17.0,
+        "steel_E": 200000.0,
+        "steel_nu": 0.3,
+        "concrete_E": 27000.0,
+        "concrete_nu": 0.2,
+        "grout_E": 33000.0,
+        "grout_nu": 0.2,
+        "mesh_size": 40.0,
+        "convergence_percent": 5.0
+      }
+    }
+  },
+  "section_comparisons": {
+    "section_comparison_h6_cell25_verified.json": {
+      "sha256": "9f233f2f7bab976607987f95d2ff744328632feca50e0cb8c1f74307abfe2a7a",
+      "data": {
+        "qualified_for_design": false,
+        "same_applied_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "comparisons": [
+          {
+            "x_mm": -45.0,
+            "shell": {
+              "force_N": [
+                -2207.0730736456376,
+                38.67798736131755,
+                5098.446688658225
+              ],
+              "moment_Nmm": [
+                -8436.068405722255,
+                78116.19184598308,
+                8033.519777786864
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "length_mm": 140.00000000000006,
+              "elements": 40,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                -2371.6759530802524,
+                0.0,
+                5024.061021784411
+              ],
+              "moment_Nmm": [
+                0.0,
+                74027.17817641518,
+                0.0
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 0.0,
+            "shell": {
+              "force_N": [
+                4692.536130223556,
+                -4.493721956500285,
+                -9032.968299294933
+              ],
+              "moment_Nmm": [
+                -1701.1853465089143,
+                -108792.47099548877,
+                2024.5226649563592
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "length_mm": 140.0,
+              "elements": 32,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                4967.835056095676,
+                0.0,
+                -9346.65003868779
+              ],
+              "moment_Nmm": [
+                0.0,
+                -115712.33521772131,
+                0.0
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 45.0,
+            "shell": {
+              "force_N": [
+                6026.279840395016,
+                142.85805814693165,
+                11704.822474925802
+              ],
+              "moment_Nmm": [
+                -13252.779208174317,
+                -147779.61309640133,
+                270.96895577466387
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "length_mm": 140.0,
+              "elements": 42,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                2424.476912614703,
+                0.0,
+                16966.989442755705
+              ],
+              "moment_Nmm": [
+                0.0,
+                -152812.14827934018,
+                0.0
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          }
+        ],
+        "note": "Coarse solid and shell solutions both remain unqualified. Section differences are recorded, not automatically accepted.",
+        "input_sha256": {
+          "/workspace/scratch/a8727313e684/base_shell_runs/coulomb_predict_h6_f20_p1000_t001_s4/result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+          "/workspace/scratch/a8727313e684/base_shell_runs/coulomb_predict_h6_f20_p1000_t001_s4/fields.npz": "9eb1859d56667805bf15710479a57233aa04f0e196445535b7dccb4c01cd07c2",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv/mesh.json": "bfaa69cf189cb32ad8729ec7e9ee2271a4e3c6c2599aa37892a26c2d679fb9ac",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv_complete/solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv_complete/base.frd": "bb952253e5a0b66e50a24439b814437b6fbe39fab3f01d03f1e190954488a50f",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv/model.msh": "da2bb8af73fcc10f23ed0c6c45ad8a3a92c5e9c93d35f6b9a2813efebc565cef"
+        }
+      }
+    },
+    "section_comparison_h6_cell5.json": {
+      "sha256": "b0b66c6347cecc145fbec8040f77142edca14a66409d861823b71005c33dba82",
+      "data": {
+        "qualified_for_design": false,
+        "same_applied_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "comparisons": [
+          {
+            "x_mm": -45.0,
+            "shell": {
+              "force_N": [
+                -2207.0730736456376,
+                38.67798736131755,
+                5098.446688658225
+              ],
+              "moment_Nmm": [
+                -8436.068405722255,
+                78116.19184598308,
+                8033.519777786864
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "length_mm": 140.00000000000006,
+              "elements": 40,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                -2376.868128136726,
+                0.0,
+                5035.915573999703
+              ],
+              "moment_Nmm": [
+                0.0,
+                73839.12103914144,
+                0.0
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "cell_size_mm": 5.0,
+              "quadrature_order": 4,
+              "samples": 1120,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 0.0,
+            "shell": {
+              "force_N": [
+                4692.536130223556,
+                -4.493721956500285,
+                -9032.968299294933
+              ],
+              "moment_Nmm": [
+                -1701.1853465089143,
+                -108792.47099548877,
+                2024.5226649563592
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "length_mm": 140.0,
+              "elements": 32,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                4980.307559843945,
+                0.0,
+                -9350.418658667313
+              ],
+              "moment_Nmm": [
+                0.0,
+                -115783.3415933156,
+                0.0
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "cell_size_mm": 5.0,
+              "quadrature_order": 4,
+              "samples": 1120,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 45.0,
+            "shell": {
+              "force_N": [
+                6026.279840395016,
+                142.85805814693165,
+                11704.822474925802
+              ],
+              "moment_Nmm": [
+                -13252.779208174317,
+                -147779.61309640133,
+                270.96895577466387
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "length_mm": 140.0,
+              "elements": 42,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                2473.8673657797235,
+                0.0,
+                16919.078228008697
+              ],
+              "moment_Nmm": [
+                0.0,
+                -152528.30940906328,
+                0.0
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "cell_size_mm": 5.0,
+              "quadrature_order": 4,
+              "samples": 1120,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          }
+        ],
+        "note": "Coarse solid and shell solutions both remain unqualified. Section differences are recorded, not automatically accepted.",
+        "input_sha256": {
+          "/workspace/scratch/a8727313e684/base_shell_runs/coulomb_predict_h6_f20_p1000_t001_s4/result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv/mesh.json": "bfaa69cf189cb32ad8729ec7e9ee2271a4e3c6c2599aa37892a26c2d679fb9ac",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv_complete/solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1"
+        }
+      }
+    },
+    "section_comparison_h6_cell25.json": {
+      "sha256": "26a64fbf8cae61bc1e70ffc7c7936da6c5912b40a20999f61217313e93443ed7",
+      "data": {
+        "qualified_for_design": false,
+        "same_applied_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "comparisons": [
+          {
+            "x_mm": -45.0,
+            "shell": {
+              "force_N": [
+                -2207.0730736456376,
+                38.67798736131755,
+                5098.446688658225
+              ],
+              "moment_Nmm": [
+                -8436.068405722255,
+                78116.19184598308,
+                8033.519777786864
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "length_mm": 140.00000000000006,
+              "elements": 40,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                -2371.6759530802524,
+                0.0,
+                5024.061021784411
+              ],
+              "moment_Nmm": [
+                0.0,
+                74027.17817641518,
+                0.0
+              ],
+              "origin_mm": [
+                -45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -45.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 0.0,
+            "shell": {
+              "force_N": [
+                4692.536130223556,
+                -4.493721956500285,
+                -9032.968299294933
+              ],
+              "moment_Nmm": [
+                -1701.1853465089143,
+                -108792.47099548877,
+                2024.5226649563592
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "length_mm": 140.0,
+              "elements": 32,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                4967.835056095676,
+                0.0,
+                -9346.65003868779
+              ],
+              "moment_Nmm": [
+                0.0,
+                -115712.33521772131,
+                0.0
+              ],
+              "origin_mm": [
+                0.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 0.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 45.0,
+            "shell": {
+              "force_N": [
+                6026.279840395016,
+                142.85805814693165,
+                11704.822474925802
+              ],
+              "moment_Nmm": [
+                -13252.779208174317,
+                -147779.61309640133,
+                270.96895577466387
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "length_mm": 140.0,
+              "elements": 42,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                2424.476912614703,
+                0.0,
+                16966.989442755705
+              ],
+              "moment_Nmm": [
+                0.0,
+                -152812.14827934018,
+                0.0
+              ],
+              "origin_mm": [
+                45.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 45.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          }
+        ],
+        "note": "Coarse solid and shell solutions both remain unqualified. Section differences are recorded, not automatically accepted.",
+        "input_sha256": {
+          "/workspace/scratch/a8727313e684/base_shell_runs/coulomb_predict_h6_f20_p1000_t001_s4/result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv/mesh.json": "bfaa69cf189cb32ad8729ec7e9ee2271a4e3c6c2599aa37892a26c2d679fb9ac",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv_complete/solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1"
+        }
+      }
+    },
+    "section_comparison_outer_h6_cell25.json": {
+      "sha256": "724bea24b4ed25575003c908234950f3748122640d70f11a36ec5c96d8d4226a",
+      "data": {
+        "qualified_for_design": false,
+        "same_applied_actions": {
+          "N_N": 40000.0,
+          "M_Nmm": 3000000.0,
+          "V_N": 2000.0
+        },
+        "comparisons": [
+          {
+            "x_mm": -85.0,
+            "shell": {
+              "force_N": [
+                34.79305226077465,
+                -11.06067888954381,
+                9.505081329384744
+              ],
+              "moment_Nmm": [
+                712.0399936463361,
+                -2096.0158960613344,
+                -540.0467956602731
+              ],
+              "origin_mm": [
+                -85.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -85.0,
+              "length_mm": 140.00000000000003,
+              "elements": 36,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                -120.14770256617481,
+                0.0,
+                -296.13325188523254
+              ],
+              "moment_Nmm": [
+                0.0,
+                -2117.8769156638195,
+                0.0
+              ],
+              "origin_mm": [
+                -85.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": -85.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          },
+          {
+            "x_mm": 85.0,
+            "shell": {
+              "force_N": [
+                -223.8332973497034,
+                -45.67988788268679,
+                2897.6323366383604
+              ],
+              "moment_Nmm": [
+                1583.040320143574,
+                4691.75684682041,
+                -436.0741083418911
+              ],
+              "origin_mm": [
+                85.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 85.0,
+              "length_mm": 139.99999999999997,
+              "elements": 39,
+              "quadrature_order": 4,
+              "qualified_for_design": false
+            },
+            "solid": {
+              "force_N": [
+                -311.6385809190774,
+                0.0,
+                2098.8818579685235
+              ],
+              "moment_Nmm": [
+                0.0,
+                6882.9598341836345,
+                0.0
+              ],
+              "origin_mm": [
+                85.0,
+                0.0,
+                12.5
+              ],
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "offset_mm": 85.0,
+              "cell_size_mm": 2.5,
+              "quadrature_order": 4,
+              "samples": 4480,
+              "half_model_reflected": true,
+              "qualified_for_design": false
+            }
+          }
+        ],
+        "note": "Coarse solid and shell solutions both remain unqualified. Section differences are recorded, not automatically accepted.",
+        "input_sha256": {
+          "/workspace/scratch/a8727313e684/base_shell_runs/coulomb_predict_h6_f20_p1000_t001_s4/result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv/mesh.json": "bfaa69cf189cb32ad8729ec7e9ee2271a4e3c6c2599aa37892a26c2d679fb9ac",
+          "/workspace/scratch/a8727313e684/base_cfe_runs/compact_stiffened_nmv_complete/solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1"
+        }
+      }
+    },
+    "shell_sections_mesh_10_6.json": {
+      "sha256": "338b7984e2e748dc69fb864dd9dcf1b84e7abe5ce315b7a100a64cec43fef6c4",
+      "data": {
+        "coulomb_predict_h10_f20_p1000_t001_s8": [
+          {
+            "force_N": [
+              -2118.5596802618466,
+              0.7872011362763942,
+              4204.8582867571595
+            ],
+            "moment_Nmm": [
+              -520.0937547624759,
+              73162.4885560405,
+              -461.71093304618915
+            ],
+            "origin_mm": [
+              -45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": -45.0,
+            "length_mm": 139.99999999999997,
+            "elements": 29,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              5045.599796623234,
+              8.962722969868043,
+              -8849.003867699952
+            ],
+            "moment_Nmm": [
+              -1871.8930391979604,
+              -107309.37378839367,
+              2212.465416986394
+            ],
+            "origin_mm": [
+              0.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 0.0,
+            "length_mm": 140.0,
+            "elements": 26,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              5598.789416684379,
+              348.1821344066501,
+              11707.834076088568
+            ],
+            "moment_Nmm": [
+              -27861.86075238603,
+              -143233.41863445524,
+              6297.281161075726
+            ],
+            "origin_mm": [
+              45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 45.0,
+            "length_mm": 139.99999999999997,
+            "elements": 30,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          }
+        ],
+        "coulomb_predict_h6_f20_p1000_t001_s4": [
+          {
+            "force_N": [
+              -2207.0730736456376,
+              38.67798736131755,
+              5098.446688658225
+            ],
+            "moment_Nmm": [
+              -8436.068405722255,
+              78116.19184598308,
+              8033.519777786864
+            ],
+            "origin_mm": [
+              -45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": -45.0,
+            "length_mm": 140.00000000000006,
+            "elements": 40,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              4692.536130223556,
+              -4.493721956500285,
+              -9032.968299294933
+            ],
+            "moment_Nmm": [
+              -1701.1853465089143,
+              -108792.47099548877,
+              2024.5226649563592
+            ],
+            "origin_mm": [
+              0.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 0.0,
+            "length_mm": 140.0,
+            "elements": 32,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              6026.279840395016,
+              142.85805814693165,
+              11704.822474925802
+            ],
+            "moment_Nmm": [
+              -13252.779208174317,
+              -147779.61309640133,
+              270.96895577466387
+            ],
+            "origin_mm": [
+              45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 45.0,
+            "length_mm": 140.0,
+            "elements": 42,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          }
+        ]
+      }
+    },
+    "shell_sections_refined.json": {
+      "sha256": "9d3a44ede90115f936584fb09cc4fb47a2393d07f5ee449c5d2165287702f454",
+      "data": {
+        "qualified_for_design": false,
+        "note": "Numerical mesh sensitivity, not an acceptance gate. Positive X cut normal, origin at plate midsurface.",
+        "cases": {
+          "coulomb_reuse_h10_f20": {
+            "completed": true,
+            "sections": [
+              {
+                "force_N": [
+                  177.9208840726054,
+                  -0.37961388721989187,
+                  537.2916776473008
+                ],
+                "moment_Nmm": [
+                  28.277739465152308,
+                  -5738.828401259025,
+                  14.737204368922509
+                ],
+                "origin_mm": [
+                  -85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -85.0,
+                "length_mm": 139.99999999999997,
+                "elements": 23,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -2118.559680260299,
+                  0.7872011362311331,
+                  4204.858286754495
+                ],
+                "moment_Nmm": [
+                  -520.093754751347,
+                  73162.48855600227,
+                  -461.7109330447578
+                ],
+                "origin_mm": [
+                  -45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -45.0,
+                "length_mm": 139.99999999999997,
+                "elements": 29,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  5045.599796623313,
+                  8.962722970229017,
+                  -8849.003867696189
+                ],
+                "moment_Nmm": [
+                  -1871.8930392437726,
+                  -107309.37378836417,
+                  2212.4654169693745
+                ],
+                "origin_mm": [
+                  0.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 0.0,
+                "length_mm": 140.0,
+                "elements": 26,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  5598.789416682684,
+                  348.1821344063908,
+                  11707.83407608532
+                ],
+                "moment_Nmm": [
+                  -27861.860752373646,
+                  -143233.41863441112,
+                  6297.281161057304
+                ],
+                "origin_mm": [
+                  45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 45.0,
+                "length_mm": 139.99999999999997,
+                "elements": 30,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -684.5856465614976,
+                  -64.37265324907106,
+                  2967.7967825488804
+                ],
+                "moment_Nmm": [
+                  1058.0027753370687,
+                  5268.554334744705,
+                  324.7795180272677
+                ],
+                "origin_mm": [
+                  85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 85.0,
+                "length_mm": 140.0,
+                "elements": 23,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              }
+            ],
+            "file_sha256": {
+              "model.json": "92aa86d7bcaf6637a14e2b31335a022440ed6be278adfe8e3126e1739d76d774",
+              "result.json": "60976ed297f8df52967a2cd45992a0131957bc70b1796e6b4b8aaae6d125d5b4",
+              "fields.npz": "3e0edfd72199c1e99c8ccc69a7b3ca464025c01a844b21cfeaadb9f6f62d6205"
+            }
+          },
+          "coulomb_predict_h6_f20_p1000_t001_s4": {
+            "completed": true,
+            "sections": [
+              {
+                "force_N": [
+                  34.79305226077465,
+                  -11.06067888954381,
+                  9.505081329384744
+                ],
+                "moment_Nmm": [
+                  712.0399936463361,
+                  -2096.0158960613344,
+                  -540.0467956602731
+                ],
+                "origin_mm": [
+                  -85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -85.0,
+                "length_mm": 140.00000000000003,
+                "elements": 36,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -2207.0730736456376,
+                  38.67798736131755,
+                  5098.446688658225
+                ],
+                "moment_Nmm": [
+                  -8436.068405722255,
+                  78116.19184598308,
+                  8033.519777786864
+                ],
+                "origin_mm": [
+                  -45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -45.0,
+                "length_mm": 140.00000000000006,
+                "elements": 40,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  4692.536130223556,
+                  -4.493721956500285,
+                  -9032.968299294933
+                ],
+                "moment_Nmm": [
+                  -1701.1853465089143,
+                  -108792.47099548877,
+                  2024.5226649563592
+                ],
+                "origin_mm": [
+                  0.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 0.0,
+                "length_mm": 140.0,
+                "elements": 32,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  6026.279840395016,
+                  142.85805814693165,
+                  11704.822474925802
+                ],
+                "moment_Nmm": [
+                  -13252.779208174317,
+                  -147779.61309640133,
+                  270.96895577466387
+                ],
+                "origin_mm": [
+                  45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 45.0,
+                "length_mm": 140.0,
+                "elements": 42,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -223.8332973497034,
+                  -45.67988788268679,
+                  2897.6323366383604
+                ],
+                "moment_Nmm": [
+                  1583.040320143574,
+                  4691.75684682041,
+                  -436.0741083418911
+                ],
+                "origin_mm": [
+                  85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 85.0,
+                "length_mm": 139.99999999999997,
+                "elements": 39,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              }
+            ],
+            "file_sha256": {
+              "model.json": "0316a589e32d6c2fdd3649aebb8c633920997b802482e318c24b82e68711bf58",
+              "result.json": "211e5540b71e30719b3aa9ad5d45f96a5d851e9a689310434a5fbbc43ba898ce",
+              "fields.npz": "9eb1859d56667805bf15710479a57233aa04f0e196445535b7dccb4c01cd07c2"
+            }
+          },
+          "coulomb_reuse_h4_f20": {
+            "completed": true,
+            "sections": [
+              {
+                "force_N": [
+                  -45.102103940603385,
+                  6.413381713257075,
+                  -231.62318730943602
+                ],
+                "moment_Nmm": [
+                  607.1441210170866,
+                  -292.2669241152921,
+                  -592.519593253273
+                ],
+                "origin_mm": [
+                  -85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -85.0,
+                "length_mm": 139.99999999999997,
+                "elements": 50,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -2465.4560980725296,
+                  -18.95363779558224,
+                  5131.961545380989
+                ],
+                "moment_Nmm": [
+                  1446.221226342414,
+                  74366.3043105474,
+                  961.2053475700361
+                ],
+                "origin_mm": [
+                  -45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -45.0,
+                "length_mm": 139.99999999999997,
+                "elements": 56,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  4829.422176604133,
+                  -5.5907047280096265,
+                  -8914.11546278905
+                ],
+                "moment_Nmm": [
+                  163.83431753752296,
+                  -105234.23387639446,
+                  145.32132519709518
+                ],
+                "origin_mm": [
+                  0.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 0.0,
+                "length_mm": 140.0,
+                "elements": 51,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  6769.91721542052,
+                  -195.6200433809351,
+                  11601.063099779501
+                ],
+                "moment_Nmm": [
+                  7639.1900104662855,
+                  -151220.88388268749,
+                  12003.598899576908
+                ],
+                "origin_mm": [
+                  45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 45.0,
+                "length_mm": 140.0,
+                "elements": 53,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -246.8331297669139,
+                  -17.867797667365526,
+                  2822.2568555897005
+                ],
+                "moment_Nmm": [
+                  5.227923572488361,
+                  2159.84819079604,
+                  252.7008743950859
+                ],
+                "origin_mm": [
+                  85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 85.0,
+                "length_mm": 140.00000000000003,
+                "elements": 54,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              }
+            ],
+            "file_sha256": {
+              "model.json": "f10b79ebac9c52b170c9876a059dc4283ead541efd74308d718128f0471ab430",
+              "result.json": "623b12c3a64fc5a7ae5c8475bb534a420674a2a46594e7b31393a3be82463ac0",
+              "fields.npz": "2fb6d498fca49486ffdba77b27d48f74ec9073526d630ff8de103588752280d9"
+            }
+          },
+          "coulomb_reuse_h6_f10": {
+            "completed": true,
+            "sections": [
+              {
+                "force_N": [
+                  35.899354850315255,
+                  -9.85834247414202,
+                  12.049053533541276
+                ],
+                "moment_Nmm": [
+                  704.5192707259669,
+                  -2063.2426873428517,
+                  -555.4330871125304
+                ],
+                "origin_mm": [
+                  -85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -85.0,
+                "length_mm": 140.00000000000003,
+                "elements": 36,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -2176.896338980097,
+                  37.294010614989844,
+                  5046.775706412474
+                ],
+                "moment_Nmm": [
+                  -8323.55289432445,
+                  77610.78670586216,
+                  8004.612194933211
+                ],
+                "origin_mm": [
+                  -45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": -45.0,
+                "length_mm": 140.00000000000006,
+                "elements": 40,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  4730.416952199109,
+                  -4.954209742777068,
+                  -9085.537687227998
+                ],
+                "moment_Nmm": [
+                  -2023.466459748111,
+                  -111678.26898148347,
+                  2373.986415280944
+                ],
+                "origin_mm": [
+                  0.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 0.0,
+                "length_mm": 140.0,
+                "elements": 32,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  4974.9508117191035,
+                  43.34858154604496,
+                  15700.840971125246
+                ],
+                "moment_Nmm": [
+                  -4384.426429022183,
+                  -155163.54165849692,
+                  1438.6591860500362
+                ],
+                "origin_mm": [
+                  45.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 45.0,
+                "length_mm": 140.0,
+                "elements": 42,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              },
+              {
+                "force_N": [
+                  -272.90289788162363,
+                  -71.78730259106568,
+                  1402.9695429559624
+                ],
+                "moment_Nmm": [
+                  493.24491620370134,
+                  5066.469100058965,
+                  -166.4109178621282
+                ],
+                "origin_mm": [
+                  85.0,
+                  0.0,
+                  12.5
+                ],
+                "normal": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "offset_mm": 85.0,
+                "length_mm": 139.99999999999997,
+                "elements": 39,
+                "quadrature_order": 4,
+                "qualified_for_design": false
+              }
+            ],
+            "file_sha256": {
+              "model.json": "9b2139e14844a1b77942d67918fb9513d16bbaf949f70bc3db657554204788b4",
+              "result.json": "0921fe035a0ea7bdfe54ce85061253cf7f8c85b12dc05079c692efeee46ef777",
+              "fields.npz": "a601cd2f9f7cf09af8ae72ab87aca500b5df89979e3552ec1e3654f08143045c"
+            }
+          }
+        }
+      }
+    }
+  },
+  "limitations": [
+    "No design acceptance tolerance inferred from numerical differences.",
+    "Solid reference is coarse and itself not mesh-qualified.",
+    "Shell axial rod connectors omit bending/shear and equivalent nut compliance of solid rods.",
+    "Hex8 foundation omits shank bores present in the solid reference.",
+    "Rib shared-corner actions are not arbitrarily allocated to individual welds.",
+    "Real test assembly has seated/leveling details not reproduced by the welded-washer synthetic fixture.",
+    "Elastic static diagnostics do not validate cyclic or plastic resistance.",
+    "Runtime values are observations, including concurrent runs, not a Streamlit performance guarantee."
+  ],
+  "sources": {
+    "friction": "https://docs.software.vt.edu/abaqusv2026/English/SIMACAETHERefMap/simathe-c-coulombfric.htm",
+    "friction_penalty": "https://docs.software.vt.edu/abaqusv2026/English/SIMACAEITNRefMap/simaitn-c-friction.htm",
+    "gmres": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.gmres.html"
+  },
+  "solid_reference": {
+    "run": "compact_stiffened_nmv_complete",
+    "completed": true,
+    "qualified_for_design": false,
+    "full_model_mean_tension_per_rod_N": 3967.409273,
+    "full_model_mean_compression_per_rod_N": 1915.856547,
+    "full_model_bed_compression_N": 44103.105452,
+    "sha256": {
+      "base.inp": "4d85507f212a4e503a661eb45ae20ea861a1c91d796946227314ac22f09c178f",
+      "interface_forces.json": "fd89bf04cbb395ce2b08c98f1799b4f21597095d8ffcdec0daf4fe436985fe4d",
+      "base.dat": "5a3b7ec5212fe4fc71701525e8ceac914e34f0e7e078c91ba5fd30bb50154159",
+      "base.frd": "bb952253e5a0b66e50a24439b814437b6fbe39fab3f01d03f1e190954488a50f",
+      "solver_result.json": "9153dc31f3b2839c5b38a3a97d3f768db21d1d37ec5e5d978a6cc83b42e494c1"
+    }
+  },
+  "implementation_sha256": {
+    "tools/base_shell/__init__.py": "67003470023d3f9060721e507bcbbf10d58c96f1f1d583e80196a2c38bdb45ae",
+    "tools/base_shell/compare_sections.py": "7a9194135a36660c247f7e116c7aabc029ae73b212b99aceb65c297412e828f2",
+    "tools/base_shell/diagnostic.py": "e8afecf880d8d8f16536ba8dcb0b2d6c25ffa40bcefcc46f8b585fe06013b53d",
+    "tools/base_shell/foundation.py": "94793572fe3eacaec245e14e7e1000b6dbde6c0b5127a50fbbcda3b34581fc99",
+    "tools/base_shell/friction.py": "7962d3cb6ab9dcfc0688d2942e128b2b8707dcd83c1cbb7ba21554ac9863c321",
+    "tools/base_shell/geometry.py": "ae5d273f863c6f7783c9f6886ef953e6ab205a7e44be96016110d956eb933046",
+    "tools/base_shell/kernel.py": "a0edfc9030dde733cfc04d6a99b4cfe79b4bcd13d404c2882a169ab1abde0c6b",
+    "tools/base_shell/linear.py": "a6399bc47850f79207e401922831021c5dec9556d8326d8bf6f42a57f73cf73a",
+    "tools/base_shell/recovery.py": "3a77155a56010a96f96d67517eed58b9987262b48b8ac1d06e41edc1fd10e49f",
+    "tools/base_shell/sections.py": "31869a98ad8fd4c541911afe59374a7066133b2f35ede49ad57a5f4c5f2a9d2f",
+    "tests/test_base_shell.py": "4c2888d44ded6e910c5d2db828ca6c7876111b66b92d4b2a8acfb47605430686"
+  }
+}

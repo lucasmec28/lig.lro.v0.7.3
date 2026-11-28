@@ -177,3 +177,108 @@ def test_warm_start_preserves_solution():
     result=s.solve(initial_full=original)
     assert s.U==pytest.approx(original,rel=1e-12,abs=1e-12)
     assert len(result['iterations'])==1
+
+
+@pytest.mark.parametrize('gap,slip', [(-.02,[.0001,.0002]),(-.02,[.1,-.06]),(.02,[.1,.05])])
+def test_coulomb_consistent_tangent_and_limit(gap,slip):
+    from tools.base_shell.friction import coulomb_return
+    kn=np.array([1000.]);kt=np.array([600.]);mu=.45;plastic=np.array([[0.,0.]])
+    def value(v):return coulomb_return(np.array([v[0]]),np.array([v[1:]]),plastic,kn,kt,mu)
+    v=np.array([gap,*slip]);force,D,cross,*_=value(v)
+    jac=np.column_stack((cross[0],D[0]));eps=1e-7
+    numeric=np.column_stack([(value(v+eps*np.eye(3)[i])[0][0]-value(v-eps*np.eye(3)[i])[0][0])/(2*eps) for i in range(3)])
+    assert jac==pytest.approx(numeric,rel=1e-7,abs=1e-7)
+    assert np.linalg.norm(force)<=mu*max(-kn[0]*gap,0.)+1e-10
+
+
+def test_coulomb_history_unloads_elastically_and_releases_open_contact():
+    from tools.base_shell.friction import coulomb_return
+    kn=np.array([1000.]);kt=np.array([1000.]);mu=.5
+    a=coulomb_return(np.array([-.02]),np.array([[.05,0.]]),np.zeros((1,2)),kn,kt,mu)
+    assert a[0][0]==pytest.approx([10.,0.]);assert a[3][0]==pytest.approx([.04,0.])
+    b=coulomb_return(np.array([-.02]),np.array([[.045,0.]]),a[3],kn,kt,mu)
+    assert b[0][0]==pytest.approx([5.,0.]);assert not b[5][0]
+    opened=coulomb_return(np.array([.01]),np.array([[.1,.2]]),b[3],kn,kt,mu)
+    assert opened[0][0]==pytest.approx([0.,0.]);assert opened[3][0]==pytest.approx([.1,.2])
+
+
+def test_coulomb_uniform_pressure_and_shear_equilibrium():
+    from tools.base_shell.friction import solve_coulomb
+    s,n=panel(4,2);areas={};p=4.;tau=.1;k=300.
+    for ids,_,_ in s.elements:
+        for N,a,_ in quadrature(np.array([s.nodes[i] for i in ids])):
+            for i,w in zip(ids,N):areas[i]=areas.get(i,0.)+a*w
+    s.fixed.update((0,1,6*n[4,0]+1));s.gauge_fixed=s.fixed.copy()
+    for i,a in areas.items():
+        s.spring(f'BED{i}',{6*i+2:1.},k*a,'compression',a)
+        s.force(i,(tau*a,0.,-p*a,0.,0.,0.))
+    result=solve_coulomb(s,list(areas),0.,mu=.45,tangent_ratio=1.,increments=4)
+    assert np.max(abs(s.displacements[:,2]+p/k))<1e-9
+    assert np.max(abs(s.displacements[:,0]-tau/k))<1e-9
+    assert s.resultant(s.Ffull+s.Bfull.T@s.spring_actions+s.tangent_actions+s.drill_actions)==pytest.approx(np.zeros(6),abs=1e-7)
+    assert result['friction']['sliding_points']==0
+    assert result['friction']['load_steps'][-1]['load_fraction']==1.
+    assert not result['qualified_for_design']
+
+
+@pytest.mark.parametrize('load',('membrane','bending','shear'))
+def test_shell_section_cantilever_force_and_moment(load):
+    from tools.base_shell.sections import section_resultant
+    s,n=panel(20,2)
+    for j in range(3):s.fixed.update(6*n[0,j]+d for d in range(6))
+    F=100.;xcut=47.3
+    for j in range(3):
+        weight=.25 if j in (0,2) else .5
+        f=np.zeros(6);f[{'membrane':0,'bending':4,'shear':2}[load]]=F*weight
+        s.force(n[20,j],f)
+    s.solve()
+    r=section_resultant(s,{'plate'},[1.,0.,0.],xcut,origin=(xcut,10.,0.))
+    expect_f=[F,0,0] if load=='membrane' else [0,0,F] if load=='shear' else [0,0,0]
+    expect_m=[0,F,0] if load=='bending' else [0,-F*(100-xcut),0] if load=='shear' else [0,0,0]
+    assert r['force_N']==pytest.approx(expect_f,rel=.002,abs=.01)
+    assert r['moment_Nmm']==pytest.approx(expect_m,rel=.002,abs=.01)
+    assert r['length_mm']==pytest.approx(20.)
+    edge=section_resultant(s,{'plate'},[1.,0.,0.],50.,origin=(50.,10.,0.))
+    assert edge['length_mm']==pytest.approx(20.)
+
+
+def test_solid_section_integration_with_independent_affine_stress():
+    from tools.base_shell.compare_sections import solid_x_section
+    # Stress supplies prescribed Fx=200 N, Fz=300 N and My=1200 N.mm.
+    B=20.;t=4.
+    def field(x,y,z):
+        a=200/(B*t)+1200*(z-t/2)/(B*t**3/12)
+        return np.array([[a,0.,300/(B*t)],[0.,0.,0.],[300/(B*t),0.,0.]])
+    for half in (False,True):
+        r=solid_x_section(field,12.,B,t,cell_size=3.,half_model=half)
+        assert r['force_N']==pytest.approx([200.,0.,300.],abs=1e-8)
+        assert r['moment_Nmm']==pytest.approx([0.,1200.,0.],abs=1e-8)
+
+
+def test_shell_section_rotated_physical_axes():
+    from tools.base_shell.sections import section_resultant
+    s,n=panel(10,2)
+    for j in range(3):s.fixed.update(6*n[0,j]+d for d in range(6))
+    for j in range(3):s.force(n[10,j],(0,0,25. if j in (0,2) else 50.,0,0,0))
+    s.solve()
+    # Rotate geometry and both translation/rotation vectors; load direction
+    # and section couple must follow the same physical transformation.
+    angle=.7;R=np.array([[math.cos(angle),0,math.sin(angle)],[0,1,0],[-math.sin(angle),0,math.cos(angle)]])
+    s.nodes=[R@p for p in s.nodes]
+    s.displacements[:,:3]=s.displacements[:,:3]@R.T
+    s.displacements[:,3:]=s.displacements[:,3:]@R.T
+    r=section_resultant(s,{'plate'},R@np.array([1.,0.,0.]),47.3,origin=R@np.array([47.3,10.,0.]))
+    assert r['force_N']==pytest.approx(R@np.array([0.,0.,100.]),rel=.002,abs=.02)
+    assert r['moment_Nmm']==pytest.approx(R@np.array([0.,-5270.,0.]),rel=.002,abs=.02)
+
+
+def test_reused_linear_factor_solves_current_unsymmetric_system():
+    from scipy.sparse import csc_matrix
+    from tools.base_shell.linear import NewtonLinearSolver
+    solver=NewtonLinearSolver();u=np.array([2.,-3.,.2])
+    for a in (0.,.01,.2,1.):
+        A=csc_matrix([[4.+a,1.,0.],[-a,3.,2.],[.1,0.,2.+a]])
+        actual=solver.solve(A,A@u)
+        assert actual==pytest.approx(u,rel=1e-10,abs=1e-12)
+    assert solver.statistics['factorizations']==1
+    assert solver.statistics['preconditioned_solves']==3

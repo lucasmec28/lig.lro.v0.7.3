@@ -30,11 +30,24 @@ dos componentes. Não se iniciou outra ligação da fila.
 - Contato unilateral: minimização da energia elástica por Newton com busca
   de passo. Resultados incompletos não são aceitos. O contato não é uma
   análise linear por superposição de N, M e V.
-- Cortante: opção **ideal sem deslizamento**, nas regiões comprimidas.
+- Cortante: opção histórica **ideal sem deslizamento**, nas regiões comprimidas.
   Faz referência à idealização de restrição no plano descrita pelo IDEA.
   Não é um algoritmo de escorregamento local de Coulomb. O diagnóstico
   informa V/(mu*C) com mu=0,45 do caso comparativo; isso não é aprovação.
   Sem caminho de cortante explicitamente selecionado, V não é descartado.
+- Nova opção explícita `coulomb_penalty`: contato normal e atrito local
+  acoplados, retorno ao limite mu*p, memória de escorregamento por incremento
+  e tangente de Newton não simétrica. O ponto aberto não transmite cortante.
+  Coeficiente e rigidez tangencial são registrados; mu=0,45 é dado do caso
+  sintético comparado ao sólido, não um valor universal atribuído a projetos.
+  A razão entre penalidades é parâmetro numérico, submetido a sensibilidade.
+  Um preditor de aderência inicia o cálculo; suas reações são descartadas.
+  O preditor de carga proporcional também exige novo equilíbrio completo.
+- Opção numérica `--reuse-linear`: reutiliza uma fatoração LU como
+  precondicionador GMRES dos sistemas de Newton seguintes. Confere o resíduo
+  da matriz corrente e refatora quando necessário; não afrouxa o equilíbrio.
+  Fatorações, iterações e tempos ficam registrados. A opção permanece
+  explícita e não altera materiais, contato, vínculos ou ações.
 - Recuperação das forças das restrições, ações por componente e esforços
   de membrana, flexão e cisalhamento nos pontos de Gauss, sem suavização
   entre chapas. O nó comum entre duas soldas permanece identificado;
@@ -55,6 +68,9 @@ circular da haste; a pressão e o apoio tangencial são transmitidos ao
 graute por interpolação. O contato normal usa penalidade numérica explícita
 (`fator * E_graute / t_graute`), cuja penetração e sensibilidade são medidas.
 O bloco serve à transferência de esforços; não se dimensiona concreto armado.
+Essa malha Hex8 não reproduz os furos das hastes no graute/bloco, presentes
+na comparação sólida. Essa diferença geométrica permanece identificada;
+as duas idealizações não são equivalentes em todos os detalhes locais.
 
 O Hex8 usa integração completa 2x2x2 e elasticidade isotrópica convencional;
 compressão uniforme, energia de deformação afim e movimentos rígidos têm
@@ -69,6 +85,8 @@ Instalar as dependências de `requirements.txt` em ambiente separado.
 ```bash
 python -m tools.base_shell.diagnostic --case stiffened_nmv --mesh-size 10 \
   --foundation coupled --foundation-size 30 --penalty-factor 1000 \
+  --contact-model coulomb_penalty --friction-coefficient .45 \
+  --tangent-ratio .001 --load-increments 4 \
   --output-dir /caminho/diagnostico
 python -m pytest -q tests/test_base_shell.py
 ```
@@ -86,6 +104,30 @@ antigas antes de começar. A solução anterior é reaproveitada nas mudanças
 de contato, mantendo o mesmo critério de equilíbrio.
 Uma sequência cíclica de estados de contato interrompe o diagnóstico;
 o histórico fica registrado como falha, sem aceitar forças parciais.
+Essa detecção pertence à opção histórica de aderência rígida. A opção
+Coulomb usa resíduos de equilíbrio e limites locais, sem alternar restrições
+cinemáticas rígidas durante a solução final. As falhas históricas são mantidas.
+
+`sections.py` integra membrana, cortante e momento em cortes da superfície
+média, com forças e momentos em eixos físicos globais. Cortes sobre uma
+aresta não são contados duas vezes. Testes independentes cobrem esforço axial,
+momento, cortante, rotação espacial e integração de campos afins sólidos.
+`compare_sections.py` compara saídas concluídas sem alterar seus arquivos;
+integra o campo sólido na espessura física e numa grade declarada. Cortes
+que passam em furos são rejeitados, não completados com material fictício.
+Também é preciso refinar essa integração, separadamente da malha da análise.
+
+```bash
+python -m tools.base_shell.compare_sections --shell-dir /caminho/cascas \
+  --solid-dir /caminho/solido_concluido --solid-model /caminho/mesh.json \
+  --solid-mesh /caminho/model.msh --cuts-x -45 0 45 --cell-size 2.5 \
+  --output /caminho/comparacao.json
+```
+
+Os cortes acima pertencem ao caso sintético compacto. Não são posições de
+verificação automaticamente atribuídas a uma base de projeto. O registro
+`docs/BASE_SHELL_CONTACT_VALIDATION_20261128.json` guarda a continuação dos
+diagnósticos de contato e cortes; o registro histórico anterior é preservado.
 
 ## Limites para liberar no app
 
@@ -109,8 +151,16 @@ Conservar cálculo analítico NBR para os detalhes cobertos pelo seu domínio.
   elastoplásticas não governam os casos elásticos examinados nessa seção.
 - IDEA, cascas: https://www.ideastatica.com/support-center/plate-model-and-mesh-convergence
 - IDEA, apoio e transferência de cortante: https://www.ideastatica.com/support-center/concrete-block
+- Abaqus, documentação oficial da formulação de atrito:
+  https://docs.software.vt.edu/abaqusv2026/English/SIMACAETHERefMap/simathe-c-coulombfric.htm
+  e https://docs.software.vt.edu/abaqusv2026/English/SIMACAEITNRefMap/simaitn-c-friction.htm .
+  Fonte constitutiva/numérica; implementação própria, sem copiar um solver
+  proprietário nem transportar seus critérios resistentes para a NBR.
 - AISC DG1 3ª ed., Apêndice D, arquivo fornecido, já identificado em
   `docs/BASE_FIXED_DG1_ASSESSMENT.md`.
+- SciPy, solução iterativa e fatoração esparsa:
+  https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.gmres.html
+  e https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html .
 
 Estas referências fundamentam o modelo complementar, sem importar
 automaticamente coeficientes de resistência ou limites plásticos para a NBR.
