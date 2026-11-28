@@ -55,6 +55,33 @@ adaptador, três de leitura/resultantes e dois da integração passaram (12 no t
 Foram preservados os resultados incompletos como falhas, sem aprová-los.
 A interface Streamlit e o pacote de produção permanecem inalterados.
 
+### Limite observado na malha enrijecida e pós-processamento
+
+A malha enrijecida de fator 1 tem 61786 nós e 34282 C3D10. Com o mesmo
+modelo físico, terminou apenas os incrementos de 25% e 50% antes do limite
+de 1200 s. Não se aceitou saída parcial. A alternativa iterativa, no caso
+menor já resolvido por SPOOLES, não concluiu o primeiro incremento em
+150 s; não foi adotada como solução. O adaptador impede repetir combinações
+mortar/solver iterativo não validadas. O desempenho do modelo mais fino
+continua pendente; não iniciar novas famílias de ligações.
+
+`plate.py` integra os esforços de membrana e os momentos por unidade de
+largura da placa e informa suas direções principais. A conectividade usada
+é a efetiva da análise, não os nós ainda unidos do arquivo de prévia. Dois
+testes analíticos adicionais passaram; o campo foi comparado com os pontos
+de Gauss de 30 elementos do caso enrijecido concluído. Diferença máxima:
+0,00774 MPa, equivalente a 0,0276% da maior norma de tensão amostrada.
+Isso verifica a implementação do campo, não o máximo global nem a resistência.
+As seis posições amostradas com ordens 16/32 ainda não são uma discretização
+qualificada da placa. Valores e hashes estão em `BASE_CFE_DIAGNOSTICS_20261128.json`.
+
+A recuperação de resultantes das interfaces agora é automática após o solver;
+saídas antigas são descartadas. Total desta revisão: 16 testes passaram.
+Permanecem pendentes a convergência para N/M/V enrijecido, a comparação com
+os ensaios recebidos, os momentos/cortes necessários às verificações e a
+integração final no aplicativo. Nenhum critério normativo ou escopo de
+concreto armado foi acrescentado nesta etapa.
+
 ## Registro anterior de 28/11/2026 — benchmark recebido
 
 ### Publicação desta etapa

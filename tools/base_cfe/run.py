@@ -14,6 +14,7 @@ import time
 
 from .deck import write
 from .results import base_summary
+from .forces import check_interfaces
 
 
 def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solver='SPOOLES',contact_method='mortar'):
@@ -28,7 +29,7 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
     if version.returncode not in (0,201) or not re.search(r'\bVersion\s+2\.24\b',version.stdout):
         raise ValueError('Este adaptador foi preparado para CalculiX 2.24.')
     balance=write(model,directory,linear_solver=linear_solver,contact_method=contact_method)
-    for pattern in ('base.dat','base.frd','base.sta','base.cvg','base*.nam','solver_result.json','diagnostics.json'):
+    for pattern in ('base.dat','base.frd','base.sta','base.cvg','base*.nam','solver_result.json','diagnostics.json','interface_forces.json'):
         for path in directory.glob(pattern):path.unlink()
     provenance={'solver':'CalculiX 2.24','executable_sha256':sha256(executable.read_bytes()).hexdigest(),
                 'input_sha256':sha256((directory/'base.inp').read_bytes()).hexdigest(),
@@ -37,7 +38,7 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
                 'kinematics':'small_displacement_with_unilateral_contact',
                 'mesh_factor':model.get('mesh_factor',1.),
                 'coarse_diagnostic_mesh':model.get('coarse_diagnostic_mesh',False),
-                'numerically_equilibrated':False}
+                'numerically_equilibrated':False,'force_recovery_checked':False}
     (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
     started=time.monotonic()
     with (directory/'solver.log').open('w') as log:
@@ -69,10 +70,13 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
         (directory/'diagnostics.json').write_text(json.dumps(diagnostics,indent=2))
         provenance['numerically_equilibrated']=diagnostics['numerically_equilibrated']
         provenance['normalized_equilibrium_error']=diagnostics['normalized_equilibrium_error']
+        recovery=check_interfaces(directory,model,diagnostics)
+        (directory/'interface_forces.json').write_text(json.dumps(recovery,indent=2))
+        provenance['force_recovery_checked']=recovery['force_recovery_checked']
     except (ValueError,KeyError,OSError) as exc:
         provenance['diagnostics_failure']=str(exc)
     (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
-    if not provenance['numerically_equilibrated']:
+    if not provenance['numerically_equilibrated'] or not provenance['force_recovery_checked']:
         raise RuntimeError('Solver concluído, mas equilíbrio ou recuperação de resultados não conferidos.')
     return provenance
 
@@ -84,7 +88,7 @@ if __name__=='__main__':
     parser.add_argument('--library-dir')
     parser.add_argument('--output-dir',required=True)
     parser.add_argument('--timeout',type=int,default=600)
-    parser.add_argument('--linear-solver',choices=['SPOOLES','ITERATIVE CHOLESKY'],default='SPOOLES')
+    parser.add_argument('--linear-solver',choices=['SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'],default='SPOOLES')
     parser.add_argument('--contact-method',choices=['mortar','penalty'],default='mortar')
     args=parser.parse_args()
     result=solve(json.loads(Path(args.mesh_json).read_text()),args.output_dir,args.executable,

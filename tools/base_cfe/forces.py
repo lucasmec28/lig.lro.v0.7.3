@@ -96,5 +96,14 @@ def check_interfaces(directory,model,diagnostics):
     computed=np.array([bed['force_N'][0],bed['force_N'][2],bed['moment_Nmm'][1]])
     expected=np.array([reference['force_N'][0],reference['force_N'][2],reference['moment_Nmm'][1]])
     comparisons['bed']={'integrated_stresses':bed,'plane_residual_N_N_Nmm':(computed-expected).tolist()}
+    length=float(np.ptp(np.asarray(list(nodes.values())),axis=0).max())
+    scale=max(abs(expected[0]),abs(expected[1]),abs(expected[2])/length,1.)
+    residual=computed-expected
+    bed_error=max(abs(residual[0])/scale,abs(residual[1])/scale,abs(residual[2])/(scale*length))
+    comparisons['bed']['normalized_difference']=float(bed_error)
     output['comparisons']=comparisons
+    # Numerical reconstruction tolerance accommodates printed stress precision;
+    # it is not a mesh-convergence or structural resistance acceptance limit.
+    output['force_recovery_checked']=bool(bed_error<1e-4 and
+        all(v['relative_force_difference']<1e-4 for k,v in comparisons.items() if k!='bed'))
     return output

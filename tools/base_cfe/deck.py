@@ -58,10 +58,12 @@ def section_loads(model):
 
 
 def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
-    if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY'):
+    if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'):
         raise ValueError('Solver linear não reconhecido pelo adaptador.')
     if contact_method not in ('mortar','penalty'):
         raise ValueError('Método de contato não reconhecido pelo adaptador.')
+    if contact_method=='mortar' and linear_solver!='SPOOLES':
+        raise ValueError('Este adaptador usa SPOOLES com mortar; variantes iterativas não foram validadas.')
     contact_type='MORTAR' if contact_method=='mortar' else 'SURFACE TO SURFACE'
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     nodes,elems=restored(model)

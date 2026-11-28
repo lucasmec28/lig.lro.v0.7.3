@@ -117,6 +117,31 @@ python -m tools.base_cfe.smoke --case stiffened_nmv --mesh-factor 1.5 \
   --library-dir /caminho/bibliotecas --timeout 600
 ```
 
+A execução enrijecida com fator 1 (61786 nós, 34282 elementos) atingiu o
+limite de 1200 s após concluir 50% da carga. Seus resultados parciais foram
+rejeitados; não há comparação de malha concluída para o caso enrijecido.
+Uma tentativa controlada com `ITERATIVE SCALING` e mortar no caso menor
+não concluiu sequer o primeiro incremento em 150 s. Para evitar repetir
+essa configuração sem evidência, o adaptador restringe mortar a SPOOLES.
+Isso é uma restrição desta implementação validada, não uma regra da NBR
+nem uma declaração sobre todos os solvers possíveis do CalculiX.
+
+O pós-processador `plate.py` também foi iniciado: reconstrói o campo elástico
+dos C3D10 e integra membrana e momentos através da espessura, reportando o
+tensor e as direções principais. O MSH serve somente à localização espacial;
+a conectividade e os deslocamentos vêm dos nós separados da análise.
+Dois testes analíticos de campo elástico e flexão biaxial passaram. Em 30
+elementos da placa do caso concluído, a diferença máxima frente às tensões
+impressas pelo solver foi 0,00774 MPa (0,0276% da maior norma amostrada).
+Amostras com 16 e 32 pontos na espessura foram registradas, sem presumir
+convergência ou máximo global. Faltam refinar a integração e a amostragem
+espacial antes de usar esses valores em uma verificação resistente.
+
+`run.py` grava automaticamente `diagnostics.json` e `interface_forces.json`
+após a solução completa. Equilíbrio e reconstrução de forças devem conferir;
+saídas anteriores desses arquivos também são removidas antes de executar.
+O total de testes do adaptador e seus pós-processadores nesta etapa é 16.
+
 **Isto ainda não qualifica a base.** Faltam recuperar/conferir as ações nos
 componentes enrijecidos, comparar com refinamento e referências e integrar
 às verificações existentes. Interface, JSON e Word resumido com duas tabelas

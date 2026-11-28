@@ -13,6 +13,7 @@ import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from tools.base_cfe.deck import section_loads
+from tools.base_cfe.deck import write as write_deck
 from tools.base_cfe import run
 
 
@@ -67,6 +68,7 @@ def test_stale_outputs_cannot_qualify_a_failed_solver(tmp_path,monkeypatch):
     for ext in ('dat','frd','sta'):(tmp_path/('base.'+ext)).write_text('old completed output'*20)
     (tmp_path/'solver_result.json').write_text('{"completed":true}')
     (tmp_path/'diagnostics.json').write_text('{"numerically_equilibrated":true}')
+    (tmp_path/'interface_forces.json').write_text('{"force_recovery_checked":true}')
     def write(_model,d,**kwargs):
         (Path(d)/'base.inp').write_text('synthetic input')
         return {'force':[0.,0.,0.]}
@@ -79,5 +81,12 @@ def test_stale_outputs_cannot_qualify_a_failed_solver(tmp_path,monkeypatch):
     with pytest.raises(RuntimeError,match='incompleta'):run.solve({},tmp_path,exe)
     assert not (tmp_path/'base.dat').exists()
     assert not (tmp_path/'diagnostics.json').exists()
+    assert not (tmp_path/'interface_forces.json').exists()
     report=json.loads((tmp_path/'solver_result.json').read_text())
     assert report['completed'] is False and report['qualified_for_design'] is False
+
+
+@pytest.mark.parametrize('solver',['ITERATIVE SCALING','ITERATIVE CHOLESKY'])
+def test_unvalidated_mortar_solver_cannot_repeat_a_known_failed_configuration(tmp_path,solver):
+    with pytest.raises(ValueError,match='SPOOLES com mortar'):
+        write_deck({},tmp_path,linear_solver=solver,contact_method='mortar')

@@ -2,7 +2,7 @@
   "date": "2026-11-28",
   "qualified_for_design": false,
   "note": "Synthetic diagnostics only. No benchmark validation or production integration claimed.",
-  "fine_stiffened_case": "running; no partial results accepted",
+  "fine_stiffened_case": "incomplete after 1200 s; last converged load fraction 0.5; partial results rejected",
   "cases": {
     "compact_coarse_mortar": {
       "solver": {
@@ -1596,9 +1596,419 @@
               -0.0002465040031438548,
               -0.0004287156480131671,
               -0.1032256125472486
-            ]
+            ],
+            "normalized_difference": 1.9441517490407266e-08
           }
-        }
+        },
+        "force_recovery_checked": true
+      },
+      "plate_samples": {
+        "qualified_for_design": false,
+        "gauss_field_check": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.0077367661047869,
+          "difference_over_max_sampled_stress": 0.0002759024521542439,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "samples": [
+          [
+            {
+              "x_mm": 0.0,
+              "y_mm": 15.0,
+              "membrane_N_per_mm": [
+                [
+                  65.30504579409438,
+                  40.778140219439614
+                ],
+                [
+                  40.778140219439614,
+                  12.71316443791183
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -887.7040194044886,
+                  10.713517796063499
+                ],
+                [
+                  10.713517796063499,
+                  -532.5373841446628
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -888.0268966189743,
+                -532.2145069301771
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 888.0268966189743,
+              "principal_direction_degrees": 178.27377857562388,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": 0.0,
+              "y_mm": 15.0,
+              "membrane_N_per_mm": [
+                [
+                  64.94793800887926,
+                  40.801773460311644
+                ],
+                [
+                  40.801773460311644,
+                  12.409121351439948
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -890.3880745636746,
+                  13.708685066369833
+                ],
+                [
+                  13.708685066369833,
+                  -536.9615014539083
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -890.9190084823435,
+                -536.4305675352393
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 890.9190084823435,
+              "principal_direction_degrees": 177.78205741849476,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ],
+          [
+            {
+              "x_mm": 55.0,
+              "y_mm": 0.0,
+              "membrane_N_per_mm": [
+                [
+                  41.50121827901391,
+                  -5.547334940606542
+                ],
+                [
+                  -5.547334940606542,
+                  56.12227943029144
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -950.4880240998317,
+                  -24.038907751118796
+                ],
+                [
+                  -24.038907751118796,
+                  -415.3244333600705
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -951.5656530932804,
+                -414.2468043666218
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 951.5656530932804,
+              "principal_direction_degrees": -177.43323266929346,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": 55.0,
+              "y_mm": 0.0,
+              "membrane_N_per_mm": [
+                [
+                  45.735647966294245,
+                  0.5018684406624266
+                ],
+                [
+                  0.5018684406624266,
+                  60.59963013287919
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -932.9808181967155,
+                  3.1864527079043574
+                ],
+                [
+                  3.1864527079043574,
+                  -398.19345088871336
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -932.9998035375017,
+                -398.1744655479271
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 932.9998035375017,
+              "principal_direction_degrees": 179.65862759381966,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ],
+          [
+            {
+              "x_mm": 35.0,
+              "y_mm": 40.0,
+              "membrane_N_per_mm": [
+                [
+                  33.05505283600178,
+                  -2.1325928305721873
+                ],
+                [
+                  -2.1325928305721873,
+                  8.913679502366282
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -1507.2087923516872,
+                  -219.55474654652136
+                ],
+                [
+                  -219.55474654652136,
+                  -554.4198167674332
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -1555.3674426969947,
+                -506.2611664221258
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 1555.3674426969947,
+              "principal_direction_degrees": -167.62827939322463,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": 35.0,
+              "y_mm": 40.0,
+              "membrane_N_per_mm": [
+                [
+                  33.54227702597674,
+                  -2.3787400438053434
+                ],
+                [
+                  -2.3787400438053434,
+                  10.538963169539917
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -1498.6706891278045,
+                  -226.01828217147155
+                ],
+                [
+                  -226.01828217147155,
+                  -543.3458753182764
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -1549.4452593979872,
+                -492.5713050480936
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 1549.4452593979872,
+              "principal_direction_degrees": -167.33881058410054,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ],
+          [
+            {
+              "x_mm": -35.0,
+              "y_mm": 40.0,
+              "membrane_N_per_mm": [
+                [
+                  -11.180863386670055,
+                  2.452128762260494
+                ],
+                [
+                  2.452128762260494,
+                  -6.357026917228894
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  596.5079257712872,
+                  -159.8313258377307
+                ],
+                [
+                  -159.8313258377307,
+                  235.5875197500149
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                174.98354543501264,
+                657.1119000862894
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 657.1119000862894,
+              "principal_direction_degrees": 159.2345464468836,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": -35.0,
+              "y_mm": 40.0,
+              "membrane_N_per_mm": [
+                [
+                  -12.656348209414949,
+                  2.358881211898034
+                ],
+                [
+                  2.358881211898034,
+                  -6.487970928044787
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  597.1163080473324,
+                  -161.28594626795442
+                ],
+                [
+                  -161.28594626795442,
+                  236.51436876304268
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                174.90296559749686,
+                658.7277112128781
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 658.7277112128781,
+              "principal_direction_degrees": 159.09308988253034,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ],
+          [
+            {
+              "x_mm": 0.0,
+              "y_mm": 55.0,
+              "membrane_N_per_mm": [
+                [
+                  9.414912737628365,
+                  11.490981981565373
+                ],
+                [
+                  11.490981981565373,
+                  7.354718067809206
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -775.3061456880283,
+                  -67.66693986253942
+                ],
+                [
+                  -67.66693986253942,
+                  -39.37554749135084
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -781.4762179339269,
+                -33.20547524545218
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 781.4762179339269,
+              "principal_direction_degrees": -174.79000823811043,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": 0.0,
+              "y_mm": 55.0,
+              "membrane_N_per_mm": [
+                [
+                  9.84277165011657,
+                  11.43651525687213
+                ],
+                [
+                  11.43651525687213,
+                  7.500535805616088
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  -773.7474052097556,
+                  -67.55713388661842
+                ],
+                [
+                  -67.55713388661842,
+                  -39.01329729665395
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                -779.907483697007,
+                -32.8532188094025
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 779.907483697007,
+              "principal_direction_degrees": -174.78999252955154,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ],
+          [
+            {
+              "x_mm": 80.0,
+              "y_mm": 55.0,
+              "membrane_N_per_mm": [
+                [
+                  -12.348836347772671,
+                  0.6968099477693399
+                ],
+                [
+                  0.6968099477693399,
+                  -1.195466881213111
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  173.80024311882246,
+                  -142.83779517944112
+                ],
+                [
+                  -142.83779517944112,
+                  169.6883439358761
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                28.89170285974309,
+                314.59688419495546
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 314.59688419495546,
+              "principal_direction_degrees": 135.41231769379067,
+              "quadrature_order": 16,
+              "qualified_for_design": false
+            },
+            {
+              "x_mm": 80.0,
+              "y_mm": 55.0,
+              "membrane_N_per_mm": [
+                [
+                  -11.919355974962626,
+                  0.5370360546659351
+                ],
+                [
+                  0.5370360546659351,
+                  -0.9380534945473739
+                ]
+              ],
+              "moment_Nmm_per_mm": [
+                [
+                  177.0612478085405,
+                  -144.11994973610587
+                ],
+                [
+                  -144.11994973610587,
+                  172.0786829555069
+                ]
+              ],
+              "principal_moments_Nmm_per_mm": [
+                30.428484884332278,
+                318.7114458797151
+              ],
+              "max_abs_principal_moment_Nmm_per_mm": 318.7114458797151,
+              "principal_direction_degrees": 135.49516307063186,
+              "quadrature_order": 32,
+              "qualified_for_design": false
+            }
+          ]
+        ]
       }
     },
     "lift_mortar_tension": {
@@ -1917,6 +2327,74 @@
           0.0053999999990992364
         ]
       }
+    },
+    "compact_stiffened_nmv_fine": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "392b7c9fd34499735037c1112df7e647beea679ba29070e8079e209e689ff792",
+        "load_equilibrium": {
+          "force": [
+            1000.0,
+            0.0,
+            -20000.000000000004
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666663,
+            1500000.0000000012,
+            -10833.333333333336
+          ],
+          "loaded_area": 900.0000000000005,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": false,
+        "linear_solver": "SPOOLES",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 1.0,
+        "coarse_diagnostic_mesh": false,
+        "numerically_equilibrated": false,
+        "elapsed_seconds": 1200.0564886920001,
+        "failure": "Limite de tempo; nenhum resultado qualificado."
+      },
+      "last_reported_load_fraction": 0.5,
+      "partial_results_accepted": false
+    },
+    "compact_stiffened_nmv_iterative": {
+      "solver": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "ccbe78a9580d9a34fdb9ac2259f47acac9c34b0fa242166467a361e7ba985bc4",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999997,
+            0.0,
+            -20000.000000000007
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666677,
+            1500000.0000000002,
+            -10833.333333333347
+          ],
+          "loaded_area": 899.9999999999998,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": false,
+        "linear_solver": "ITERATIVE SCALING",
+        "contact_method": "mortar",
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 1.5,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": false,
+        "force_recovery_checked": false,
+        "elapsed_seconds": 150.00921497000127,
+        "failure": "Limite de tempo; nenhum resultado qualificado."
+      },
+      "last_reported_load_fraction": 0.0,
+      "partial_results_accepted": false
     }
-  }
+  },
+  "software_tests_passed": 16
 }
