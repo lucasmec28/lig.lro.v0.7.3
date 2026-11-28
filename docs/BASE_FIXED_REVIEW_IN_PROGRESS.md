@@ -18,9 +18,30 @@ também a política de unidades do comparador, preservada até então no ramo
 local `codex/base-cfe-local-source-notes-20261128`.
 A autorização de publicação não equivale à validação do modelo estrutural.
 
-Nenhuma tentativa própria de contato alcançou solução final aceita nesta
+Nenhuma tentativa da base completa alcançou solução final aceita nesta
 etapa, inclusive o teste com pequenos deslocamentos, que atingiu seu limite
 de execução sem terminar o passo. Não usar saídas parciais como resultados.
+
+### Diagnóstico isolado do contato quadrático — 28/11/2026
+
+O teste reproduzível `tools/base_cfe/contact_patch.py` usa dois blocos em
+compressão uniforme, com 810 nós e 384 elementos C3D10. Materiais e dimensões
+são sintéticos; Poisson zero elimina o efeito de confinamento para permitir
+comparação direta com a solução analítica de duas barras em série.
+
+As duas formulações concluíram os quatro incrementos. Carga aplicada e reação
+vertical: 10000 N. Deslocamento analítico: 0,001433333333 mm. Resultado mortar:
+0,001433333 mm, compatível com a precisão de impressão. Resultado por penalidade:
+0,001433733 mm; a diferença de aproximadamente 0,027884% corresponde à
+complacência de contato prevista por q/K, com K=10000000 N/mm³ identificado
+no log do solver. O script confere ambas as respostas e retorna falha se não
+concluir ou não reproduzir a solução analítica pertinente.
+
+Este teste resolve a dúvida sobre o contato C3D10 em compressão uniforme,
+mas não testa separação, ancoragem, nervuras nem resistência da ligação. A
+causa da dificuldade no conjunto ainda não foi isolada. Próximo diagnóstico:
+montagem com separação e chumbadores, antes de reinserir as nervuras. São
+testes internos do motor, sem ampliar as verificações estruturais do app.
 
 O usuário enviou `benchmark-data.zip`. Não solicitar novamente esse ZIP.
 A auditoria, o mapeamento das quinze curvas e as divergências de unidades

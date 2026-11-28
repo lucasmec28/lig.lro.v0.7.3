@@ -60,8 +60,18 @@ execução que não convergiu.
 As verificações de software (equilíbrio das cargas e rejeição de saída antiga)
 passaram. As malhas iniciais foram geradas e as interfaces inspecionadas nos
 dados. Os exemplos oficiais `beam10p` e `testmortar` reproduziram seus arquivos
-de referência. Isso **não qualifica a base**: os primeiros testes próprios
-com contato ainda não forneceram uma solução final validada.
+de referência. O teste próprio `contact_patch.py`, com C3D10 em compressão
+uniforme, concluiu tanto com mortar quanto por penalidade e reproduziu a
+reação e o deslocamento analíticos, incluindo a complacência da penalidade.
+Isso **não qualifica a base**: os testes do conjunto com chumbadores ainda
+não forneceram uma solução final validada. O teste isolado não abrange
+separação, ancoragem ou nervuras; sua finalidade é localizar a dificuldade
+numérica, sem criar verificações estruturais adicionais.
+
+```bash
+python -m tools.base_cfe.contact_patch --executable /caminho/ccx_2.24 \
+  --output-dir /caminho/diagnostico --library-dir /caminho/bibliotecas
+```
 
 Faltam concluir a solução do conjunto, recuperar/conferir esforços e
 comparar resultados com refinamento e referências. Só então integrar às
