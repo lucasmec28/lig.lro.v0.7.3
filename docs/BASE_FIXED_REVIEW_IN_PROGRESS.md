@@ -1,5 +1,16 @@
 # Base W engastada — revisão em andamento
 
+## Atualização de 28/11/2026 — benchmark recebido
+
+O usuário enviou `benchmark-data.zip`. Não solicitar novamente esse ZIP.
+A auditoria, o mapeamento das quinze curvas e as divergências de unidades
+estão em `BASE_BENCHMARK_AUDIT.md`. Importador e comparador implementados
+em `tools/base_benchmark.py`; 14 testes passaram, incluindo leitura do
+arquivo recebido. Isso não é uma simulação da base nem qualificação do
+motor. A pergunta sobre precedência de unidades está pendente. Faltam
+detalhes do aparato para reproduzir integralmente os ensaios por CFE.
+O pacote de produção e o Streamlit não foram alterados nesta etapa.
+
 27/11/2026. End plate rotulada R03 e end plate de momento R01 concluídas e
 publicadas. Esta revisão ainda NÃO foi empacotada nem publicada no Streamlit.
 
