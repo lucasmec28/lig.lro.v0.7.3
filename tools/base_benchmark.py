@@ -233,8 +233,11 @@ def read_archive(path: Path):
             'curves': tuple(curves), 'metadata': records}
 
 
-def audit(bundle):
+def audit(bundle, *, unit_basis=None, unit_decision_source=None):
     """Report source discrepancies; this function never resolves them."""
+    if unit_basis is not None and (unit_basis not in ('original_imperial','provided_si') or
+                                  not isinstance(unit_decision_source,str) or not unit_decision_source.strip()):
+        raise ValueError('A escolha de unidades deve ter fonte declarada.')
     summaries = []
     for c in bundle['curves']:
         differences = []
@@ -267,7 +270,8 @@ def audit(bundle):
     return {'archive_sha256': bundle['archive_sha256'],
             'matches_received_archive': bundle['matches_received_archive'],
             'scope': 'Auditoria dos dados de entrada; nenhuma simulação executada.',
-            'unit_basis': None, 'qualifies_base_connection': False,
+            'unit_basis': unit_basis, 'unit_decision_source':unit_decision_source,
+            'qualifies_base_connection': False,
             'curves': summaries,
             'metadata_files': [{k:v for k,v in m.items() if k != 'text'} for m in bundle['metadata']],
             'notes': ['Unidade de Column Drift obtida do eixo do gráfico vinculado, não presumida do cabeçalho.',
@@ -318,8 +322,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--project-units',action='store_true',
+                        help='Aplica ao ZIP recebido a decisão do usuário de 28/11/2026: conversões corretas das colunas originais.')
     args = parser.parse_args()
-    report = audit(read_archive(args.archive))
+    bundle=read_archive(args.archive)
+    if args.project_units and not bundle['matches_received_archive']:
+        parser.error('A decisão registrada refere-se ao ZIP recebido; arquivo diferente.')
+    report = audit(bundle,unit_basis='original_imperial' if args.project_units else None,
+                   unit_decision_source=('Usuário, 28/11/2026: usar conversões corretas no app; o método da referência prevalece sobre conversões erradas.'
+                                         if args.project_units else None))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False)+'\n')
     print(json.dumps({'archive_sha256': report['archive_sha256'],

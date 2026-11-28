@@ -35,9 +35,11 @@ embutimento total nem o comprimento deformável completo da haste.
 | 6 | 50,8 | 4 | 411 | Cíclico, envelope fornecido |
 | 7 | 25,4 | 4 | 677 | Cíclico, envelope fornecido |
 
-Os valores da tabela são transcritos, não escolhas para entrada de um modelo.
-O texto também apresenta os axiais em kips; a decisão de precedência das
-unidades é mantida separadamente.
+Os valores da tabela são transcritos. Em 28/11/2026 o usuário determinou usar
+as conversões corretas no aplicativo, preservando o método da referência.
+Na comparação experimental, usam-se as colunas originais em kip/in/ksi e
+conversão precisa para N/mm/MPa; não se reutilizam os fatores arredondados
+das colunas SI. Os arquivos recebidos permanecem intactos.
 
 As forças de chumbador foram inferidas pelos autores a partir de deformações
 medidas e de ensaios auxiliares de tensão-deformação. As curvas representam
@@ -49,7 +51,7 @@ declara Column Drift como deslocamento lateral/altura, em porcentagem.
 Portanto, deslocamento no ponto de carga = drift/100 × altura de carga.
 Isso não é a rotação isolada da base: inclui a deformação da coluna.
 
-## Divergências mantidas visíveis — decisão solicitada ao usuário
+## Divergências mantidas visíveis — conversões decididas pelo usuário
 
 1. Todas as colunas Data!E de momento usam `=Dlinha*0.11`.
    Pela definição de libra, polegada e gravidade padrão,
@@ -62,10 +64,13 @@ Isso não é a rotação isolada da base: inclui a deformação da coluna.
 3. O desenho indica borda de 1,5 in (38,1 mm), enquanto o texto arredonda
    para 38 mm. Registrar a fonte/unidade adotada também na geometria.
 
-Pergunta encaminhada: prevalecerem os valores em kip/in/ksi com conversão
-precisa para SI (recomendação), ou os valores SI já apresentados. Enquanto
-não houver resposta, `unit_basis` permanece nulo na auditoria. A função de
-seleção exige escolha explícita e registra as células realmente utilizadas.
+A seleção de curvas para este projeto deve informar
+`basis='original_imperial'`. A função genérica de auditoria não transforma
+uma decisão deste projeto em regra universal para outros arquivos. A seleção
+registra as células realmente utilizadas. Não pedir novamente aprovação das
+conversões. Conflitos de material entre documentos não são erros de conversão;
+os ensaios afetados não serão usados para qualificar o modelo sem resolver a
+fonte, mas isso não impede trabalhar nos demais casos ou no método.
 
 ## Mapeamento das curvas
 
@@ -99,7 +104,7 @@ estrutural. Não há tolerância de aceitação adotada automaticamente.
 Execução da auditoria (openpyxl necessário no ambiente de desenvolvimento):
 
 ```bash
-python tools/base_benchmark.py /caminho/benchmark-data.zip --output /caminho/audit.json
+python tools/base_benchmark.py /caminho/benchmark-data.zip --project-units --output /caminho/audit.json
 LRO_BASE_BENCHMARK_ZIP=/caminho/benchmark-data.zip python -m pytest -q tests/test_base_benchmark.py
 ```
 
@@ -108,20 +113,26 @@ leem o ZIP recebido. Os testes sintéticos verificam unidades, preservação
 de pontos, interpolação e tratamento de ausências. Não são resultados de
 uma base simulada. O conjunto experimental não é incluído no pacote do app.
 
-## Dados ainda necessários para reproduzir os ensaios por CFE
+## Complemento recebido em 28/11/2026
 
-Os metadados não informam de forma completa:
+O usuário forneceu a tese completa *Behavior and Design of Column Base
+Connections*, Ivan Ricardo Gomez (2010), 590 páginas. SHA-256:
+`876b76f00ca152fc5f85182419b0780fa58e6c81a749d7b72bf72ebc332b7a96`.
+Não solicitar novamente. A página física PDF corresponde à impressa +27.
 
-- comprimento total/embutimento das hastes e detalhe de ancoragem inferior;
-- dimensões e fixação das arruelas/porcas superiores e de nivelamento;
-- dimensões em planta e altura do bloco, dimensões em planta do graute;
-- definição completa de aperto inicial, interação e vínculos do aparato.
+As figuras 5.3 e 5.5 foram conferidas visualmente no PDF recebido. A figura
+5.3 (PDF 333 / impressa 306) mostra pedestal escalonado: trecho superior
+de 2 ft de largura, projeções inferiores de 1 ft para cada lado, altura
+total 2 ft, com degrau de 6 in. Não substituir esse aparato por um bloco
+retangular e alegar reprodução exata do ensaio. A figura 5.5 (PDF 335 /
+impressa 308) mostra porca e arruela superior, não fornece novas cotas.
 
-Também será necessário documentar propriedades elásticas adotadas, limite
-da faixa elástica e critério de comparação. Esses itens não foram obtidos
-por medir pixels, pelo modelo Tipo 1 do app ou por ajustar parâmetros às
-curvas. O DG1 admite usar propriedades elásticas de referência; isso deve
-ser declarado como modelo, e não como propriedade medida no ensaio.
+Seção 5.4, página impressa 253 (PDF 280): o modelo da pesquisa adota
+E do aço = 29000 ksi, concreto = 3500 ksi e graute = 3000 ksi; Poisson
+0,3 para aço e 0,2 para concreto/graute. São hipóteses elásticas do modelo
+publicado, não propriedades medidas dos materiais do projeto. Não calibrar
+esses parâmetros silenciosamente às curvas. O DG1 D.5 fornece também a
+opção de E calculado pela resistência; a opção usada deve ficar identificada.
 
 O relatório original de Gomez, Deierlein e Kanvinde (2010), *Exposed Column
 Base Connections Subjected to Axial Compression and Flexure*, é citado pelo
@@ -143,9 +154,20 @@ de volta, sem protensão especificada; porcas inferiores em contato.
 Tabela 5.6: concreto M4 = 4247 psi; M7 = 4394 psi. Divergem de 4,42 e
 4,93 ksi do ZIP. Ambos continuam sem validação numérica.
 
-Falta conferência visual: figura 5.3, página impressa 306 (pedestal), e
-figura 5.5, página 308 (montagem). Cotas não recuperadas pelo texto;
-não medir pela escala aparente.
+Conferência visual concluída no PDF recebido. Não medir cotas pela escala
+aparente. A montagem experimental com porcas/arruelas de nivelamento deve
+ser preservada ao reproduzir o ensaio, sem confundir com a montagem genérica
+do Apêndice D do DG1.
+
+## Programas auxiliares recebidos
+
+Cinco ZIPs contêm aplicativos Windows para rigidez rotacional de bases
+expostas, embutidas e em cálice, e interação de ligação embutida. Foram
+inspecionados estaticamente, sem executar os binários. O aplicativo de base
+exposta calcula rigidez secante; não é o motor de distribuição por CFE das
+seis nervuras. Seu aviso de substituição do momento pelo momento-limite não
+será reproduzido silenciosamente. Não incluir verificações de rigidez global,
+cálice, armaduras ou outras tipologias apenas porque vieram nesses ZIPs.
 
 Fontes complementares efetivamente lidas:
 

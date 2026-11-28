@@ -2,15 +2,36 @@
 
 ## Atualização de 28/11/2026 — benchmark recebido
 
+### Publicação desta etapa
+
+Modelo genérico e testes publicados no ramo `codex/w-splice-biaxial-r01`,
+commit `2ef5407230ceec629ebae772dd70d5da2034f5a6`, árvore
+`2670bfdc4c14b1925c8524bf4ac22b00f37b6084`, conferidos após fetch.
+Somente `tools/base_cfe/*` e `tests/test_base_cfe.py` foram enviados.
+
+A publicação inicial das notas derivadas dos arquivos fornecidos foi
+bloqueada pela revisão automática, por falta de autorização específica.
+Em 28/11/2026, após informado desse bloqueio, o usuário respondeu
+"Eu autorizo". A autorização abrange a publicação destas notas técnicas e
+da auditoria no mesmo ramo de revisão do GitHub. Esta atualização incorpora
+também a política de unidades do comparador, preservada até então no ramo
+local `codex/base-cfe-local-source-notes-20261128`.
+A autorização de publicação não equivale à validação do modelo estrutural.
+
+Nenhuma tentativa própria de contato alcançou solução final aceita nesta
+etapa, inclusive o teste com pequenos deslocamentos, que atingiu seu limite
+de execução sem terminar o passo. Não usar saídas parciais como resultados.
+
 O usuário enviou `benchmark-data.zip`. Não solicitar novamente esse ZIP.
 A auditoria, o mapeamento das quinze curvas e as divergências de unidades
 estão em `BASE_BENCHMARK_AUDIT.md`. Importador e comparador implementados
 em `tools/base_benchmark.py`; 14 testes passaram, incluindo leitura do
 arquivo recebido. Isso não é uma simulação da base nem qualificação do
-motor. A pergunta sobre precedência de unidades está pendente. Faltam
-detalhes do aparato para reproduzir integralmente os ensaios por CFE.
-O texto da tese original esclareceu hastes e arruelas, mas trouxe conflitos
-de concreto nos casos 4/7; falta conferir visualmente a figura do pedestal.
+motor. O usuário determinou usar conversões corretas e preservar o método
+da referência. A tese completa de Gomez foi recebida; pedestal e montagem
+foram conferidos visualmente. Não pedir novamente o PDF nem aprovação das
+conversões. Conflitos de concreto nos casos 4/7 permanecem rastreados, sem
+impedir o desenvolvimento ou a utilização dos demais casos.
 O pacote de produção e o Streamlit não foram alterados nesta etapa.
 
 27/11/2026. End plate rotulada R03 e end plate de momento R01 concluídas e
@@ -162,13 +183,41 @@ Validação desta retomada:
 ## Pendências atuais
 
 A inclusão do motor local já foi autorizada. Não repetir essa pergunta.
-Falta implementar malha, conexões/contatos, solução e recuperação dos esforços,
-conferir casos de referência e refinamento e integrar ao cálculo NBR e à MC.
+Implementação em `tools/base_cfe`: malha sólida com os componentes reais,
+tetraedros quadráticos, interfaces soldadas conformes, contato unilateral,
+chumbadores individualizados e cargas distribuídas em equilíbrio com N/M/V.
+O caso sintético compacto é reproduzível por `python -m tools.base_cfe.smoke`.
+Não é exemplo de dimensionamento nem entrada padrão do aplicativo.
 
-DG1 D.6 recomenda comparação com ensaios. Foi solicitado ao usuário o arquivo
-`Benchmark Data (zip)` da AISC; download retornou HTTP 403. A pesquisa original
-de Hassan (2022), UC Davis, foi obtida como fonte complementar; ela não
-substitui automaticamente os dados brutos.
+Validação de software desta etapa: 7 testes novos de forças nodais,
+transporte dos momentos, simetria e rejeição de saídas antigas; junto com
+os 14 do benchmark, 21 passaram. Os exemplos oficiais `beam10p` e
+`testmortar` também reproduziram suas referências no executável recuperado.
+Malhas próprias foram geradas, com otimização dos elementos curvos e
+jacobianos positivos. A primeira malha completa teve 277621 nós; a versão
+com simetria e malha ajustada teve aproximadamente 109461 nós. O caso
+compacto tem aproximadamente 59251 nós.
+
+A execução própria com contato ainda não foi validada. A tentativa maior
+com mortar foi encerrada pelo processo (retorno -9, sem saída final). A
+alternativa por penalidade com solver iterativo não convergiu; com solver
+direto chegou a iterar, mas ultrapassou o limite de execução antes de
+concluir. Não interpretar progresso de iterações como solução válida.
+As opções e limites estão no README do adaptador. A formulação para o app
+usa materiais elásticos e pequenos deslocamentos com contato unilateral;
+não adicionar P-delta global pelo trecho numérico de coluna.
+
+Faltam concluir a solução/recuperação dos esforços, conferir referências e
+refinamento e integrar à MC. Nenhuma resistência nova está liberada.
+
+DG1 D.6 recomenda comparação com ensaios. `benchmark-data.zip` e a tese
+completa de Gomez já foram recebidos. A pesquisa de Hassan (2022), UC Davis,
+é fonte complementar; não substitui automaticamente os dados brutos.
+
+O usuário reforçou em 28/11/2026: não entrar em ciclo de acrescentar
+verificações. O escopo permanece placa, chumbadores, nervuras, soldas e
+pressão de apoio. Análise global permanece no Robot; os aplicativos de
+rigidez recebidos não ampliam esse escopo.
 
 ZIPs e carregador do Streamlit **não alterados nesta etapa**. Estes arquivos
 são revisão em andamento. Não declarar a base completa nem iniciar outra
