@@ -1,5 +1,20 @@
 # Base W engastada — revisão em andamento
 
+## Estado atual — pausada por orientação do usuário, 30/11/2026
+
+O usuário solicitou pesquisar implementações Python e referências Ansys ou
+SolidWorks para evitar novas tentativas dispendiosas, autorizando avançar à
+próxima ligação se não houvesse um caminho claro. A pesquisa identificou
+referências úteis, mas não uma substituição direta demonstrada para o
+conjunto local em revisão. Resultado e fontes em
+`BASE_REUSO_PESQUISA_20261130.md`.
+
+A base foi pausada, **sem conclusão, aprovação resistente ou integração ao
+Streamlit**. Nenhuma nova simulação foi executada nesta etapa. A próxima
+família retomada é a end plate de momento. Esta orientação de 30/11
+substitui a restrição de não iniciar outra família registrada no histórico
+abaixo; não transforma as pendências numéricas em resultados aceitos.
+
 ## Continuação — refinamento do apoio e retomada numérica, 29/11/2026
 
 Retomada no ramo `codex/w-splice-biaxial-r01`, a partir de `27058dc`.

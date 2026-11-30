@@ -1,13 +1,23 @@
 # Fila de revisão — Ligações LRO
 
-Atualizada em 29/11/2026 conforme as últimas orientações do usuário. Trabalhar em uma
-ligação por vez e concluir antes de iniciar a seguinte.
+Atualizada em 30/11/2026 conforme as últimas orientações do usuário. Trabalhar
+em uma ligação por vez. Nesta data, o usuário autorizou pausar a base e
+avançar se a pesquisa não encontrasse uma implementação reutilizável clara
+para evitar novas tentativas dispendiosas. Essa exceção substitui a exigência
+anterior de concluir a base antes de iniciar a seguinte.
 
 ## Etapa corrente
 
-Placa de base W engastada: concluir o motor local já autorizado, a distribuição
-dos esforços e a integração às verificações, interface e exportações.
-O motor permanece em desenvolvimento, fora do pacote Streamlit.
+**End plate de momento — revisão retomada.** Conferir a implementação EP-M-R01
+existente, seus resultados por componente, preservação das entradas e
+exportações. Registro da retomada em `END_PLATE_MOMENT_RETOMADA_20261130.md`.
+
+**Placa de base W engastada — PAUSADA, NÃO CONCLUÍDA.** A pesquisa de Python,
+Ansys e SolidWorks não identificou substituição direta demonstrada para a
+base com seis nervuras e esforços locais. Fontes e limites em
+`BASE_REUSO_PESQUISA_20261130.md`. Não iniciar novas simulações por inércia;
+o motor permanece fora do pacote Streamlit. Faltam a qualificação da
+distribuição local e a integração resistente, interface e exportações.
 Em 29/11, o desenvolvimento foi retomado: montagem esparsa otimizada,
 comparador de malhas e estimativa inicial por campo concluído implementados;
 49 testes numéricos passaram. Apoios de 20 e 10 mm reproduziram os valores
@@ -31,11 +41,11 @@ Isso não significa que a prévia biaxial esteja qualificada ou publicada.
 
 ## Próximas etapas, em ordem
 
-1. **Placa de base W engastada — EM ANDAMENTO.**
-   Concluir revisão incluindo motor local já autorizado, disposições de
-   chumbadores externas e entre mesas, nervuras e exportações.
-2. **End plate de momento — PRÓXIMA REVISÃO.** Retomar a revisão existente
-   EP-M-R01 conforme a ordem mais recente solicitada pelo usuário.
+1. **Placa de base W engastada — PAUSADA, NÃO CONCLUÍDA.**
+   Retomada depende de um caminho técnico demonstrado; preservadas as
+   pendências de distribuição local, chumbadores, nervuras e exportações.
+2. **End plate de momento — EM REVISÃO.** Retomada da EP-M-R01 conforme a
+   orientação de 30/11; a pausa da base não equivale à sua conclusão.
 3. **Ligação de duas talas à alma de coluna ou viga — PENDENTE.**
    Trata-se de ligação viga–apoio, distinta da emenda W prioritária acima.
 4. **Placa de base W rotulada e demais ligações indicadas — PENDENTES.**
