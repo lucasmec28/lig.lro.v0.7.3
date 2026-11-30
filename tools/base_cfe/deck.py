@@ -77,6 +77,11 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
         raise ValueError('A montagem atual exige rigidez de penalização explícita.')
     if current and contact_method=='mortar':
         raise ValueError('mortar incompatível com as interseções de contato desta montagem; use penalização explícita.')
+    if current and any(p['initial_clearance'] is not None for p in model['contact_pairs']):
+        raise ValueError('Deslocamento virtual radial legado foi rejeitado; regerar a malha com o furo elástico ajustado autorizado.')
+    if current and model['assembly']['shear_path']=='anchor_bearing':
+        if model.get('elastic_hole_geometry',{}).get('mode')!='fitted_to_modeled_rod':
+            raise ValueError('Contato pelos chumbadores exige a geometria elástica ajustada e o furo físico declarado separadamente.')
     if contact_method=='mortar' and linear_solver!='SPOOLES':
         raise ValueError('Este adaptador usa SPOOLES com mortar; variantes iterativas não foram validadas.')
     contact_type='MORTAR' if contact_method=='mortar' else 'SURFACE TO SURFACE'
@@ -157,9 +162,6 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
                           f'{slave},{master}',f'*SURFACE INTERACTION,NAME=CONTACT_{i}'])
             if contact_method=='penalty':
                 lines.extend(['*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR',str(normal_penalty)])
-            if pair['initial_clearance'] is not None:
-                if pair['initial_clearance']!=0.:raise ValueError('Somente folga inicial zero foi definida para haste–furo.')
-                lines.append(f'*CLEARANCE,MASTER={master},SLAVE={slave},VALUE=0.')
     else:
         lines.extend(['*CONTACT PAIR,INTERACTION=PLATE_GROUT,TYPE='+contact_type,
                       'PLATE_BOTTOM,GROUT_TOP','*SURFACE INTERACTION,NAME=PLATE_GROUT'])
@@ -179,14 +181,10 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
     # 5d loading segment must not introduce a second global P-delta moment.
     # Contact remains nonlinear, but the elastic distribution uses nominal
     # geometry (CCX *STEP documentation distinguishes these nonlinearities).
-    # CCX 2.24 ramps CLEARANCE offsets with relative step time (official
-    # gencontelem_f2f.f and springforc_f2f.f). A separated patch is singular
-    # before that offset is fully applied. Solve the complete, static elastic
-    # load case at time=1; DIRECT prevents cutbacks from reopening that gap.
-    # This is not a staged construction, preload, plasticity or cyclic model.
-    full_step=current and contact_method=='penalty' and any(p['initial_clearance'] is not None for p in model['contact_pairs'])
-    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver+(',DIRECT' if full_step else ''),
-                  '1.,1.,1e-6,1.' if full_step else '.25,1.,1e-6,.25','*CLOAD'])
+    # The authorized fitted mesh uses its actual coincident contact surfaces,
+    # with no ramped geometric clearance offset.
+    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver,
+                  '.25,1.,1e-6,.25','*CLOAD'])
     for n,force in loads.items():
         for dof,val in enumerate(force,1):
             if abs(val)>1e-12:lines.append(f'{n},{dof},{val:.12g}')

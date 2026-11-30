@@ -18,6 +18,9 @@ from .forces import check_interfaces
 
 
 def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None):
+    connection=model.get('input',{}).get('base',{}).get('connection',{})
+    if all(k in connection and connection[k]==0. for k in ('N','M','V')):
+        raise ValueError('N/M/V nulos: não há caso de carregamento para analisar; nenhum resultado de dimensionamento será gerado.')
     directory=Path(directory).resolve()
     directory.mkdir(parents=True,exist_ok=True)
     executable=Path(executable).resolve()

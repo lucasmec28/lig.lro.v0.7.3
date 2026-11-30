@@ -1,5 +1,16 @@
 # Base W — caminhos de cisalhamento definidos pelo usuário
 
+**Decisão posterior de 30/11/2026 — furo do modelo elástico:** o usuário
+autorizou ajustar o furo à haste somente no modelo elástico, conservando
+o furo real no desenho e nas verificações. Na rota pelos chumbadores,
+a malha ajusta o furo ao diâmetro efetivamente modelado da haste (diâmetro
+de passo no adaptador atual), sem ampliar a própria haste. Os corpos
+continuam independentes, com contato normal sem atrito e abertura possível.
+Não é um vínculo rígido. Na rota por barra, sem contato haste–furo ativo,
+a malha conserva o furo físico. A alteração de rigidez fica declarada
+em `elastic_hole_geometry`; entradas, área líquida resistente e detalhamento
+não recebem o diâmetro fictício. Esta decisão substitui a pendência anterior.
+
 30/11/2026. Esta definição prevalece sobre as hipóteses dos protótipos e
 sobre a pesquisa anterior de implementação reutilizável.
 

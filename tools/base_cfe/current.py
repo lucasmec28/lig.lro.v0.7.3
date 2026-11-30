@@ -14,7 +14,7 @@ from .run import solve
 def fixture(case, path):
     from tools.base_shell.diagnostic import fixture as previous_fixture
     c,_=previous_fixture('stiffened_nmv')
-    actions={'compression':(40000.,0.,0.), 'tension':(-40000.,0.,0.),
+    actions={'unloaded':(0.,0.,0.), 'compression':(40000.,0.,0.), 'tension':(-40000.,0.,0.),
              'nmv':(40000.,3000000.,2000.), 'reversed':(40000.,-3000000.,-2000.)}
     n,m,v=actions[case]
     b=replace(c.base,project='Synthetic current contact diagnostic; not a design example',
@@ -33,7 +33,7 @@ def fixture(case, path):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output-dir',type=Path,required=True)
-    p.add_argument('--case',choices=['compression','tension','nmv','reversed'],required=True)
+    p.add_argument('--case',choices=['unloaded','compression','tension','nmv','reversed'],required=True)
     p.add_argument('--shear-path',choices=['anchor_bearing','shear_lug'],required=True)
     p.add_argument('--mesh-factor',type=float,required=True)
     p.add_argument('--contact-method',choices=['mortar','penalty'],required=True)

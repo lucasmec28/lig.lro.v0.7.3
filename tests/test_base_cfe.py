@@ -17,6 +17,16 @@ from tools.base_cfe.deck import write as write_deck
 from tools.base_cfe import run
 
 
+def test_zero_actions_do_not_launch_a_contact_solver_or_generate_design_results(tmp_path,monkeypatch):
+    def forbidden(*args,**kwargs):
+        raise AssertionError('No external solver should run without actions')
+    monkeypatch.setattr(run.subprocess,'run',forbidden)
+    model={'input':{'base':{'connection':{'N':0.,'M':0.,'V':0.}}}}
+    with pytest.raises(ValueError,match='N/M/V nulos'):
+        run.solve(model,tmp_path,tmp_path/'unused_ccx')
+    assert not (tmp_path/'solver_result.json').exists()
+
+
 def section_model(n,m,v,half=False):
     d,bf,tw,tf,h=300.,200.,10.,15.,1500.
     z=25.+h

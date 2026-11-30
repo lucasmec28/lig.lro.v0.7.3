@@ -9,6 +9,7 @@ from tools.base_cfe.mesh import ContactAssembly,generate
 from tools.base_cfe.current import fixture
 from tools.base_cfe.deck import write
 from tools.base_cfe.contact_patch import make_input
+from lro.base_plate_details import fixed_base_washer_geometry
 
 
 @pytest.mark.parametrize('path',['anchor_bearing','shear_lug'])
@@ -34,6 +35,7 @@ def test_zero_clearance_card_preserves_physical_node_coordinates_and_material():
 def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_path,path):
     pytest.importorskip('gmsh')
     c,a=fixture('nmv',path)
+    before=c.to_dict()
     model=generate(c,a,tmp_path,symmetry_y=True,mesh_factor=3.)
     with pytest.raises(ValueError,match='mortar'):
         write(model,tmp_path)
@@ -41,7 +43,11 @@ def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_p
     assert model['minimum_jacobian']>0
     assert not model['qualified_for_design']
     pairs=model['contact_pairs']
-    assert len([p for p in pairs if p['initial_clearance']==0.])==(2 if path=='anchor_bearing' else 0)
+    assert all(p['initial_clearance'] is None for p in pairs)
+    assert c.to_dict()==before
+    assert model['input']==before and model['assembly']['plate_hole']==22.
+    assert fixed_base_washer_geometry(c.base)['plate_hole']==22.
+    assert model['preparation']['plate_net_plan_area']==pytest.approx(c.L*c.B-c.count*math.pi*22.**2/4)
     assert ('LUG' in model['sets'])==(path=='shear_lug')
     for pair in pairs:
         slave={n for f in model['faces'][pair['slave']] for n in f}
@@ -49,14 +55,26 @@ def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_p
         assert slave and master and not slave&master
     for i in (2,4):
         hole_nodes={n for f in model['faces'].get(f'PLATE_A{i}_HOLE',[]) for n in f}
+        assert hole_nodes
         x,y=c.anchor_coordinates[i-1]
         for n in hole_nodes:
             px,py,pz=model['nodes'][n]
-            assert math.hypot(px-x,py-y)==pytest.approx(11.,abs=1e-6)
+            expected=c.rod_pitch_diameter/2 if path=='anchor_bearing' else a.plate_hole/2
+            assert math.hypot(px-x,py-y)==pytest.approx(expected,abs=1e-6)
+        if path=='anchor_bearing':
+            rod={tuple(model['nodes'][n]) for f in model['faces'][f'A{i}_PLATE_SHAFT'] for n in f}
+            assert {tuple(model['nodes'][n]) for n in hole_nodes}==rod
     text=(tmp_path/'base.inp').read_text()
     assert '*FRICTION' not in text
     assert '*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR\n1000000.0' in text
-    assert ('*CLEARANCE' in text)==(path=='anchor_bearing')
+    assert '*CLEARANCE' not in text
+    assert model['elastic_hole_geometry']['analysis_diameter_mm']==(c.rod_pitch_diameter if path=='anchor_bearing' else 22.)
     # The two lower nuts are real elastic volumes in the half-model.
     assert all(model['sets'][f'A{i}_LOWER_NUT'] for i in (2,4))
     assert 'WASHER' not in ' '.join(n for n in model['sets'] if 'LOWER' in n)
+    if path=='anchor_bearing':
+        legacy={**model,'contact_pairs':[dict(p) for p in pairs]}
+        next(p for p in legacy['contact_pairs'] if p['slave'].endswith('_PLATE_SHAFT'))['initial_clearance']=0.
+        with pytest.raises(ValueError,match='legado foi rejeitado'):
+            write(legacy,tmp_path,contact_method='penalty',normal_penalty=1e6)
+        assert (tmp_path/'base.inp').read_text()==text

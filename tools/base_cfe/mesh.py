@@ -82,7 +82,7 @@ class ContactAssembly(Assembly):
             if isinstance(value,bool) or not isinstance(value,(float,int)) or not math.isfinite(value) or value<=0:
                 raise ValueError('Dimensões da porca inferior devem ser positivas e finitas.')
         if not math.isclose(self.plate_hole,c.plate_hole,abs_tol=1e-8):
-            raise ValueError('Furo da análise deve preservar o furo físico informado.')
+            raise ValueError('O campo de furo físico da montagem deve preservar a entrada original.')
         if not self.plate_hole<self.lower_nut_diameter<=c.anchor_washer_side:
             raise ValueError('A face de apoio da porca inferior deve ultrapassar o furo real e caber no envelope informado.')
         if self.lower_nut_height>c.grout_t:
@@ -118,6 +118,11 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
     current=isinstance(assembly,ContactAssembly)
+    preparation=c.prepare_contact(assembly.shear_path) if current else None
+    # User-authorized elastic idealization. Neither LocalBase nor the
+    # fabrication Assembly.plate_hole is modified or passed back as a design hole.
+    elastic_hole=(preparation['elastic_hole_geometry']['analysis_diameter_mm']
+                  if current else assembly.plate_hole)
     if symmetry_y and not math.isclose(-c.block_ymin,c.block_ymax,rel_tol=1e-12):
         raise ValueError('A simetria exige bloco simétrico em relação ao plano da alma.')
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
@@ -157,7 +162,7 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
             groups[name],_=occ.cut(groups[name],tools)
 
         box('PLATE',-c.L/2,-c.B/2,0,c.L,c.B,c.tp)
-        cut_rods('PLATE',0,c.tp,assembly.plate_hole/2)
+        cut_rods('PLATE',0,c.tp,elastic_hole/2)
         box('FLANGE1',-p.d/2,-p.bf/2,c.tp,p.tf,p.bf,c.column_height)
         box('FLANGE2',p.d/2-p.tf,-p.bf/2,c.tp,p.tf,p.bf,c.column_height)
         box('WEB',-p.d/2+p.tf,-p.tw/2,c.tp,p.d-2*p.tf,p.tw,c.column_height)
@@ -315,10 +320,12 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
                 surf[name+'_LOWER_GROUT']=sorted(surrounding)
                 surf['GROUT_'+name+'_LOWER']=sorted(surrounding)
                 pairs.append((name+'_LOWER_GROUT','GROUT_'+name+'_LOWER',None))
+                surf['PLATE_'+name+'_HOLE']=cylindrical_surfaces('PLATE',x,y,elastic_hole/2,0,c.tp)
                 if assembly.shear_path=='anchor_bearing':
                     surf[name+'_PLATE_SHAFT']=cylindrical_surfaces(name,x,y,rod_r,0,c.tp)
-                    surf['PLATE_'+name+'_HOLE']=cylindrical_surfaces('PLATE',x,y,assembly.plate_hole/2,0,c.tp)
-                    pairs.append((name+'_PLATE_SHAFT','PLATE_'+name+'_HOLE',0.))
+                    # Coincident geometry with independent displacement nodes.
+                    # No CLEARANCE offset, welded washer or rod/plate tie.
+                    pairs.append((name+'_PLATE_SHAFT','PLATE_'+name+'_HOLE',None))
         if not assembly.washer_welded:
             surf['PLATE_TOP']=plane_surfaces('PLATE',2,c.tp)
             if current:
@@ -454,16 +461,21 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         if current:
             model['formulation']='frictionless_leveling_nut_contact_v1'
             model['contact_pairs']=[{'slave':s,'master':m,'initial_clearance':gap} for s,m,gap in pairs]
-            model['preparation']=c.prepare_contact(assembly.shear_path)
+            model['preparation']=preparation
+            model['elastic_hole_geometry']=preparation['elastic_hole_geometry']
             model['idealizations']=['Elastic circular equivalent nuts with explicit bearing dimensions',
                                    'No preload; no bonded shank; frictionless normal contact',
                                    'Anchor tips tied to actual concrete at supplied embedment depth']
             model['contact_validation_pending']=True
-            model['radial_offset_known_limitation']=(assembly.shear_path=='anchor_bearing')
+            model['radial_offset_known_limitation']=False
+            if assembly.shear_path=='anchor_bearing':
+                model['idealizations'].append('User-authorized fitted elastic plate hole; physical hole retained for drawings and resistance checks')
         (directory/'mesh.json').write_text(json.dumps(model,separators=(',',':')))
         return model
     except Exception:
         (directory/'mesh_failure.log').write_text('\n'.join(gmsh.logger.get()))
         gmsh.write(str(directory/'mesh_failure.brep'))
         raise
-    finally:gmsh.finalize()
+    finally:
+        gmsh.logger.stop()
+        gmsh.finalize()

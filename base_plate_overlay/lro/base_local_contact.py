@@ -19,10 +19,11 @@ def prepare_contact(c, shear_path, *, lower_washer=False):
     without a lower washer. This is the default assembly. An explicit
     ``lower_washer=None`` still means unknown, not absent, for other details.
     The path must be selected explicitly: legacy choices are not migrated
-    silently. The hole returned by LocalBase remains the physical hole used
-    by its collision
-    checks. Zero initial contact clearance must not fill that hole with steel
-    or enlarge a pitch-diameter rod to its nominal diameter.
+    silently. LocalBase retains the physical hole for drawings, net areas
+    and collision checks. On 2026-11-30 the user explicitly authorized a
+    fitted hole ONLY in the elastic anchor-bearing mesh, accepting its local
+    stiffness effect. It fits the modeled pitch-diameter rod; the rod itself
+    is not enlarged to its nominal diameter.
     """
     if shear_path not in SHEAR_PATHS:
         raise ValueError('Selecione contato haste–furo ou barra de cisalhamento.')
@@ -39,6 +40,7 @@ def prepare_contact(c, shear_path, *, lower_washer=False):
         raise ValueError('O grout a 45° ultrapassa o bloco informado; não será recortado automaticamente.')
 
     hole = c.plate_hole
+    analysis_hole = c.rod_pitch_diameter if shear_path == 'anchor_bearing' else hole
     pending = []
     if lower_washer is None:
         pending.append('Confirmar se existe arruela entre a porca de nivelamento e a placa.')
@@ -56,14 +58,15 @@ def prepare_contact(c, shear_path, *, lower_washer=False):
             'nominal_diameter': c.db,
             'pitch_diameter': c.rod_pitch_diameter,
             'physical_plate_hole': hole,
+            'elastic_plate_hole': analysis_hole,
             'physical_radial_clearance': (hole-c.db)/2,
             # Diagnostic distance only, not a solver-specific contact offset.
             'pitch_surface_to_hole_distance': (hole-c.rod_pitch_diameter)/2,
-            'analysis_initial_radial_clearance': 0.,
+            'analysis_initial_radial_clearance': 0. if shear_path == 'anchor_bearing' else None,
             'plate_shear_contact_enabled': shear_path == 'anchor_bearing',
         })
     return {
-        'connection_type': 'base_fixed_contact_preparation', 'schema': 1,
+        'connection_type': 'base_fixed_contact_preparation', 'schema': 2,
         'input': c.to_dict(),
         'source': 'Definições do usuário, 30/11/2026; dimensões das entradas preservadas.',
         'shear_path': shear_path,
@@ -81,6 +84,16 @@ def prepare_contact(c, shear_path, *, lower_washer=False):
         },
         'anchors': anchors,
         'plate_net_plan_area': c.L*c.B-c.count*math.pi*hole**2/4,
+        'elastic_plate_net_plan_area': c.L*c.B-c.count*math.pi*analysis_hole**2/4,
+        'elastic_hole_geometry': {
+            'physical_diameter_mm': hole,
+            'analysis_diameter_mm': analysis_hole,
+            'mode': 'fitted_to_modeled_rod' if shear_path == 'anchor_bearing' else 'physical_hole',
+            'rod_diameter_mm': c.rod_pitch_diameter,
+            'source': 'Usuário autorizou furo ajustado somente no modelo elástico, 30/11/2026.',
+            'drawing_and_resistance_use_physical_hole': True,
+            'local_stiffness_changed': shear_path == 'anchor_bearing',
+        },
         'contact_requirements': {
             'plate_grout_normal': 'compression_and_opening',
             'plate_grout_initial_normal_gap': 0.,

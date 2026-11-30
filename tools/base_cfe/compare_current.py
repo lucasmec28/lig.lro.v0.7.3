@@ -5,6 +5,22 @@ from pathlib import Path
 import numpy as np
 
 
+def difference(a,b):
+    """Preserve component changes: a large N must not hide a change in V."""
+    a=np.asarray(a,float);b=np.asarray(b,float)
+    if a.shape!=b.shape or a.ndim<2 or a.size==0 or not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError('Different, empty or nonfinite sampled fields')
+    delta=b-a;scale=max(float(np.max(abs(a))),float(np.max(abs(b))),1e-12)
+    component_scale=np.maximum(np.max(abs(a),axis=0),np.max(abs(b),axis=0))
+    component_delta=np.max(abs(delta),axis=0)
+    percent=np.divide(100*component_delta,component_scale,
+                      out=np.zeros_like(component_scale),where=component_scale>0)
+    return {'first':a.tolist(),'second':b.tolist(),'difference':delta.tolist(),
+            'max_difference_percent_of_largest_component':100*float(np.max(abs(delta)))/scale,
+            'component_max_absolute_difference':component_delta.tolist(),
+            'component_max_difference_percent':percent.tolist()}
+
+
 def compare(first,second,*,study):
     paths=[Path(first),Path(second)]
     models=[json.loads((p/'mesh.json').read_text()) for p in paths]
@@ -12,7 +28,7 @@ def compare(first,second,*,study):
     for p,d in zip(paths,data):
         if d['solver_run']!=json.loads((p/'solver_result.json').read_text()):
             raise ValueError('Local sections do not belong to the current run')
-    for field in ('input','assembly','formulation','symmetry_y','contact_pairs'):
+    for field in ('input','assembly','formulation','symmetry_y','contact_pairs','elastic_hole_geometry'):
         # Pair identities and zero-clearance definitions, not mesh face IDs.
         if models[0].get(field)!=models[1].get(field):
             raise ValueError('Different physical inputs/contact: '+field)
@@ -27,11 +43,6 @@ def compare(first,second,*,study):
     elif study=='penalty':
         if models[0]!=models[1]:raise ValueError('A penalty study must use the identical mesh')
     else:raise ValueError('Choose mesh or penalty study')
-    def difference(a,b):
-        a=np.asarray(a,float);b=np.asarray(b,float)
-        delta=b-a;scale=max(float(np.max(abs(a))),float(np.max(abs(b))),1e-12)
-        return {'first':a.tolist(),'second':b.tolist(),'difference':delta.tolist(),
-                'max_difference_percent_of_largest_component':100*float(np.max(abs(delta)))/scale}
     plate={}
     for field in ('membrane_N_per_mm','moment_Nmm_per_mm'):
         plate[field]=difference([v[field] for v in data[0]['plate']['adaptive']],

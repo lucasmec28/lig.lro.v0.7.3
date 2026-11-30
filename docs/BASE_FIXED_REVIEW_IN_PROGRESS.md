@@ -1,6 +1,21 @@
 # Base W engastada — revisão em andamento
 
-## Estado atual — contatos implementados e diagnósticos, 30/11/2026
+## Atualização prevalente — furo elástico autorizado, 30/11/2026
+
+O usuário autorizou ajustar o furo à haste apenas no modelo elástico,
+preservando o furo real no desenho e nas verificações. Implementado na
+rota pelos chumbadores, com contato normal entre superfícies coincidentes
+e nós separados, sem deslocamento virtual radial. A pergunta anterior
+está resolvida; não pedir novamente essa autorização.
+
+Quatro execuções N/M/V (fatores de malha 3, 2 e 1) e inversão de M/V concluíram
+com equilíbrio e recuperação independente de forças conferidos. A diferença
+local de momento, normalizada pelo maior componente, caiu de 11,002% para
+7,616%. Os componentes isolados ainda variam mais; convergência não concluída.
+Passaram 70 testes. Detalhes em `BASE_FURO_ELASTICO_20261130.md`. Sem alteração do
+Streamlit ou necessidade de reboot. Os registros abaixo são históricos.
+
+## Histórico anterior à autorização — contatos e diagnósticos, 30/11/2026
 
 A montagem com porca inferior direta, grout a 45° e rotas separadas de V
 foi implementada no adaptador sólido. Três casos sintéticos com barra

@@ -1,5 +1,12 @@
 # Base com porca de nivelamento — implementação e resultados
 
+**Atualização posterior:** o usuário autorizou o furo ajustado à haste
+somente no modelo elástico, mantendo o furo real no desenho e verificações.
+A pendência de decisão abaixo está resolvida. O gerador atual usa superfícies
+coincidentes e nós independentes no contato haste–furo, sem deslocamento
+virtual `*CLEARANCE`. Os resultados e limitações numéricas deste documento
+pertencem à montagem anterior; não comprovam a nova geometria elástica.
+
 30/11/2026. **Convergência local não concluída; sem liberação resistente
 ou alteração do Streamlit.** Este registro prevalece sobre as anotações
 anteriores de que havia somente preparação geométrica.

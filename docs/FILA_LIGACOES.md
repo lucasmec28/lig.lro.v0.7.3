@@ -10,10 +10,15 @@ dispendiosas antes de representar o caminho resistente definido.
 **Placa de base W engastada — RETOMADA, NÃO CONCLUÍDA.** Porca inferior,
 grout envolvendo as hastes e contorno externo a 45°, contato haste–furo sem
 folga inicial apenas na análise. Montagem sólida implementada; três
-diagnósticos com barra concluídos, mas convergência ainda pendente
-(variação de 14% nos momentos locais). Contato radial haste–furo rejeitado;
-decisão sobre furo ajustado só no modelo elástico pendente com o usuário.
-Referências: `BASE_CONTATO_ATUAL_20261130.md` e `BASE_CISALHAMENTO_ESCOPO.md`.
+diagnósticos com barra concluídos, mas convergência ainda pendente.
+O usuário autorizou o furo ajustado só no modelo elástico; implementação
+concluída, preservando o furo real no desenho/verificações. Quatro execuções pelos
+chumbadores (incluindo inversão M/V) passaram no equilíbrio e recuperação
+de forças. Variação de momentos normalizada pelo maior componente: 11,002%
+entre malhas 3 e 2; 7,616% entre 2 e 1. Componentes isolados ainda variam mais;
+não declarar convergência completa. Passaram 70 testes de software.
+A pergunta sobre o furo está resolvida.
+Referências: `BASE_FURO_ELASTICO_20261130.md` e `BASE_CISALHAMENTO_ESCOPO.md`.
 Confirmado: porca inferior diretamente na placa, sem arruela inferior;
 grout também em contato direto com a placa. Essa decisão está resolvida.
 

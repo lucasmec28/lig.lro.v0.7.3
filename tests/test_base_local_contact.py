@@ -9,7 +9,7 @@ from test_base_local_geometry import local_case
 from tools.base_cfe.deck import write
 
 
-def test_zero_contact_clearance_does_not_add_steel_or_change_physical_holes():
+def test_fitted_elastic_hole_does_not_change_physical_holes_or_net_areas():
     c = local_case()
     before = c.to_dict()
     spec = c.prepare_contact('anchor_bearing')
@@ -17,6 +17,7 @@ def test_zero_contact_clearance_does_not_add_steel_or_change_physical_holes():
     assert spec['input'] == before
     for anchor in spec['anchors']:
         assert anchor['physical_plate_hole'] == 33.
+        assert anchor['elastic_plate_hole'] == 17.
         assert anchor['physical_radial_clearance'] == pytest.approx(6.975)
         assert anchor['pitch_surface_to_hole_distance'] == pytest.approx(8.)
         assert anchor['analysis_initial_radial_clearance'] == 0.
@@ -24,6 +25,8 @@ def test_zero_contact_clearance_does_not_add_steel_or_change_physical_holes():
         assert anchor['pitch_diameter'] == 17.
     # Physical hole area remains removed even with zero *contact* clearance.
     assert spec['plate_net_plan_area'] == pytest.approx(600*450-8*math.pi*33**2/4)
+    assert spec['elastic_plate_net_plan_area'] == pytest.approx(600*450-8*math.pi*17**2/4)
+    assert spec['elastic_hole_geometry']['mode']=='fitted_to_modeled_rod'
 
 
 def test_grout_slope_is_geometry_not_an_enlarged_plate_bearing_area():

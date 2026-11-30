@@ -10,8 +10,15 @@ fabricação. `ContactAssembly`/`current.py` agora implementam sólidos e contat
 da montagem. A rota por barra concluiu três diagnósticos, mas a diferença
 local de momentos de 14% ainda impede declarar convergência. O deslocamento
 virtual radial haste–furo foi rejeitado por pressões artificiais e erro de
-momento. A decisão sobre furo ajustado apenas no modelo elástico está pendente.
-Comandos, resultados e limites em `docs/BASE_CONTATO_ATUAL_20261130.md`.
+momento. Posteriormente, o usuário autorizou furo ajustado somente no modelo
+elástico. O gerador atual ajusta-o à haste modelada na rota pelos chumbadores,
+mantendo furo físico nas entradas e áreas líquidas. O contato tem nós
+independentes e dispensa `*CLEARANCE`. Resultados anteriores não qualificam
+essa nova geometria; a aprovação resistente continua pendente. Quatro execuções
+com furo elástico ajustado concluíram e passaram nas conferências de equilíbrio
+e recuperação de forças; a convergência dos componentes locais segue pendente.
+Resultados atuais em `docs/BASE_FURO_ELASTICO_20261130.md`; histórico em
+`docs/BASE_CONTATO_ATUAL_20261130.md`.
 Os casos históricos abaixo não qualificam a montagem atual. A preparação
 isolada continua rejeitada como entrada do solver: não é uma malha.
 
