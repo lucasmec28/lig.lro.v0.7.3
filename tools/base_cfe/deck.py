@@ -193,6 +193,11 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
                   '*NODE PRINT,NSET=FIXED,TOTALS=YES,FREQUENCY=999','RF',
                   '*EL PRINT,ELSET=ALL_ELEMENTS,FREQUENCY=999','S',
                   '*CONTACT FILE,FREQUENCY=999','CDIS,CSTR'])
+    if current and contact_method=='penalty':
+        # CCX 2.24 prints integrated slave force and moment about the global
+        # origin for face-to-face penalty contact (manual, *CONTACT PRINT).
+        for pair in model['contact_pairs']:
+            lines.extend([f"*CONTACT PRINT,SLAVE={pair['slave']},MASTER={pair['master']},FREQUENCY=999",'CF'])
     for name in [*(n+'_BOTTOM' for n in anchors),'PLATE_BOTTOM','COLUMN_TOP']:
         lines.extend([f'*SECTION PRINT,SURFACE={name},NAME={name},FREQUENCYF=999','SOF'])
     lines.append('*END STEP')

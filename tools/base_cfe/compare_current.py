@@ -47,6 +47,28 @@ def compare(first,second,*,study):
     for field in ('membrane_N_per_mm','moment_Nmm_per_mm'):
         plate[field]=difference([v[field] for v in data[0]['plate']['adaptive']],
                                 [v[field] for v in data[1]['plate']['adaptive']])
+    # Track a physical location as well as a change in the envelope. Peaks
+    # moving between stations can otherwise look like a converged envelope.
+    stations=data[0]['sampling']['plate_points_mm']
+    for field,report in plate.items():
+        a=np.asarray(report['first']);b=np.asarray(report['second'])
+        report['component_stations']={}
+        for label,(i,j) in {'xx':(0,0),'xy':(0,1),'yy':(1,1)}.items():
+            old=a[:,i,j];new=b[:,i,j]
+            location=int(np.argmax(abs(new-old)))
+            report['component_stations'][label]={
+                'largest_change_xy_mm':stations[location], 'first_at_location':float(old[location]),
+                'second_at_location':float(new[location]),
+                'first_peak_xy_mm':stations[int(np.argmax(abs(old)))],
+                'second_peak_xy_mm':stations[int(np.argmax(abs(new)))]}
+    principal=[]
+    for item in data:
+        pts=item['plate']['adaptive']
+        if [[p['x_mm'],p['y_mm']] for p in pts]!=stations:
+            raise ValueError('Plate result rows are not aligned with the sampling grid.')
+        point=max(pts,key=lambda p:p['max_abs_principal_moment_Nmm_per_mm'])
+        principal.append({k:point[k] for k in ('x_mm','y_mm','principal_moments_Nmm_per_mm',
+                                                'max_abs_principal_moment_Nmm_per_mm')})
     rods={}
     for name in data[0]['rods']:
         rods[name]={field:difference([v[field] for v in data[0]['rods'][name]['24']],
@@ -65,7 +87,7 @@ def compare(first,second,*,study):
         quadrature.append(q)
     return {'study':study,'qualified_for_design':False,'convergence_accepted':False,
             'note':'Observed numerical differences only. No acceptance tolerance or design qualification is inferred.',
-            'runs':runs,'sampling':data[0]['sampling'],'plate':plate,'rods':rods,
+            'runs':runs,'sampling':data[0]['sampling'],'plate':plate,'sampled_principal_moment_envelopes':principal,'rods':rods,
             'quadrature_comparisons':quadrature,
             'nodal_contact':[d['nodal_contact'] for d in data]}
 

@@ -78,3 +78,20 @@ def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_p
         with pytest.raises(ValueError,match='legado foi rejeitado'):
             write(legacy,tmp_path,contact_method='penalty',normal_penalty=1e6)
         assert (tmp_path/'base.inp').read_text()==text
+
+
+def test_pair_reader_requires_all_finite_final_pairs_once(tmp_path):
+    from tools.base_cfe.contact_actions import read_pairs
+    import numpy as np
+    def record(time,values):
+        return (f' statistics for slave set PLATE_BOTTOM, master set GROUT_TOP and time {time}\n\n'
+                ' total surface force (fx,fy,fz) and moment about the origin (mx,my,mz)\n\n'+values+'\n')
+    pair=('PLATE_BOTTOM','GROUT_TOP')
+    p=tmp_path/'model.dat'
+    final=record('1.0000000E+00','1 2 3 -4 5 6')
+    p.write_text(record('.25','0 0 0 0 0 0')+final)
+    np.testing.assert_allclose(read_pairs(p,[pair])[pair],[1,2,3,-4,5,6])
+    for malformed in (final+final,record('1','1 2 3 nan 5 6'),record('.75','1 2 3 4 5 6')):
+        p.write_text(malformed)
+        with pytest.raises(ValueError):
+            read_pairs(p,[pair])

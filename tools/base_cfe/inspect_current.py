@@ -9,7 +9,7 @@ from .plate import PlateField,ElasticSteelField,thickness_resultants,adaptive_th
 from .sections import circular_section
 
 
-def inspect(directory,sampling):
+def verified_run(directory):
     directory=Path(directory)
     run=json.loads((directory/'solver_result.json').read_text())
     if not all(run.get(k) for k in ('completed','numerically_equilibrated','force_recovery_checked')):
@@ -22,6 +22,12 @@ def inspect(directory,sampling):
     model=json.loads((directory/'mesh.json').read_text())
     if run.get('model_sha256') and sha256(json.dumps(model,sort_keys=True,separators=(',',':')).encode()).hexdigest()!=run['model_sha256']:
         raise ValueError('Changed model manifest')
+    return run, model
+
+
+def inspect(directory,sampling,*,output=None):
+    directory=Path(directory)
+    run, model=verified_run(directory)
     result={'qualified_for_design':False,'sampling':sampling,'solver_run':run,
             'model_hash_verified':bool(run.get('model_sha256')),
             'plate':{},'rods':{},'field_reconstruction':{}}
@@ -53,7 +59,8 @@ def inspect(directory,sampling):
                             'maximum_CPRESS_MPa':max(r[3] for r in rows),
                             'note':'Averaged nodal output; neither a pointwise bound nor a resistance check.'}
     result['note']='Compare identical physical points and cuts; a sampled maximum is not a global maximum. Rod tip reactions are not local rod section forces.'
-    (directory/'local_sections.json').write_text(json.dumps(result,indent=2))
+    target=Path(output) if output is not None else directory/'local_sections.json'
+    target.write_text(json.dumps(result,indent=2,allow_nan=False))
     return result
 
 
@@ -61,7 +68,8 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--directory',type=Path,required=True)
     p.add_argument('--sampling',type=Path,required=True)
+    p.add_argument('--output',type=Path,help='Use a separate file for an additional physical sampling grid.')
     args=p.parse_args()
-    result=inspect(args.directory,json.loads(args.sampling.read_text()))
+    result=inspect(args.directory,json.loads(args.sampling.read_text()),output=args.output)
     print(json.dumps({'field_reconstruction':result['field_reconstruction'],
                       'nodal_contact':result['nodal_contact']},indent=2))
