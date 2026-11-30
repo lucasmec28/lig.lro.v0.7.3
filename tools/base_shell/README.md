@@ -2,7 +2,17 @@
 
 Autorizado pelo usuário em 28/11/2026. **Fora do pacote Streamlit; sem aprovação
 resistente.** O objetivo é obter solicitações confiáveis para as verificações
-dos componentes. Não se iniciou outra ligação da fila.
+dos componentes.
+
+## Escopo vigente e pausa — 30/11/2026
+
+O usuário definiu V pelos chumbadores por contato haste–furo, sem arruelas
+soldadas, ou por barra de cisalhamento, sem crédito ao atrito placa–apoio.
+Ver [definição de escopo](../../docs/BASE_CISALHAMENTO_ESCOPO.md).
+As opções históricas de aderência/atrito e arruelas soldadas descritas
+abaixo não representam essa definição. Este código não foi adaptado nesta
+correção; não usar seus casos históricos para aprovar o escopo vigente.
+A base permanece pausada e a end plate de momento é a etapa corrente.
 
 ## Implementação
 

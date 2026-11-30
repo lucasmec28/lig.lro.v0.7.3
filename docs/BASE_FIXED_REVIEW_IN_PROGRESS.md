@@ -1,5 +1,19 @@
 # Base W engastada — revisão em andamento
 
+## Correção de escopo — cisalhamento sem contribuição do atrito, 30/11/2026
+
+O usuário definiu somente duas opções: chumbadores por contato das hastes
+nos furos da placa, sem arruelas soldadas, ou barra de cisalhamento.
+A especificação prevalente está em `BASE_CISALHAMENTO_ESCOPO.md`.
+
+Os casos históricos com atrito/aderência e arruelas vinculadas à placa não
+representam essas opções e não podem qualificá-las. Não basta zerar o
+coeficiente de atrito: o protótipo com conectores axiais ainda precisa de
+um caminho de V correspondente à opção escolhida. A ausência de atrito em
+um código externo não é limitação para o escopo corrigido. Nesta etapa
+houve somente correção documental, sem novas simulações ou alteração do
+motor; mantida a pausa da base e a revisão da end plate de momento.
+
 ## Estado atual — pausada por orientação do usuário, 30/11/2026
 
 O usuário solicitou pesquisar implementações Python e referências Ansys ou

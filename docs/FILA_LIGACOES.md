@@ -18,6 +18,10 @@ base com seis nervuras e esforços locais. Fontes e limites em
 `BASE_REUSO_PESQUISA_20261130.md`. Não iniciar novas simulações por inércia;
 o motor permanece fora do pacote Streamlit. Faltam a qualificação da
 distribuição local e a integração resistente, interface e exportações.
+Escopo corrigido pelo usuário em 30/11: V pelos chumbadores por contato
+haste–furo, sem arruelas soldadas, ou pela barra de cisalhamento. Sem
+contribuição do atrito placa–apoio. Definição prevalente em
+`BASE_CISALHAMENTO_ESCOPO.md`; os casos históricos abaixo não a qualificam.
 Em 29/11, o desenvolvimento foi retomado: montagem esparsa otimizada,
 comparador de malhas e estimativa inicial por campo concluído implementados;
 49 testes numéricos passaram. Apoios de 20 e 10 mm reproduziram os valores
