@@ -37,14 +37,14 @@ def fixture(case):
     return c,Assembly(33.,20.55,300.,12.,True,0.,180.,140.)
 
 
-def evaluate(system,groups,meta):
+def evaluate(system,groups,meta,initial_full=None):
     if meta['shear_model']=='ideal_sticking':
         result=system.solve_sticking(groups['PLATE']['nodes'],meta['plate_mid_z_mm'])
     elif meta['shear_model']=='coulomb_penalty':
         from .friction import solve_coulomb
         result=solve_coulomb(system,groups['PLATE']['nodes'],meta['plate_mid_z_mm'],
                              mu=meta['friction_coefficient'],tangent_ratio=meta['tangent_penalty_ratio'],
-                             increments=meta['load_increments'])
+                             increments=meta['load_increments'],initial_full=initial_full)
     else:result=system.solve()
     f=-np.array(result['spring_force_on_shell'])
     springs=system.Bfull.T@(-f)
@@ -112,7 +112,10 @@ def main():
     ap.add_argument('--load-increments',type=int,default=4)
     ap.add_argument('--step-time-limit',type=float,default=120.,help='Diagnostic wall-time budget per numerical solve, seconds')
     ap.add_argument('--reuse-linear',action='store_true',help='Reuse LU as a checked GMRES preconditioner')
+    ap.add_argument('--initial-run',type=Path,help='Completed matching shell/support run used only as a displacement guess')
     args=ap.parse_args()
+    if args.initial_run is not None and args.initial_run.resolve()==args.output_dir.resolve():
+        raise ValueError('Initial-run source and output directory must differ; source files were preserved')
     out=args.output_dir;out.mkdir(parents=True,exist_ok=True)
     for name in ('result.json','model.json','fields.npz','plate_gauss.json','rib_actions.json','progress.json'):(out/name).unlink(missing_ok=True)
     root=Path(__file__).resolve().parents[2];started=time.perf_counter()
@@ -151,12 +154,18 @@ def main():
         meta['step_time_limit_seconds']=args.step_time_limit
         system.reuse_linear=args.reuse_linear
         meta['reuse_linear_factorization']=args.reuse_linear
+        initial_full=None
+        if args.initial_run is not None:
+            if meta['shear_model']!='coulomb_penalty' or args.foundation!='coupled':
+                raise ValueError('Initial-run transfer requires coupled Coulomb contact')
+            from .initial_field import transfer_initial_field
+            initial_full,meta['initial_field']=transfer_initial_field(args.initial_run,system,meta)
         system.trace=lambda state:(out/'progress.json').write_text(json.dumps(state))
         model={'nodes':[p.tolist() for p in system.nodes],'elements':system.elements,'groups':groups,
                'constraints':system.constraints,'fixed':sorted(system.fixed),'input':meta}
         (out/'model.json').write_text(json.dumps(model,separators=(',',':')))
         try:
-            result,actions=evaluate(system,groups,meta)
+            result,actions=evaluate(system,groups,meta,initial_full=initial_full)
             from .recovery import gauss_fields,rib_boundaries
             from lro.base_stiffeners import ribs
             (out/'plate_gauss.json').write_text(json.dumps(gauss_fields(system,{'PLATE'}),separators=(',',':')))
@@ -165,6 +174,7 @@ def main():
             result['model_sha256']=hashlib.sha256((out/'model.json').read_bytes()).hexdigest()
             np.savez_compressed(out/'fields.npz',displacements=system.displacements,
                                 **{name:v.reshape(-1,6) for name,v in actions.items()})
+            result['fields_sha256']=hashlib.sha256((out/'fields.npz').read_bytes()).hexdigest()
         except Exception as e:
             result={'completed':False,'qualified_for_design':False,'error':str(e),'input':meta,
                     'wall_seconds':time.perf_counter()-started,

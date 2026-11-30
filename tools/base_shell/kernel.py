@@ -41,6 +41,30 @@ def skew(r):
     return np.array([[0.,-z,y],[z,0.,-x],[-y,x,0.]])
 
 
+def assemble_terms(terms, nd):
+    """Assemble element matrices without Python objects for every coefficient.
+
+    Keep the original element/DOF ordering and duplicate summation. Explicit
+    zeros are omitted only after assembly; no small coefficient is truncated.
+    This matters for the refined Hex8 support, which has millions of entries.
+    """
+    terms=list(terms)
+    count=sum(len(dofs)**2 for dofs,_ in terms)
+    index_type=np.int32 if max(nd,count)<=np.iinfo(np.int32).max else np.int64
+    rows=np.empty(count,dtype=index_type);cols=np.empty(count,dtype=index_type)
+    values=np.empty(count,dtype=float);start=0
+    for dofs,matrix in terms:
+        dofs=np.asarray(dofs);n=len(dofs);stop=start+n*n
+        if matrix.shape!=(n,n):raise ValueError('Element matrix/DOF size mismatch')
+        rows[start:stop]=np.repeat(dofs,n)
+        cols[start:stop]=np.tile(dofs,n)
+        values[start:stop]=matrix.ravel()
+        start=stop
+    assembled=coo_matrix((values,(rows,cols)),shape=(nd,nd)).tocsr()
+    assembled.eliminate_zeros()
+    return assembled
+
+
 @lru_cache(maxsize=16384)
 def element_matrices(relative, t, E, nu, drilling='compatible_spin',drill_ratio=.001):
     xyz=np.asarray(relative).reshape(4,3)
@@ -158,22 +182,17 @@ class ShellSystem:
         return coo_matrix((vals,(rows,cols)),shape=(nd,len(free))).tocsr()
 
     def assemble(self):
-        nd=6*len(self.nodes);rows=[];cols=[];vals=[];drills=[];self.element_cache=[]
+        nd=6*len(self.nodes);self.element_cache=[]
         for ids,t,group in self.elements:
             xyz=np.array([self.nodes[i] for i in ids])
             relative=tuple(np.round((xyz-xyz[0]).ravel(),10))
             k,kd=element_matrices(relative,t,self.E,self.nu,self.drilling,self.drill_ratio)
             dofs=np.array([6*i+j for i in ids for j in range(6)])
-            rows.extend(np.repeat(dofs,24));cols.extend(np.tile(dofs,24))
-            vals.extend(k.ravel());drills.extend(kd.ravel())
             self.element_cache.append((dofs,k,kd))
-        self.Kfull=coo_matrix((vals,(rows,cols)),shape=(nd,nd)).tocsr()
-        self.Dfull=coo_matrix((drills,(rows,cols)),shape=(nd,nd)).tocsr()
+        self.Kfull=assemble_terms(((dofs,k) for dofs,k,_ in self.element_cache),nd)
+        self.Dfull=assemble_terms(((dofs,kd) for dofs,_,kd in self.element_cache),nd)
         if self.matrix_terms:
-            rr=[];cc=[];vv=[]
-            for dofs,k in self.matrix_terms:
-                rr.extend(np.repeat(dofs,len(dofs)));cc.extend(np.tile(dofs,len(dofs)));vv.extend(k.ravel())
-            self.Kfull+=coo_matrix((vv,(rr,cc)),shape=(nd,nd)).tocsr()
+            self.Kfull+=assemble_terms(self.matrix_terms,nd)
         self.T=self.transformation()
         self.K=(self.T.T@self.Kfull@self.T).tocsr()
         f=np.zeros(nd)

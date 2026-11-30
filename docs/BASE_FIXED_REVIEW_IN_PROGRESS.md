@@ -1,5 +1,69 @@
 # Base W engastada — revisão em andamento
 
+## Continuação — refinamento do apoio e retomada numérica, 29/11/2026
+
+Retomada no ramo `codex/w-splice-biaxial-r01`, a partir de `27058dc`.
+O domínio da emenda N/M forte/V e a ordem das famílias foram preservados.
+Esta etapa mantém o trabalho na distribuição local da base W engastada.
+
+Implementações concluídas:
+- Montagem esparsa em arrays, mantendo a soma de contribuições e sem truncar
+  coeficientes pequenos. Um teste isolado com 3.500 matrizes de 24 DOFs
+  reduziu o pico de memória do processo de 389.196 para 151.728 KiB.
+  Tempos isolados: 1,024 s e 0,038 s. Esses números não representam o tempo
+  do cálculo completo nem o desempenho do Streamlit.
+- `mesh_study.py`: comparação rastreável de execuções concluídas, com ações
+  individuais dos chumbadores e cortes da placa. Cargas, materiais, geometria
+  e contato diferentes são rejeitados. Não escolhe automaticamente malha,
+  tolerância de convergência ou esforço resistente.
+- `--initial-run`: estimativa de deslocamentos de um cálculo concluído,
+  com a mesma malha de aço e interpolação trilinear do apoio. Não importa
+  forças nem história de atrito; cada incremento reequilibra desde história
+  nula. Os arquivos da origem são protegidos contra sobrescrita.
+- Hash do campo de deslocamentos nas novas saídas. O leitor rejeita campos
+  trocados e resultados incompletos; a ausência desse hash nas saídas antigas
+  fica identificada.
+
+**49 testes passaram** na suíte de cascas, sólidos e novas funcionalidades.
+Incluem campo afim Hex8, transferência sem extrapolação, soma independente
+de matrizes, comparação com seção analítica e reinicialização perturbada com
+deslizamento parcial. São testes numéricos, não aprovação resistente.
+
+O caso sintético NMV, cascas de 6 mm, reproduziu os resultados anteriores:
+
+| Malha do apoio | Tração média/barra | Compressão média/barra | Vz em x=45 mm | My em x=45 mm |
+|---|---:|---:|---:|---:|
+| 20 mm | 4,1616 kN | 1,7569 kN | 11,7048 kN | -147,7796 kN.mm |
+| 10 mm | 4,1228 kN | 1,7257 kN | 15,7008 kN | -155,1635 kN.mm |
+
+O caso de 10 mm repetido a partir de seu próprio campo concluído retornou
+as mesmas forças, com diferença inferior a 1e-9 N, e equilíbrio em todos os
+quatro incrementos. Os 4,94 s dessa repetição utilizam uma solução já pronta;
+não são tempo de solução de um novo projeto ou de uma nova malha.
+
+A tentativa com apoio de 5 mm (131.721 DOFs no preditor) não produziu
+resultado completo; a sessão devolveu código 137 ao solicitar interrupção.
+A causa desse retorno não foi isolada. O início a frio de 7,5 mm foi
+interrompido intencionalmente para examinar a estimativa transferida.
+Com essa estimativa, o caso de 7,5 mm chegou à iteração 9 do primeiro
+incremento de 25%, com resíduo relativo 1,6871, muito acima de 1e-8.
+A execução foi interrompida externamente após exceder o orçamento de 600 s.
+O limite interno é conferido entre iterações e não interrompe uma operação
+linear em curso. Nenhuma dessas tentativas foi aceita como solução.
+
+Assim, a transferência está testada em campos analíticos, atrito com
+deslizamento parcial e repetição da base na mesma malha; a convergência
+da base com apoio refinado de 7,5/5 mm **não foi demonstrada**. O próximo
+trabalho permanece no custo/robustez da solução esparsa e no refinamento
+local, antes da integração resistente. Não acrescentar novas verificações
+ou iniciar outra família para contornar essa pendência.
+
+O refinamento segue necessário: a variação das forças dos chumbadores abaixo
+de 2% não elimina a diferença local de cortante na placa. A comparação com
+o sólido e os ensaios externos ainda não foi qualificada. Nenhuma resistência
+nova foi liberada, nem outra família iniciada. O pacote Streamlit permanece
+inalterado. Registro: `BASE_SHELL_MESH_STUDY_20261129.json`.
+
 ## Continuação — atrito e esforços locais, 28/11/2026
 
 Implementado contato local de Coulomb com aderência elástica, deslizamento,

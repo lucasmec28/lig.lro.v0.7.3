@@ -21,6 +21,8 @@ def load_shell(directory):
     model_path=directory/'model.json'
     if hashlib.sha256(model_path.read_bytes()).hexdigest()!=result['model_sha256']:
         raise ValueError('Shell result/model mismatch')
+    if 'fields_sha256' in result and hashlib.sha256((directory/'fields.npz').read_bytes()).hexdigest()!=result['fields_sha256']:
+        raise ValueError('Shell result/displacement field mismatch')
     model=json.loads(model_path.read_text());local=model['input']['fixture']['local']
     s=ShellSystem(local['steel_E'],local['steel_nu'])
     s.nodes=[np.array(p) for p in model['nodes']]

@@ -48,6 +48,17 @@ dos componentes. Não se iniciou outra ligação da fila.
   da matriz corrente e refatora quando necessário; não afrouxa o equilíbrio.
   Fatorações, iterações e tempos ficam registrados. A opção permanece
   explícita e não altera materiais, contato, vínculos ou ações.
+- Montagem esparsa em arrays numéricos pré-alocados, sem criar um objeto
+  Python por coeficiente. A ordem dos elementos e a soma de contribuições
+  são preservadas. Somente zeros exatos são eliminados; não se truncam
+  pequenos coeficientes nem se altera a matriz física.
+- Opção `--initial-run`: transfere deslocamentos de um caso concluído como
+  estimativa inicial. Exige a mesma malha de aço, geometria, materiais,
+  ações e parâmetros de contato. Permite refinar somente o apoio Hex8,
+  interpolando suas translações com funções trilineares e sem extrapolar.
+  As forças e a história de deslizamento não são transferidas. A história
+  começa em zero e todos os incrementos precisam satisfazer novamente as
+  equações de equilíbrio. A estimativa não substitui a solução.
 - Recuperação das forças das restrições, ações por componente e esforços
   de membrana, flexão e cisalhamento nos pontos de Gauss, sem suavização
   entre chapas. O nó comum entre duas soldas permanece identificado;
@@ -128,6 +139,46 @@ Os cortes acima pertencem ao caso sintético compacto. Não são posições de
 verificação automaticamente atribuídas a uma base de projeto. O registro
 `docs/BASE_SHELL_CONTACT_VALIDATION_20261128.json` guarda a continuação dos
 diagnósticos de contato e cortes; o registro histórico anterior é preservado.
+
+## Continuação de malha e retomada numérica — 29/11/2026
+
+Para usar os deslocamentos de um caso já concluído no refinamento do apoio,
+acrescentar `--initial-run /caminho/apoio_anterior` ao comando de diagnóstico.
+O campo usado, o modelo e o resultado de origem recebem hashes no novo
+`model.json`. Nas novas saídas, `fields.npz` também tem hash registrado em
+`result.json`; uma troca do campo é rejeitada pelo leitor. Resultados antigos
+continuam legíveis, com a ausência dessa conferência explicitamente indicada
+na comparação. Não são promovidos a resultados resistentes qualificados.
+
+`mesh_study.py` compara somente execuções concluídas e equilibradas. Registra
+as quatro forças individualmente, esforços de membrana/cortante/momento nos
+cortes declarados, comprimentos materiais dos cortes, áreas discretizadas,
+versões, hashes e diferenças sucessivas. Rejeita mudanças nos dados físicos
+ou parâmetros de contato. Não escolhe uma malha aceitável, não extrapola
+esforços e não aplica uma tolerância resistente implícita.
+
+```bash
+python -m tools.base_shell.mesh_study \
+  --runs /caminho/apoio20 /caminho/apoio10 /caminho/apoio7p5 \
+  --cuts-x -45 0 45 --output /caminho/estudo.json
+python -m pytest -q tests/test_base_shell.py tests/test_base_shell_mesh_study.py
+```
+
+Os testes novos incluem soma independente de matrizes com DOFs coincidentes,
+campo afim tridimensional no Hex8, rejeição de extrapolação e célula ausente,
+comparação de cortes com solução analítica, rejeição de casos incompletos ou
+campos trocados e reinicialização do Coulomb com deslizamento parcial e uma
+estimativa deliberadamente perturbada. A mesma história incremental é
+recuperada após reequilibrar. Isso valida funcionalidades numéricas, não a
+resistência de uma base.
+
+Na continuação de 29/11, apoios de 20/10 mm concluíram; o de 7,5 mm com
+estimativa transferida não convergiu no orçamento de 600 s e foi interrompido
+sem saída aceita. A tentativa de 5 mm também não produziu solução completa.
+Portanto, ainda não se demonstrou que a opção de transferência resolve o
+refinamento dessa base. O limite interno de tempo é checado entre iterações;
+uma fatoração em curso pode ultrapassá-lo e exigir interrupção externa.
+Detalhes e falhas permanecem em `docs/BASE_SHELL_MESH_STUDY_20261129.json`.
 
 ## Limites para liberar no app
 

@@ -55,11 +55,13 @@ def contact_operator(system,bed_nodes,offset_z):
 
 
 def solve_coulomb(system,bed_nodes,offset_z,*,mu,tangent_ratio,increments=4,
-                  max_iterations=60,tolerance=1e-8):
+                  max_iterations=60,tolerance=1e-8,initial_full=None):
     """Proportional static loading, starting from stress-free, zero-gap contact.
 
     mu and tangent/normal penalty ratio MUST be explicit. No coefficient or
     shear path is inferred from project data. Final forces require all steps.
+    An optional full-load displacement guess is scaled to the first increment;
+    friction history starts at zero and every increment still equilibrates.
     """
     if not np.isfinite([mu,tangent_ratio]).all() or mu<=0 or tangent_ratio<=0:
         raise ValueError('Explicit positive friction/penalty parameters required')
@@ -68,27 +70,32 @@ def solve_coulomb(system,bed_nodes,offset_z,*,mu,tangent_ratio,increments=4,
     start=time.perf_counter();loads=dict(system.loads)
     # A normal predictor with temporary in-plane gauges initializes contact.
     # Its reactions are never accepted as the friction solution.
-    system.loads={d:f/increments for d,f in loads.items()}
-    original_constraints={d:dict(row) for d,row in system.constraints.items()}
-    try:
-        system.solve()
-        # One no-slip predictor removes the arbitrary in-plane gauge motion.
-        # Its shear reactions are discarded; the Coulomb solve below must
-        # independently satisfy the local limit and full free equilibrium.
-        gaps,_,_=system.law(system.u)
-        allowed=set(bed_nodes)
-        contact=[int(s.name[3:]) for i,s in enumerate(system.springs)
-                 if s.name.upper().startswith('BED') and int(s.name[3:]) in allowed and gaps[i]<0.]
-        if len(contact)<3:raise RuntimeError('Insufficient compression contact for selected friction path')
-        system.fixed-=system.gauge_fixed
-        previous=system.U.copy()
-        for node in contact:system.tangent_support(node,offset_z)
-        system.solve(initial_full=previous)
-    finally:
-        system.loads=loads
-        system.constraints=original_constraints
-        system.tangent_constraints=set();system.ground_constraints=set()
-    initial=system.U.copy()
+    if initial_full is None:
+        system.loads={d:f/increments for d,f in loads.items()}
+        original_constraints={d:dict(row) for d,row in system.constraints.items()}
+        try:
+            system.solve()
+            # One no-slip predictor removes the arbitrary in-plane gauge motion.
+            # Its reactions are discarded before the independent Coulomb solve.
+            gaps,_,_=system.law(system.u)
+            allowed=set(bed_nodes)
+            contact=[int(s.name[3:]) for i,s in enumerate(system.springs)
+                     if s.name.upper().startswith('BED') and int(s.name[3:]) in allowed and gaps[i]<0.]
+            if len(contact)<3:raise RuntimeError('Insufficient compression contact for selected friction path')
+            system.fixed-=system.gauge_fixed
+            previous=system.U.copy()
+            for node in contact:system.tangent_support(node,offset_z)
+            system.solve(initial_full=previous)
+        finally:
+            system.loads=loads
+            system.constraints=original_constraints
+            system.tangent_constraints=set();system.ground_constraints=set()
+        initial=system.U.copy()
+    else:
+        initial=np.asarray(initial_full,dtype=float)
+        if initial.shape!=(6*len(system.nodes),) or not np.isfinite(initial).all():
+            raise ValueError('Invalid full-load displacement guess')
+        initial=initial.copy()/increments
     system.fixed-=system.gauge_fixed
     system.assemble();assembly=time.perf_counter()-start
     independent=[d for d in range(len(initial)) if d not in system.constraints and d not in system.fixed]
@@ -155,6 +162,7 @@ def solve_coulomb(system,bed_nodes,offset_z,*,mu,tangent_ratio,increments=4,
     result=system.finish_solution(u,assembly,start,history,extra_internal=extra)
     if linear is not None:result['linear_solver_statistics']=linear.statistics
     result['friction']={'model':'incremental_coulomb_penalty','coefficient':mu,
+                        'initialization':'displacement_guess' if initial_full is not None else 'normal_and_sticking_predictors',
                         'tangent_normal_penalty_ratio':tangent_ratio,'increments':increments,
                         'load_steps':step_history,'closed_points':int(closed.sum()),
                         'sliding_points':int(sliding.sum()),

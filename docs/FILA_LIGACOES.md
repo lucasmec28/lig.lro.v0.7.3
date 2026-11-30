@@ -1,6 +1,6 @@
 # Fila de revisão — Ligações LRO
 
-Atualizada em 28/11/2026 conforme as últimas orientações do usuário. Trabalhar em uma
+Atualizada em 29/11/2026 conforme as últimas orientações do usuário. Trabalhar em uma
 ligação por vez e concluir antes de iniciar a seguinte.
 
 ## Etapa corrente
@@ -8,6 +8,12 @@ ligação por vez e concluir antes de iniciar a seguinte.
 Placa de base W engastada: concluir o motor local já autorizado, a distribuição
 dos esforços e a integração às verificações, interface e exportações.
 O motor permanece em desenvolvimento, fora do pacote Streamlit.
+Em 29/11, o desenvolvimento foi retomado: montagem esparsa otimizada,
+comparador de malhas e estimativa inicial por campo concluído implementados;
+49 testes numéricos passaram. Apoios de 20 e 10 mm reproduziram os valores
+anteriores e confirmaram a sensibilidade dos esforços locais. A base não
+está concluída nem liberada. Registro desta etapa:
+`BASE_SHELL_MESH_STUDY_20261129.json`.
 Em 28/11, o contato de Coulomb superou o ciclo da aderência rígida no
 caso NMV com seis nervuras; 41 testes passaram. Cascas de 10/6/4 mm
 concluíram com apoio de 20 mm. Entre 6 e 4 mm, as forças médias das barras

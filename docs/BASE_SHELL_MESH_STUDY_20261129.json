@@ -1,0 +1,885 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "27058dcdf9505367d469550837be9c3e2da47c3b",
+  "qualified_for_design": false,
+  "scope": "Existing synthetic base W NMV case; no new structural checks or production deployment",
+  "tests": {
+    "passed": 49,
+    "files": [
+      "tests/test_base_shell.py",
+      "tests/test_base_shell_mesh_study.py",
+      "tests/test_base_cfe.py",
+      "tests/test_base_cfe_forces.py",
+      "tests/test_base_cfe_plate.py",
+      "tests/test_base_cfe_results.py"
+    ]
+  },
+  "isolated_assembly_measurement": [
+    {
+      "mode": "old",
+      "seconds": 1.0239600349999591,
+      "max_rss_kib": 389196,
+      "sum": 104160.0,
+      "nnz": 472941
+    },
+    {
+      "mode": "new",
+      "seconds": 0.03795968899999025,
+      "max_rss_kib": 151728,
+      "sum": 104160.0,
+      "nnz": 472941
+    }
+  ],
+  "assembly_measurement_note": "3500 dense 24-DOF numerical matrices with overlapping DOFs. Whole subprocess peak RSS, including imports. Not full-base or Streamlit performance.",
+  "mesh_comparison": {
+    "qualified_for_design": false,
+    "convergence_tolerance": null,
+    "accepted_mesh": null,
+    "note": "Successive differences only; no automatic convergence or resistance approval.",
+    "unchanged_inputs": {
+      "type": "development_shell_components",
+      "qualified_for_design": false,
+      "bed_stiffness_N_mm3": null,
+      "anchor_length_mm": 129.0,
+      "anchor_sense": "both",
+      "shear_model": "coulomb_penalty",
+      "plate_mid_z_mm": 12.5,
+      "reference_actions": {
+        "N_N": 40000.0,
+        "M_Nmm": 3000000.0,
+        "V_N": 2000.0
+      },
+      "limitations": [
+        "Contact formulation and friction parameters must be explicitly recorded in the diagnostic",
+        "Welded washer overlap tied; axial force distributed over nut bearing patch",
+        "Elastic shells; no plastic redistribution, local stability or resistance qualification",
+        "Pynite drilling stabilization separately quantified",
+        "Axial rods follow deforming embedment; rod bending and shear omitted",
+        "Hex8 support has no shank bores; the solid comparison contains those voids"
+      ],
+      "foundation": {
+        "model": "coupled_elastic_hex8",
+        "contact_penalty_factor": 1000.0,
+        "contact_penalty_N_mm3": 3300000.0,
+        "reference": "DG1 Appendix D supplied elastic block geometry/restraints",
+        "anchor_bottom": "vertical displacement averaged over pitch-diameter circular end",
+        "rod_shear_and_bending_included": false,
+        "qualified_for_design": false
+      },
+      "case": "stiffened_nmv",
+      "fixture": {
+        "connection_type": "base_fixed_local_cfe",
+        "schema": 1,
+        "base": {
+          "schema_version": 2,
+          "app_version": "0.9.44-beam-on-beam-partial-dev",
+          "connection_type": "base_plate_fixed",
+          "connection": {
+            "column": {
+              "name": "Synthetic compact I",
+              "family": "Soldado",
+              "mass": 1.0,
+              "d": 80.0,
+              "bf": 60.0,
+              "tw": 10.0,
+              "tf": 10.0,
+              "clear": 60.0,
+              "area": 1800.0,
+              "source": "Se\u00e7\u00e3o informada pelo usu\u00e1rio"
+            },
+            "project": "Synthetic shell diagnostic only",
+            "plate_steel": "ASTM A36",
+            "tp": 25.0,
+            "db": 19.05,
+            "a1": 40.0,
+            "a2": 180.0,
+            "external_anchor_count": 4,
+            "fck": 30.0,
+            "grout_fck": 60.0,
+            "grout_t": 10.0,
+            "N": 40000.0,
+            "M": 3000000.0,
+            "V": 2000.0,
+            "shear_path": "friction",
+            "external_shear_rd": 0.0,
+            "external_shear_ref": "",
+            "notes": "",
+            "lug_bh": 100.0,
+            "lug_bv": 100.0,
+            "lug_t": 19.05,
+            "lug_steel": "ASTM A36",
+            "external_shape": "other",
+            "anchor_shear_rd": 0.0,
+            "anchor_shear_ref": "",
+            "anchor_shear_confirmation": "",
+            "anchor_shear_model": "external",
+            "anchor_washer_t": 8.0,
+            "anchor_washer_side": 40.0,
+            "base_fixity": "fixed",
+            "anchor_type": "unspecified",
+            "cone_model": "off",
+            "cone_subset_envelope": false,
+            "hef": 80.0,
+            "anchor_projection_above_plate": 0.0,
+            "block_xmin": -100.0,
+            "block_xmax": 100.0,
+            "block_ymin": -90.0,
+            "block_ymax": 90.0,
+            "block_h": 120.0,
+            "anchor_head_width": 65.0,
+            "anchor_head_length": 65.0,
+            "anchor_head_t": 30.0,
+            "anchor_bearing_t": 10.0,
+            "anchor_nut_t": 12.0,
+            "anchor_bottom_cover": 50.0,
+            "anchor_head_hole": 22.0,
+            "anchor_nut_bearing_area": 300.0,
+            "anchor_detail_ref": "",
+            "anchor_detail_confirmed": false,
+            "weld_web_type": "unspecified",
+            "weld_flange_type": "unspecified",
+            "weld_web_measure": "leg",
+            "weld_flange_measure": "leg",
+            "weld_web_size": 6.0,
+            "weld_flange_size": 6.0,
+            "stiffener_detail": "both",
+            "stiffener_length": 60.0,
+            "stiffener_height": 40.0,
+            "stiffener_t": 12.5,
+            "stiffener_flat": 20.0,
+            "flange_stiffener_t": 12.5,
+            "flange_stiffener_height": 40.0,
+            "flange_stiffener_flat": 20.0,
+            "active_key": {
+              "method": "active_plate_strips_v1",
+              "orientation": "normal_x",
+              "continuous": false,
+              "concrete_filled": false,
+              "contact_full_depth": true,
+              "H": 100.0,
+              "b": 240.0,
+              "t": 25.0,
+              "secondary_length": 200.0,
+              "secondary_t": 10.0,
+              "cross_exclusion_positive": 20.0,
+              "cross_exclusion_negative": 20.0,
+              "d": 200.0,
+              "bf": 200.0,
+              "tw": 10.0,
+              "tf": 25.0,
+              "product": "rolled",
+              "radius": null,
+              "junction_exclusion": 30.0,
+              "geometry_ref": "",
+              "steel": "ASTM A36",
+              "sharing": "unknown_envelope",
+              "alpha_min": 0.0,
+              "alpha_max": 1.0,
+              "share_ref": "",
+              "share_signs": "both",
+              "contact_intervals": {},
+              "weld_geometry": {}
+            },
+            "upper_washer": {
+              "model": "off",
+              "layout": "unspecified",
+              "leg": 0.0,
+              "steel": "unspecified",
+              "process": "unspecified",
+              "base_hole": 0.0,
+              "centered": false
+            },
+            "single_key_weld": {
+              "model": "off",
+              "weld_type": "fillet",
+              "layout": "two_equal_continuous",
+              "measure": "leg",
+              "size": 8.0,
+              "real_length": 100.0,
+              "effective_length": 100.0,
+              "process": "smaw_e7018",
+              "single_pass_confirmed": false,
+              "execution_ref": "",
+              "detail_confirmed": false,
+              "qualification_signature": ""
+            },
+            "single_key_concrete": {
+              "model": "off",
+              "rod_restraint": "unknown",
+              "restraint_ref": "",
+              "filled_detail_ref": "",
+              "filled_detail_confirmed": false,
+              "vent_detail_ref": "",
+              "vents_confirmed": false,
+              "force_model_ref": "",
+              "force_model_confirmed": false,
+              "compression_policy": "no_gain",
+              "qualification_signature": ""
+            },
+            "concrete_components": {
+              "model": "off",
+              "bearing_area": 0.0,
+              "bearing_area_ref": "",
+              "bearing_confirmation": "",
+              "mechanical_resistance": 0.0,
+              "mechanical_ref": "",
+              "distribution_ref": "",
+              "distribution_confirmation": "",
+              "force_a1": 0.0,
+              "force_a2": 0.0,
+              "force_a3": 0.0,
+              "force_a4": 0.0,
+              "parallel_model": "pending",
+              "optional_envelope": false,
+              "area_tension": 0.0,
+              "area_shear": 0.0,
+              "steel_area_ref": "",
+              "ductile": false,
+              "ductility_ref": ""
+            },
+            "column_weld": {
+              "model": "off",
+              "column_steel": "unspecified",
+              "process": "unspecified",
+              "web_length": 0.0,
+              "procedure_ref": "",
+              "detail_confirmed": false,
+              "cjp_detail": "unspecified",
+              "cjp_charpy_confirmed": false,
+              "base_charpy_confirmed": false,
+              "inspection_ref": "",
+              "flange_length": 0.0,
+              "flange_effective_length": 0.0,
+              "web_effective_length": 0.0,
+              "qualification_method": "unspecified",
+              "transfer_ref": "",
+              "allocation_basis": "",
+              "effective_length_basis": "",
+              "execution_ref": "",
+              "qualification_signature": "",
+              "normal_transfer": "welded",
+              "bearing_area": 0.0,
+              "bearing_ref": "",
+              "bearing_basis": ""
+            },
+            "direct_shear": {
+              "model": "off",
+              "material_name": "",
+              "material_basis": "unspecified",
+              "material_specification": "",
+              "material_reference": "",
+              "material_quality_reference": "",
+              "material_protocol": "",
+              "ductility_reference": "",
+              "certification_reference": "",
+              "supplementary_application_accepted": false,
+              "fy": 0.0,
+              "fu": 0.0,
+              "thread_area": 0.0,
+              "thread_standard": "metric",
+              "thread_tpi": 0.0,
+              "thread_area_source": "documented",
+              "thread_manufacture": "unspecified",
+              "thread_compliance": "unspecified",
+              "thread_reference": "",
+              "hole_diameter": 0.0,
+              "hole_kind": "unspecified",
+              "hole_basis": "en_normal_nominal",
+              "normal_hole_tolerance_verified": false,
+              "execution_reference": "",
+              "grout_complete": false,
+              "grout_cured": false,
+              "no_free_standoff": false,
+              "grout_reference": "",
+              "service_slip_requirement": "ordinary_bearing",
+              "service_total_limit": 0.0,
+              "plate_transfer_complete": false,
+              "plate_transfer_reference": "",
+              "static_loading": false,
+              "torsion_z": 0.0
+            }
+          },
+          "fixed_assumptions": [
+            "Refer\u00eancia de c\u00e1lculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos sim\u00e9tricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2\u22121)a2+2a1; ambas as dist\u00e2ncias entre mesa, linha de chumbadores e borda valem a1.",
+            "A\u00e7\u00f5es est\u00e1ticas j\u00e1 majoradas na face superior da placa de base: N positivo \u00e9 compress\u00e3o e N negativo \u00e9 tra\u00e7\u00e3o; M atua em torno do eixo de maior in\u00e9rcia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem tor\u00e7\u00e3o nem flex\u00e3o biaxial.",
+            "A\u00e7o dos chumbadores ASTM A36, fy=250 MPa e fu=400 MPa, barras redondas rosqueadas e porcas hexagonais pesadas. Calcula-se a ruptura \u00e0 tra\u00e7\u00e3o do a\u00e7o; na rota nativa de arruelas soldadas, tamb\u00e9m o cortante com a tra\u00e7\u00e3o individual simult\u00e2nea. Arruelas especiais em a\u00e7o fy=345 MPa.",
+            "\u03b3a1=1,10, \u03b3a2=1,35 e \u03b3c=1,40; combina\u00e7\u00f5es usuais de c\u00e1lculo. N\u00e3o se aplicam fatores adicionais \u00e0s a\u00e7\u00f5es informadas.",
+            "Concreto de densidade normal, com resist\u00eancia caracter\u00edstica aos 28 dias e 20\u2264fck\u226450 MPa. N\u00e3o se verifica transfer\u00eancia antes de atingir essa resist\u00eancia.",
+            "Press\u00e3o de contato conforme NBR 6.6.5 com A2/A1=1. N\u00e3o se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resist\u00eancia caracter\u00edstica de pelo menos 2fck.",
+            "A placa e o pilar s\u00e3o ligados por soldas a dimensionar. A an\u00e1lise n\u00e3o demonstra a rigidez rotacional nem classifica a base como r\u00f3tula ou engaste.",
+            "Cone de tra\u00e7\u00e3o pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado \u00edntegro. Arrancamento, ruptura lateral, cortante/intera\u00e7\u00e3o no concreto, comportamento local da cabe\u00e7a/porca/chapa e bloco armado continuam a verificar separadamente. ACI \u00e9 base complementar distinta dos coeficientes NBR.",
+            "Sem cr\u00e9dito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resist\u00eancia documentada n\u00e3o \u00e9 somada ao atrito.",
+            "N\u00e3o se atribui resist\u00eancia nativa a bases enrijecidas, tubulares, embutidas, chumbadores qu\u00edmicos/p\u00f3s-instalados ou ganchos J, fadiga, sismo, a\u00e7\u00f5es c\u00edclicas, inc\u00eandio ou transfer\u00eancia antes da cura do graute. Os enrijecedores, quando especificados, t\u00eam geometria representada; resultados da chapa sem enrijecedores s\u00e3o uma refer\u00eancia, sem comprovar a distribui\u00e7\u00e3o real.",
+            "O graute desce da face inferior da placa com saia a 45\u00b0: proje\u00e7\u00e3o inferior (L+2en)\u00d7(B+2en). Essa \u00e1rea geom\u00e9trica n\u00e3o substitui B\u00d7lc do contato nem L\u00d7B do limite de atrito."
+          ]
+        },
+        "local": {
+          "plate_length": 180.0,
+          "plate_width": 140.0,
+          "anchor_layout": "external",
+          "external_per_row": 2,
+          "external_offset": 65.0,
+          "external_pitch": 60.0,
+          "internal_rows": 2,
+          "internal_pitch": 160.0,
+          "internal_gauge": 130.0,
+          "rod_pitch_diameter": 17.0,
+          "steel_E": 200000.0,
+          "steel_nu": 0.3,
+          "concrete_E": 27000.0,
+          "concrete_nu": 0.2,
+          "grout_E": 33000.0,
+          "grout_nu": 0.2,
+          "mesh_size": 40.0,
+          "convergence_percent": 5.0
+        }
+      },
+      "assembly": {
+        "plate_hole": 33.0,
+        "washer_hole": 20.55,
+        "nut_bearing_area": 300.0,
+        "nut_height": 12.0,
+        "washer_welded": true,
+        "washer_friction": 0.0,
+        "grout_length": 180.0,
+        "grout_width": 140.0
+      },
+      "friction_coefficient": 0.45,
+      "tangent_penalty_ratio": 0.001,
+      "load_increments": 4,
+      "foundation_reference": "DG1 elastic continuum, coupled to shells",
+      "Aeff_assumed_for_diagnostic_mm2": null,
+      "Aeff_is_actual_compressed_area": false,
+      "bed_multiplier": 1.0
+    },
+    "runs": [
+      {
+        "directory": "/workspace/scratch/a8727313e684/diag-support20",
+        "shell_mesh_mm": 6.0,
+        "foundation_mesh_mm": 20.0,
+        "nodes": 5962,
+        "elements": 4504,
+        "anchors_force_on_shell_N": {
+          "A1": -4161.1289525442635,
+          "A2": -4162.0208708480595,
+          "A3": 1755.8784259183462,
+          "A4": 1758.0115434737295
+        },
+        "sections": [
+          {
+            "force_N": [
+              -2207.0730736499386,
+              38.67798736144131,
+              5098.4466886665805
+            ],
+            "moment_Nmm": [
+              -8436.068405727437,
+              78116.19184608622,
+              8033.519777796773
+            ],
+            "origin_mm": [
+              -45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": -45.0,
+            "length_mm": 140.00000000000006,
+            "elements": 40,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              4692.536130222784,
+              -4.493721956491721,
+              -9032.968299304752
+            ],
+            "moment_Nmm": [
+              -1701.1853465218771,
+              -108792.4709955648,
+              2024.5226649547171
+            ],
+            "origin_mm": [
+              0.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 0.0,
+            "length_mm": 140.0,
+            "elements": 32,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              6026.27984039888,
+              142.85805814703627,
+              11704.82247493407
+            ],
+            "moment_Nmm": [
+              -13252.77920819612,
+              -147779.6130965127,
+              270.96895576921935
+            ],
+            "origin_mm": [
+              45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 45.0,
+            "length_mm": 140.0,
+            "elements": 42,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          }
+        ],
+        "bed_compression_N": 44809.25985400121,
+        "physical_balance_residual": [
+          -3.196873876731843e-10,
+          -5.74041258971647e-10,
+          9.167706593871117e-10,
+          -1.5668019841541536e-06,
+          -1.009088009595871e-06,
+          2.627278945510625e-07
+        ],
+        "wall_seconds": 43.02259103699993,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.5.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "field_integrity_checked": false,
+        "input_sha256": {
+          "model.json": "7135122c7eca7f913f9d762e0c9fa6212f3743cc561fc6c1e6ff2686ab628a85",
+          "result.json": "e598f822f6ea0984957f3ae932bc8e6004706f7dfd01767cf9f65007f43e4e0a",
+          "fields.npz": "cee56f0273e46834a83875411a76f09d93487a455731aa0e7da505bc5b9ac52b"
+        }
+      },
+      {
+        "directory": "/workspace/scratch/a8727313e684/diag-support10",
+        "shell_mesh_mm": 6.0,
+        "foundation_mesh_mm": 10.0,
+        "nodes": 10514,
+        "elements": 4504,
+        "anchors_force_on_shell_N": {
+          "A1": -4121.43535051884,
+          "A2": -4124.250698933523,
+          "A3": 1724.839732398008,
+          "A4": 1726.5388943595729
+        },
+        "sections": [
+          {
+            "force_N": [
+              -2176.8963389800006,
+              37.294010615198744,
+              5046.775706412339
+            ],
+            "moment_Nmm": [
+              -8323.552894393943,
+              77610.78670585724,
+              8004.612194924148
+            ],
+            "origin_mm": [
+              -45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": -45.0,
+            "length_mm": 140.00000000000006,
+            "elements": 40,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              4730.416952198398,
+              -4.954209744050076,
+              -9085.537687227294
+            ],
+            "moment_Nmm": [
+              -2023.466459522455,
+              -111678.26898147789,
+              2373.986415339069
+            ],
+            "origin_mm": [
+              0.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 0.0,
+            "length_mm": 140.0,
+            "elements": 32,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          },
+          {
+            "force_N": [
+              4974.950811718341,
+              43.34858154667142,
+              15700.840971124773
+            ],
+            "moment_Nmm": [
+              -4384.4264290522715,
+              -155163.5416584882,
+              1438.6591861329275
+            ],
+            "origin_mm": [
+              45.0,
+              0.0,
+              12.5
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "offset_mm": 45.0,
+            "length_mm": 140.0,
+            "elements": 42,
+            "quadrature_order": 4,
+            "qualified_for_design": false
+          }
+        ],
+        "bed_compression_N": 44794.3074226918,
+        "physical_balance_residual": [
+          -2.921979103120975e-09,
+          -3.063487241661278e-10,
+          -1.9354047253727913e-09,
+          -1.7269909449169063e-06,
+          -1.0943040251731873e-06,
+          2.7630267140921205e-07
+        ],
+        "wall_seconds": 255.41275668100002,
+        "versions": {
+          "PyniteFEA": "3.2.0",
+          "numpy": "2.5.5",
+          "scipy": "1.17.0",
+          "gmsh": "4.15.2"
+        },
+        "bearing_patches": [
+          {
+            "id": "A1",
+            "sampled_area_mm2": 304.80681117892993,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A2",
+            "sampled_area_mm2": 304.8068111788475,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A3",
+            "sampled_area_mm2": 304.80681117884774,
+            "target_area_mm2": 300.0
+          },
+          {
+            "id": "A4",
+            "sampled_area_mm2": 304.8068111789303,
+            "target_area_mm2": 300.0
+          }
+        ],
+        "meshed_bed_area_mm2": 21834.804931256785,
+        "field_integrity_checked": false,
+        "input_sha256": {
+          "model.json": "b651e7ad8a0534fc8ac401485b036c78a2e50be8c272b07908f0d585edf500bb",
+          "result.json": "bf496306860e419156468aee4b00c47fa1c57422abe8751d2bace51b8eecebd7",
+          "fields.npz": "816667069b943ca6a21b3b5bf1d651d36865c30ed89dc52b814d662b331f27a7"
+        },
+        "change_from_previous": {
+          "anchors": {
+            "A1": {
+              "absolute_change": [
+                39.69360202542339
+              ],
+              "relative_change_percent": [
+                0.9539142496690303
+              ]
+            },
+            "A2": {
+              "absolute_change": [
+                37.77017191453615
+              ],
+              "relative_change_percent": [
+                0.9074959757912037
+              ]
+            },
+            "A3": {
+              "absolute_change": [
+                -31.038693520338256
+              ],
+              "relative_change_percent": [
+                -1.7677017418848138
+              ]
+            },
+            "A4": {
+              "absolute_change": [
+                -31.47264911415664
+              ],
+              "relative_change_percent": [
+                -1.7902413229874758
+              ]
+            }
+          },
+          "sections": [
+            {
+              "offset_mm": -45.0,
+              "force_N": {
+                "absolute_change": [
+                  30.176734669938014,
+                  -1.383976746242567,
+                  -51.67098225424161
+                ],
+                "relative_change_percent": [
+                  1.3672739262789046,
+                  -3.578202591850151,
+                  -1.0134651867421085
+                ]
+              },
+              "moment_Nmm": {
+                "absolute_change": [
+                  112.51551133349494,
+                  -505.40514022897696,
+                  -28.907582872625426
+                ],
+                "relative_change_percent": [
+                  1.3337434681907703,
+                  -0.6469915241449379,
+                  -0.35983707854334124
+                ]
+              }
+            },
+            {
+              "offset_mm": 0.0,
+              "force_N": {
+                "absolute_change": [
+                  37.8808219756138,
+                  -0.46048778755835507,
+                  -52.569387922541864
+                ],
+                "relative_change_percent": [
+                  0.8072569059540807,
+                  -10.24735824816943,
+                  -0.5819724611076961
+                ]
+              },
+              "moment_Nmm": {
+                "absolute_change": [
+                  -322.28111300057776,
+                  -2885.7979859130864,
+                  349.4637503843519
+                ],
+                "relative_change_percent": [
+                  -18.944503234729293,
+                  -2.652571413724699,
+                  17.26153806196921
+                ]
+              }
+            },
+            {
+              "offset_mm": 45.0,
+              "force_N": {
+                "absolute_change": [
+                  -1051.3290286805386,
+                  -99.50947660036485,
+                  3996.0184961907034
+                ],
+                "relative_change_percent": [
+                  -17.44573860697035,
+                  -69.65618733102545,
+                  34.13993253420285
+                ]
+              },
+              "moment_Nmm": {
+                "absolute_change": [
+                  8868.352779143848,
+                  -7383.928561975481,
+                  1167.6902303637082
+                ],
+                "relative_change_percent": [
+                  66.91692844063422,
+                  -4.996581333010491,
+                  430.93136889017444
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "same_mesh_replay": {
+    "anchor_max_absolute_difference_N": 9.094947017729282e-13,
+    "wall_seconds": 4.94466439100006,
+    "friction": {
+      "model": "incremental_coulomb_penalty",
+      "coefficient": 0.45,
+      "initialization": "displacement_guess",
+      "tangent_normal_penalty_ratio": 0.001,
+      "increments": 4,
+      "load_steps": [
+        {
+          "load_fraction": 0.25,
+          "iterations": 1,
+          "relative_residual": 2.0239119269405247e-13,
+          "closed_points": 290,
+          "sliding_points": 183
+        },
+        {
+          "load_fraction": 0.5,
+          "iterations": 1,
+          "relative_residual": 2.0239119269405247e-13,
+          "closed_points": 290,
+          "sliding_points": 183
+        },
+        {
+          "load_fraction": 0.75,
+          "iterations": 1,
+          "relative_residual": 2.2513021570426365e-13,
+          "closed_points": 290,
+          "sliding_points": 183
+        },
+        {
+          "load_fraction": 1.0,
+          "iterations": 1,
+          "relative_residual": 2.0239119269405247e-13,
+          "closed_points": 290,
+          "sliding_points": 183
+        }
+      ],
+      "closed_points": 290,
+      "sliding_points": 183,
+      "maximum_elastic_slip_mm": 0.0019463174282171763,
+      "maximum_plastic_slip_mm": 0.004816610459014207,
+      "maximum_limit_excess_N": 1.4210854715202004e-14,
+      "qualified_for_design": false
+    },
+    "linear_solver_statistics": {
+      "factorizations": 0,
+      "preconditioned_solves": 0,
+      "gmres_iterations": 0,
+      "seconds": 0.0
+    },
+    "physical_balance_residual": [
+      -2.9212969820946455e-09,
+      -3.0680347151701426e-10,
+      -1.928128767758608e-09,
+      -1.726887717268255e-06,
+      -1.0933727025985718e-06,
+      2.7630267140921205e-07
+    ],
+    "fields_sha256": "ecf10c29228b8100402cb9024c6d6c3566552ab0e9e6d28dc5ef22413b29cd5a",
+    "note": "Uses an already completed solution of the identical mesh. This is not a new-project solution time."
+  },
+  "incomplete_runs": [
+    {
+      "directory": "diag-support5",
+      "exit_code": 137,
+      "completed": false,
+      "qualified_for_design": false,
+      "note": "No completed result. Exit 137 returned when interruption was requested; underlying cause not established.",
+      "last_progress": {
+        "iteration": 0,
+        "relative_residual": 1.0,
+        "active_springs": 1109,
+        "solve_seconds": 4.259347369000011,
+        "contact_iteration": 0,
+        "independent_dofs": 131721
+      }
+    },
+    {
+      "directory": "diag-support7p5",
+      "exit_code": 130,
+      "completed": false,
+      "qualified_for_design": false,
+      "note": "Cold-start attempt intentionally interrupted before completion to try the transferred initial field.",
+      "last_progress": {
+        "iteration": 1,
+        "relative_residual": 0.10880584117288798,
+        "active_springs": 646,
+        "solve_seconds": 125.59734888100002,
+        "contact_iteration": 0,
+        "independent_dofs": 63051
+      }
+    },
+    {
+      "directory": "diag-support7p5-warm",
+      "exit_code": 130,
+      "completed": false,
+      "qualified_for_design": false,
+      "note": "Interrupted externally after exceeding the 600 s load-step budget. Internal time check runs between iterations; no partial force accepted.",
+      "last_progress": {
+        "load_fraction": 0.25,
+        "iteration": 9,
+        "relative_residual": 1.6870949334429304,
+        "closed_points": 309,
+        "sliding_points": 119,
+        "solve_seconds": 503.41533126699994
+      },
+      "declared_step_budget_s": 600.0
+    }
+  ],
+  "limitations": [
+    "No accepted 7.5 or 5 mm support solution; local-force mesh convergence remains unresolved.",
+    "Transfer initialization verified analytically and by same-mesh replay, not qualified for the refined full base.",
+    "No new resistance checks, external experimental qualification, Streamlit package change, or next connection family."
+  ],
+  "source_sha256": {
+    "tools/base_shell/kernel.py": "0cf517c24fb9756f00d6199ffa66c91334a1286fb1168c5cbf1f8cfd1df02853",
+    "tools/base_shell/friction.py": "b7ec0b112912653b95ed4bd2cf1003e35d36ba64be2b2cb9d1992fd95df46a71",
+    "tools/base_shell/diagnostic.py": "a0ffe683012a94ec93f58ef905abd9593b9e15a0159285a3c212919a117b3680",
+    "tools/base_shell/compare_sections.py": "fdca5f9b3410288880ce3e4b0676321f05972762e0ecd24e6c7671d34d071f03",
+    "tools/base_shell/initial_field.py": "9f180fca9446484fd68e6e09bb7c53bfd54c78b7e399bb0e809ca66867bd8dba",
+    "tools/base_shell/mesh_study.py": "f74c726b862d50c912f322b89ad4db89d62811d916e85992078572eea7010285",
+    "tests/test_base_shell.py": "c834dd769c9c482f9d7297973ecf0fd1fbf10e6ccfe1770fdbaf4e7cebd06c3a",
+    "tests/test_base_shell_mesh_study.py": "4aa67fbdb3a84b6333b64345af93fe73c10b7052f3a77596d755afcce339be00"
+  }
+}

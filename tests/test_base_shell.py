@@ -282,3 +282,31 @@ def test_reused_linear_factor_solves_current_unsymmetric_system():
         assert actual==pytest.approx(u,rel=1e-10,abs=1e-12)
     assert solver.statistics['factorizations']==1
     assert solver.statistics['preconditioned_solves']==3
+
+
+def test_coulomb_displacement_guess_reequilibrates_and_resets_history():
+    from tools.base_shell.friction import solve_coulomb
+    def fixture():
+        s,n=panel(4,2);areas={}
+        for ids,_,_ in s.elements:
+            for N,a,_ in quadrature(np.array([s.nodes[i] for i in ids])):
+                for i,w in zip(ids,N):areas[i]=areas.get(i,0.)+a*w
+        s.fixed.update((0,1,6*n[4,0]+1));s.gauge_fixed=s.fixed.copy()
+        for i,a in areas.items():
+            pressure=.2+7.6*s.nodes[i][0]/100.
+            s.spring(f'BED{i}',{6*i+2:1.},300*a,'compression',a)
+            s.force(i,(.5*a,0.,-pressure*a,0.,0.,0.))
+        return s,list(areas)
+    cold,nodes=fixture()
+    a=solve_coulomb(cold,nodes,0.,mu=.45,tangent_ratio=1.,increments=4)
+    assert a['friction']['sliding_points']>0
+    warm,nodes=fixture()
+    guess=cold.U*1.12  # Deliberately incorrect; it cannot be accepted as output.
+    b=solve_coulomb(warm,nodes,0.,mu=.45,tangent_ratio=1.,increments=4,initial_full=guess)
+    assert warm.U==pytest.approx(cold.U,rel=1e-6,abs=1e-9)
+    assert warm.friction_forces==pytest.approx(cold.friction_forces,rel=1e-6,abs=1e-7)
+    assert warm.friction_plastic_slip==pytest.approx(cold.friction_plastic_slip,rel=1e-6,abs=1e-9)
+    assert b['friction']['initialization']=='displacement_guess'
+    assert len(b['friction']['load_steps'])==4
+    assert all(row['relative_residual']<=1e-8 for row in b['friction']['load_steps'])
+    assert warm.resultant(warm.Ffull+warm.Bfull.T@warm.spring_actions+warm.tangent_actions+warm.drill_actions)==pytest.approx(np.zeros(6),abs=1e-6)
