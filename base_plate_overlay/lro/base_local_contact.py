@@ -47,7 +47,7 @@ def prepare_contact(c, shear_path, *, lower_washer=False):
         pending.append('Informar dimensões e referência da arruela inferior.')
     pending.extend([
         'Conferir a referência do furo físico para o diâmetro e detalhe selecionados.',
-        'Implementar e validar a montagem de contato antes de executar a convergência.',
+        'Concluir a validação do solver de contato e a convergência local antes de liberar o dimensionamento.',
     ])
     anchors = []
     for i, (x, y) in enumerate(c.anchor_coordinates, 1):

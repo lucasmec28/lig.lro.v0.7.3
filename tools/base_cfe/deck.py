@@ -1,4 +1,4 @@
-"""CalculiX 2.24 deck, true mortar contact and consistent section loading."""
+"""CalculiX 2.24 explicit contact formulations and consistent section loading."""
 from pathlib import Path
 import math
 import numpy as np
@@ -57,13 +57,26 @@ def section_loads(model):
                   'loaded_area':integrated_area,'top_moment':my}
 
 
-def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
+def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None):
     if model.get('connection_type')=='base_fixed_contact_preparation':
         raise ValueError('A montagem com porca de nivelamento e contato haste–furo ainda não está implementada neste solver histórico.')
+    current=model.get('formulation')=='frictionless_leveling_nut_contact_v1'
+    if model.get('formulation') is not None and not current:
+        raise ValueError('Formulação de contato desconhecida.')
     if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'):
         raise ValueError('Solver linear não reconhecido pelo adaptador.')
     if contact_method not in ('mortar','penalty'):
         raise ValueError('Método de contato não reconhecido pelo adaptador.')
+    if normal_penalty is not None and (isinstance(normal_penalty,bool) or not math.isfinite(normal_penalty) or normal_penalty<=0):
+        raise ValueError('Rigidez numérica normal deve ser positiva e finita, em N/mm³.')
+    if normal_penalty is not None and contact_method!='penalty':
+        raise ValueError('Rigidez de penalização exige contato por penalização.')
+    if not current and normal_penalty is not None:
+        raise ValueError('A rigidez explícita pertence ao adaptador atual; não será ignorada pelo modelo histórico.')
+    if current and contact_method=='penalty' and normal_penalty is None:
+        raise ValueError('A montagem atual exige rigidez de penalização explícita.')
+    if current and contact_method=='mortar':
+        raise ValueError('mortar incompatível com as interseções de contato desta montagem; use penalização explícita.')
     if contact_method=='mortar' and linear_solver!='SPOOLES':
         raise ValueError('Este adaptador usa SPOOLES com mortar; variantes iterativas não foram validadas.')
     contact_type='MORTAR' if contact_method=='mortar' else 'SURFACE TO SURFACE'
@@ -120,15 +133,42 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
         for i in range(0,len(sym),16):lines.append(','.join(map(str,sym[i:i+16])))
         lines.extend(['*BOUNDARY','SYMMETRY,2,2'])
     for name in anchors:
-        lines.extend([f'*TIE,NAME={name}_ANCHORAGE,ADJUST=NO',f'{name}_BOTTOM,{name}_CONCRETE'])
-    lines.extend(['*CONTACT PAIR,INTERACTION=PLATE_GROUT,TYPE='+contact_type,
-                  'PLATE_BOTTOM,GROUT_TOP','*SURFACE INTERACTION,NAME=PLATE_GROUT'])
+        if current:
+            # These faces were imprinted together and have coincident nodes.
+            # Exact one-to-one equations avoid projection/interpolation at
+            # the declared anchorage plane. Use face-to-face penalty contact:
+            # mortar rejects these MPCs at quadratic contact edge nodes.
+            bottom={n for f in model['faces'][name+'_BOTTOM'] for n in f}
+            concrete={tuple(np.round(nodes[n],8)):n for f in model['faces'][name+'_CONCRETE'] for n in f}
+            for n in sorted(bottom):
+                other=concrete.get(tuple(np.round(nodes[n],8)))
+                if other is None:raise ValueError('Ancoragem atual exige nós coincidentes, sem projeção automática.')
+                for dof in (1,2,3):
+                    lines.extend(['*EQUATION','2',f'{n},{dof},1.,{other},{dof},-1.'])
+        else:lines.extend([f'*TIE,NAME={name}_ANCHORAGE,ADJUST=NO',f'{name}_BOTTOM,{name}_CONCRETE'])
+    if current:
+        if a['washer_welded'] or a['washer_friction']!=0 or a['shear_path'] not in ('anchor_bearing','shear_lug'):
+            raise ValueError('Montagem atual incompatível com o caminho de cisalhamento declarado.')
+        for i,pair in enumerate(model['contact_pairs'],1):
+            slave,master=pair['slave'],pair['master']
+            if not model['faces'].get(slave) or not model['faces'].get(master):
+                raise ValueError('Par de contato vazio ou ausente.')
+            lines.extend([f'*CONTACT PAIR,INTERACTION=CONTACT_{i},TYPE='+contact_type,
+                          f'{slave},{master}',f'*SURFACE INTERACTION,NAME=CONTACT_{i}'])
+            if contact_method=='penalty':
+                lines.extend(['*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR',str(normal_penalty)])
+            if pair['initial_clearance'] is not None:
+                if pair['initial_clearance']!=0.:raise ValueError('Somente folga inicial zero foi definida para haste–furo.')
+                lines.append(f'*CLEARANCE,MASTER={master},SLAVE={slave},VALUE=0.')
+    else:
+        lines.extend(['*CONTACT PAIR,INTERACTION=PLATE_GROUT,TYPE='+contact_type,
+                      'PLATE_BOTTOM,GROUT_TOP','*SURFACE INTERACTION,NAME=PLATE_GROUT'])
     # No behavior card for mortar: exact normal hard contact. CCX's HARD
     # penalty alternative is an approximation with its documented stiffness
     # default; its penetration must be checked, not relabeled as exact contact.
-    if contact_method=='penalty':lines.append('*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=HARD')
-    lines.extend(['*FRICTION','0.45'])
-    if not a['washer_welded']:
+    if not current and contact_method=='penalty':lines.append('*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=HARD')
+    if not current:lines.extend(['*FRICTION','0.45'])
+    if not current and not a['washer_welded']:
         lines.extend(['*CONTACT PAIR,INTERACTION=WASHER_PLATE,TYPE='+contact_type,
                       'WASHERS_BOTTOM,PLATE_TOP'])
         lines.append('*SURFACE INTERACTION,NAME=WASHER_PLATE')
@@ -139,7 +179,14 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
     # 5d loading segment must not introduce a second global P-delta moment.
     # Contact remains nonlinear, but the elastic distribution uses nominal
     # geometry (CCX *STEP documentation distinguishes these nonlinearities).
-    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver,'.25,1.,1e-6,.25','*CLOAD'])
+    # CCX 2.24 ramps CLEARANCE offsets with relative step time (official
+    # gencontelem_f2f.f and springforc_f2f.f). A separated patch is singular
+    # before that offset is fully applied. Solve the complete, static elastic
+    # load case at time=1; DIRECT prevents cutbacks from reopening that gap.
+    # This is not a staged construction, preload, plasticity or cyclic model.
+    full_step=current and contact_method=='penalty' and any(p['initial_clearance'] is not None for p in model['contact_pairs'])
+    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver+(',DIRECT' if full_step else ''),
+                  '1.,1.,1e-6,1.' if full_step else '.25,1.,1e-6,.25','*CLOAD'])
     for n,force in loads.items():
         for dof,val in enumerate(force,1):
             if abs(val)>1e-12:lines.append(f'{n},{dof},{val:.12g}')

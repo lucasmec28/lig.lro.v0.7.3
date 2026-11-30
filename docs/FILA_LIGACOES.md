@@ -9,8 +9,11 @@ dispendiosas antes de representar o caminho resistente definido.
 
 **Placa de base W engastada — RETOMADA, NÃO CONCLUÍDA.** Porca inferior,
 grout envolvendo as hastes e contorno externo a 45°, contato haste–furo sem
-folga inicial apenas na análise. Preparação geométrica implementada; solver
-e convergência ainda pendentes. Referência: `BASE_CISALHAMENTO_ESCOPO.md`.
+folga inicial apenas na análise. Montagem sólida implementada; três
+diagnósticos com barra concluídos, mas convergência ainda pendente
+(variação de 14% nos momentos locais). Contato radial haste–furo rejeitado;
+decisão sobre furo ajustado só no modelo elástico pendente com o usuário.
+Referências: `BASE_CONTATO_ATUAL_20261130.md` e `BASE_CISALHAMENTO_ESCOPO.md`.
 Confirmado: porca inferior diretamente na placa, sem arruela inferior;
 grout também em contato direto com a placa. Essa decisão está resolvida.
 

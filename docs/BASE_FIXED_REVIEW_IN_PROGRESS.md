@@ -1,6 +1,21 @@
 # Base W engastada — revisão em andamento
 
-## Estado atual — retomada da montagem, 30/11/2026
+## Estado atual — contatos implementados e diagnósticos, 30/11/2026
+
+A montagem com porca inferior direta, grout a 45° e rotas separadas de V
+foi implementada no adaptador sólido. Três casos sintéticos com barra
+concluíram e passaram nas conferências de equilíbrio/recuperação de forças.
+A variação local de momentos foi 0,102% ao aumentar a rigidez de contato
+em 10 vezes e 14,070% ao refinar a malha: convergência ainda não concluída.
+O contato radial com furo real foi rejeitado por pressões artificiais e
+erro de momento. A decisão sobre furo ajustado apenas no modelo elástico
+está pendente com o usuário. Passaram 68 testes de software.
+
+Detalhes e resultados: `BASE_CONTATO_ATUAL_20261130.md` e
+`BASE_CFE_CURRENT_DIAGNOSTICS_20261130.json`. Sem mudança no Streamlit,
+sem necessidade de reboot e sem aprovação resistente.
+
+## Histórico — preparação da montagem, 30/11/2026
 
 O usuário retomou a placa de base após o reboot e confirmou porca de
 nivelamento, grout envolvendo as hastes com faces externas a 45° e folga

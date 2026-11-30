@@ -5,10 +5,15 @@ Não faz parte do pacote Streamlit. Não fornece aprovação estrutural.
 **Retomada de 30/11/2026:** o usuário definiu porca de nivelamento, grout
 envolvendo as hastes com contorno a 45° e folga zero somente no contato da
 análise. V apenas por contato haste–furo, sem arruelas soldadas, ou por barra.
-`LocalBase.prepare_contact()` prepara e distingue essas informações da
-geometria de fabricação. O solver abaixo ainda não implementa essa montagem
-e rejeita sua preparação explicitamente. Os casos históricos com atrito não
-a qualificam. Ver `docs/BASE_CISALHAMENTO_ESCOPO.md` para as pendências.
+`LocalBase.prepare_contact()` distingue essas informações da geometria de
+fabricação. `ContactAssembly`/`current.py` agora implementam sólidos e contatos
+da montagem. A rota por barra concluiu três diagnósticos, mas a diferença
+local de momentos de 14% ainda impede declarar convergência. O deslocamento
+virtual radial haste–furo foi rejeitado por pressões artificiais e erro de
+momento. A decisão sobre furo ajustado apenas no modelo elástico está pendente.
+Comandos, resultados e limites em `docs/BASE_CONTATO_ATUAL_20261130.md`.
+Os casos históricos abaixo não qualificam a montagem atual. A preparação
+isolada continua rejeitada como entrada do solver: não é uma malha.
 
 Objetivo autorizado: obter a distribuição elástica de esforços na placa,
 chumbadores e nervuras, com pressão unilateral de apoio. As ações N/M/V
@@ -16,7 +21,7 @@ já são combinadas e majoradas pelo usuário; análise global fica no Robot.
 Não adicionar verificações de concreto armado, rigidez global ou outras
 tipologias a partir dos programas auxiliares recebidos.
 
-## O que está implementado
+## Ferramentas históricas e infraestrutura comum
 
 - Geometria sólida do W, placa com furos, seis nervuras configuráveis,
   chumbadores externos/internos/mistos, arruelas, graute e bloco informado.

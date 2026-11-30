@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from tools.base_cfe.plate import elastic_stress,thickness_resultants
+from tools.base_cfe.plate import elastic_stress,thickness_resultants,adaptive_thickness_resultants
 from tools.base_cfe.forces import EDGES
 
 
@@ -27,3 +27,14 @@ def test_elastic_field_recovers_uniaxial_stress_with_poisson_contraction():
     displacement=xyz@np.diag([strain,-nu*strain,-nu*strain])+[1.,2.,3.]
     s=elastic_stress(xyz,displacement,np.array([.2,.3,.1]),E,nu)
     np.testing.assert_allclose(s,np.diag([200.,0.,0.]),atol=1e-8)
+
+
+def test_adaptive_thickness_integration_handles_a_noncentral_stress_jump():
+    def stress(x,y,z):
+        out=np.zeros((3,3));out[0,0]=10. if z<3.7 else -4.
+        return out
+    result=adaptive_thickness_resultants(stress,0.,0.,12.)
+    n=10*3.7-4*(12-3.7)
+    m=10*(3.7**2/2-6*3.7)-4*((12**2-3.7**2)/2-6*(12-3.7))
+    np.testing.assert_allclose(result['membrane_N_per_mm'][0][0],n,rtol=1e-6)
+    np.testing.assert_allclose(result['moment_Nmm_per_mm'][0][0],m,rtol=1e-6)

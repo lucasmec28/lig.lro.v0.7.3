@@ -79,6 +79,32 @@ def check_interfaces(directory,model,diagnostics):
     nodes={int(n):xyz for n,xyz in model['nodes'].items()}
     origin=(0.,0.,model['input']['base']['connection']['tp'])
     output={'qualified_for_design':False,'method':'C3D10 integration-point consistent nodal forces'}
+    if model.get('formulation')=='frictionless_leveling_nut_contact_v1':
+        cement=set(model['sets']['GROUT'])|set(model['sets']['FOOTING'])
+        steel=set(int(e) for e in model['elements'])-cement
+        forces=component_forces(model,stress,steel)
+        faces=[]
+        for pair in model['contact_pairs']:
+            s,m=pair['slave'],pair['master']
+            s_cement=s.startswith(('GROUT_','FOOTING_'))
+            m_cement=m.startswith(('GROUT_','FOOTING_'))
+            if s_cement!=m_cement:faces.extend(model['faces'][m if s_cement else s])
+        for name in diagnostics['anchor_end_actions']:faces.extend(model['faces'][name+'_BOTTOM'])
+        ids={n for face in faces for n in face}
+        recovered=resultant(ids,forces,nodes,origin=origin)
+        # All support interfaces are combined: contact edge forces cannot be
+        # arbitrarily assigned to the nut, grout or shank at shared FE nodes.
+        reference=diagnostics['support']
+        actual=np.r_[recovered['force_N'],recovered['moment_Nmm']]
+        expected=np.r_[reference['force_N'],reference['moment_Nmm']]
+        delta=actual-expected
+        if model.get('symmetry_y'):delta[[1,3,5]]=0.
+        length=float(np.ptp(np.asarray(list(nodes.values())),axis=0).max())
+        scale=max(np.linalg.norm(expected[:3]),np.linalg.norm(expected[3:])/length,1.)
+        error=float(max(np.max(abs(delta[:3]))/scale,np.max(abs(delta[3:]))/(scale*length)))
+        return {**output,'steel_support_from_stresses':recovered,'support_reaction':reference,
+                'normalized_difference':error,'force_recovery_checked':error<1e-4,
+                'note':'Combined steel/support interfaces, not isolated plate-grout pressure or local rod design forces.'}
     comparisons={}
     for name,reference in diagnostics['anchor_end_actions'].items():
         forces=component_forces(model,stress,model['sets'][name])

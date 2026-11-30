@@ -7,6 +7,7 @@ not presented as an independent integration of contact pressure. SECTION PRINT
 uses stress extrapolation and must not silently replace rod-end tie reactions.
 """
 from pathlib import Path
+import re
 import numpy as np
 
 
@@ -94,7 +95,7 @@ def base_summary(directory,model):
     if model.get('symmetry_y'):compared[[1,3,5]]=0.
     error=float(max(np.max(np.abs(compared[:3]))/scale,np.max(np.abs(compared[3:]))/(scale*length)))
     anchors={name.removesuffix('_BOTTOM'):resultant({n for f in faces for n in f},forces,nodes,origin=origin)
-             for name,faces in model['faces'].items() if name.startswith('A') and name.endswith('_BOTTOM')}
+             for name,faces in model['faces'].items() if re.fullmatch(r'A\d+_BOTTOM',name)}
     if not anchors:raise ValueError('No rod-end force sets')
     bed_f=-(sum((np.asarray(a['force_N']) for a in anchors.values()),start=np.zeros(3))+applied_f)
     bed_m=-(sum((np.asarray(a['moment_Nmm']) for a in anchors.values()),start=np.zeros(3))+applied_m)
@@ -107,10 +108,12 @@ def base_summary(directory,model):
     if model.get('symmetry_y'):
         bed['force_N'][1]=None
         bed['moment_Nmm'][0]=bed['moment_Nmm'][2]=None
+    current=model.get('formulation')=='frictionless_leveling_nut_contact_v1'
+    bed_key='cement_contact_from_steel_equilibrium' if current else 'bed_from_steel_equilibrium'
     return {'qualified_for_design':False,'nodes':len(nodes),'elements':len(model['elements']),
             'mesh_factor':model.get('mesh_factor',1.),'support':support,
             'balance_residual':balance.tolist(),'normalized_equilibrium_error':error,
             'numerically_equilibrated':error<1e-4,'anchor_end_actions':anchors,
-            'bed_from_steel_equilibrium':bed,
+            bed_key:bed,
             'nodal_gap_range_mm':[float(min(gaps)),float(max(gaps))],
             'top_uz_range_mm':[float(min(disp[n][2] for n in top)),float(max(disp[n][2] for n in top))]}

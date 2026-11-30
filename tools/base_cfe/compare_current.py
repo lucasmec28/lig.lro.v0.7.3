@@ -1,0 +1,70 @@
+"""Compare local fields without selecting a structural acceptance tolerance."""
+import argparse
+import json
+from pathlib import Path
+import numpy as np
+
+
+def compare(first,second,*,study):
+    paths=[Path(first),Path(second)]
+    models=[json.loads((p/'mesh.json').read_text()) for p in paths]
+    data=[json.loads((p/'local_sections.json').read_text()) for p in paths]
+    for p,d in zip(paths,data):
+        if d['solver_run']!=json.loads((p/'solver_result.json').read_text()):
+            raise ValueError('Local sections do not belong to the current run')
+    for field in ('input','assembly','formulation','symmetry_y','contact_pairs'):
+        # Pair identities and zero-clearance definitions, not mesh face IDs.
+        if models[0].get(field)!=models[1].get(field):
+            raise ValueError('Different physical inputs/contact: '+field)
+    if data[0]['sampling']!=data[1]['sampling']:raise ValueError('Different physical sampling locations')
+    runs=[d['solver_run'] for d in data]
+    if any(not all(r.get(k) for k in ('completed','numerically_equilibrated','force_recovery_checked')) for r in runs):
+        raise ValueError('Incomplete or rejected run')
+    if runs[0]['contact_method']!=runs[1]['contact_method']:raise ValueError('Different contact methods')
+    if study=='mesh':
+        if runs[0].get('normal_penalty_N_per_mm3')!=runs[1].get('normal_penalty_N_per_mm3'):
+            raise ValueError('A mesh study must preserve contact stiffness')
+    elif study=='penalty':
+        if models[0]!=models[1]:raise ValueError('A penalty study must use the identical mesh')
+    else:raise ValueError('Choose mesh or penalty study')
+    def difference(a,b):
+        a=np.asarray(a,float);b=np.asarray(b,float)
+        delta=b-a;scale=max(float(np.max(abs(a))),float(np.max(abs(b))),1e-12)
+        return {'first':a.tolist(),'second':b.tolist(),'difference':delta.tolist(),
+                'max_difference_percent_of_largest_component':100*float(np.max(abs(delta)))/scale}
+    plate={}
+    for field in ('membrane_N_per_mm','moment_Nmm_per_mm'):
+        plate[field]=difference([v[field] for v in data[0]['plate']['adaptive']],
+                                [v[field] for v in data[1]['plate']['adaptive']])
+    rods={}
+    for name in data[0]['rods']:
+        rods[name]={field:difference([v[field] for v in data[0]['rods'][name]['24']],
+                                    [v[field] for v in data[1]['rods'][name]['24']])
+                    for field in ('force_N','moment_Nmm')}
+    quadrature=[]
+    for d in data:
+        q={'plate_moment_16_vs_32':difference([v['moment_Nmm_per_mm'] for v in d['plate']['16']],
+                                    [v['moment_Nmm_per_mm'] for v in d['plate']['32']]),
+           'plate_moment_32_vs_adaptive':difference([v['moment_Nmm_per_mm'] for v in d['plate']['32']],
+                                    [v['moment_Nmm_per_mm'] for v in d['plate']['adaptive']]),'rods':{}}
+        for name in d['rods']:
+            q['rods'][name]={field:difference([v[field] for v in d['rods'][name]['12']],
+                                            [v[field] for v in d['rods'][name]['24']])
+                            for field in ('force_N','moment_Nmm')}
+        quadrature.append(q)
+    return {'study':study,'qualified_for_design':False,'convergence_accepted':False,
+            'note':'Observed numerical differences only. No acceptance tolerance or design qualification is inferred.',
+            'runs':runs,'sampling':data[0]['sampling'],'plate':plate,'rods':rods,
+            'quadrature_comparisons':quadrature,
+            'nodal_contact':[d['nodal_contact'] for d in data]}
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--first',required=True);p.add_argument('--second',required=True)
+    p.add_argument('--study',choices=['mesh','penalty'],required=True)
+    p.add_argument('--output',type=Path,required=True)
+    a=p.parse_args();r=compare(a.first,a.second,study=a.study)
+    a.output.write_text(json.dumps(r,indent=2))
+    print(json.dumps({'study':a.study,'plate':{k:v['max_difference_percent_of_largest_component'] for k,v in r['plate'].items()},
+                     'rods':{n:{k:v['max_difference_percent_of_largest_component'] for k,v in d.items()} for n,d in r['rods'].items()}},indent=2))

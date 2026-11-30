@@ -55,6 +55,55 @@ class Assembly:
             raise ValueError('O graute ultrapassa o bloco informado.')
 
 
+@dataclass(frozen=True)
+class ContactAssembly(Assembly):
+    """Current frictionless assembly, with explicit equivalent nut geometry.
+
+    Circular elastic collars are an ANALYSIS idealization, not hex-nut shop
+    dimensions. Their bearing diameters, heights and provenance are required;
+    no catalogue or project values are silently supplied. Lower collar bears
+    directly on the plate, without a lower washer. It must bridge the REAL
+    fabrication hole, regardless of the zero radial contact clearance.
+    """
+    lower_nut_diameter: float
+    lower_nut_height: float
+    hardware_reference: str
+    shear_path: str
+
+    def validate(self, c):
+        super().validate(c)
+        if self.shear_path not in ('anchor_bearing','shear_lug'):
+            raise ValueError('Selecione contato haste–furo ou barra de cisalhamento.')
+        if self.washer_welded or self.washer_friction!=0:
+            raise ValueError('Montagem atual sem arruelas soldadas e sem crédito de atrito.')
+        if not isinstance(self.hardware_reference,str) or not self.hardware_reference.strip():
+            raise ValueError('Informe a referência das dimensões/idealização das porcas.')
+        for value in (self.lower_nut_diameter,self.lower_nut_height):
+            if isinstance(value,bool) or not isinstance(value,(float,int)) or not math.isfinite(value) or value<=0:
+                raise ValueError('Dimensões da porca inferior devem ser positivas e finitas.')
+        if not math.isclose(self.plate_hole,c.plate_hole,abs_tol=1e-8):
+            raise ValueError('Furo da análise deve preservar o furo físico informado.')
+        if not self.plate_hole<self.lower_nut_diameter<=c.anchor_washer_side:
+            raise ValueError('A face de apoio da porca inferior deve ultrapassar o furo real e caber no envelope informado.')
+        if self.lower_nut_height>c.grout_t:
+            raise ValueError('Porca inferior ultrapassa a camada de grout deste modelo.')
+        if not math.isclose(self.grout_length,c.L) or not math.isclose(self.grout_width,c.B):
+            raise ValueError('O topo do grout a 45° começa nas bordas da placa.')
+        if (self.grout_length/2+c.grout_t>min(-c.block_xmin,c.block_xmax) or
+                self.grout_width/2+c.grout_t>min(-c.block_ymin,c.block_ymax)):
+            raise ValueError('O contorno inferior do grout a 45° ultrapassa o bloco.')
+        if self.shear_path=='shear_lug':
+            values=(c.lug_t,c.lug_bh,c.lug_bv)
+            if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or v<=0 for v in values):
+                raise ValueError('Informe dimensões positivas e finitas da barra de cisalhamento.')
+            if c.lug_bv<=c.grout_t or c.lug_bv>=c.grout_t+c.block_h or c.lug_t>=c.L or c.lug_bh>=c.B:
+                raise ValueError('Barra deve entrar no concreto e caber dentro da base/bloco.')
+            for x,y in c.anchor_coordinates:
+                dx=max(abs(x)-c.lug_t/2,0.);dy=max(abs(y)-c.lug_bh/2,0.)
+                if math.hypot(dx,dy)<=self.lower_nut_diameter/2:
+                    raise ValueError('Barra intercepta haste ou porca de nivelamento.')
+
+
 def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
@@ -68,12 +117,20 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
+    current=isinstance(assembly,ContactAssembly)
     if symmetry_y and not math.isclose(-c.block_ymin,c.block_ymax,rel_tol=1e-12):
         raise ValueError('A simetria exige bloco simétrico em relação ao plano da alma.')
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     if gmsh.isInitialized():
         raise RuntimeError('Use um processo isolado para gerar cada malha.')
+    # Regenerating this analysis invalidates its previous results even if the
+    # new mesh later fails. Never leave a completed result beside a new mesh.
+    for filename in ('model.msh','mesh.json','mesh_failure.log','mesh_failure.brep',
+                     'base.inp','base.dat','base.frd','base.sta','base.cvg','solver.log',
+                     'solver_result.json','diagnostics.json','interface_forces.json','local_sections.json'):
+        (directory/filename).unlink(missing_ok=True)
     gmsh.initialize()
+    gmsh.logger.start()
     try:
         gmsh.option.setNumber('General.Terminal',0)
         gmsh.option.setNumber('General.NumThreads',2)
@@ -115,13 +172,18 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
             face=occ.addPlaneSurface([occ.addCurveLoop(lines)])
             ext=occ.extrude([(2,face)],vx*rib.thickness,vy*rib.thickness,0)
             groups[rib.id]=[(dim,tag) for dim,tag in ext if dim==3]
+        if current and assembly.shear_path=='shear_lug':
+            box('LUG',-c.lug_t/2,-c.lug_bh/2,-c.lug_bv,c.lug_t,c.lug_bh,c.lug_bv)
         steel_names=list(groups)
         rod_r=c.rod_pitch_diameter/2
         nut_r=math.sqrt(assembly.nut_bearing_area/math.pi+(assembly.washer_hole/2)**2)
         for i,(x,y) in enumerate(c.anchor_coordinates,1):
             name=f'A{i}'
-            groups[name]=[(3,occ.addCylinder(x,y,c.anchor_bottom_z,0,0,
-                         c.washer_top_z+assembly.nut_height-c.anchor_bottom_z,rod_r))]
+            levels=([c.anchor_bottom_z,-c.grout_t,-assembly.lower_nut_height,0.,c.tp,c.washer_top_z,
+                     c.washer_top_z+assembly.nut_height] if current else
+                    [c.anchor_bottom_z,c.washer_top_z+assembly.nut_height])
+            levels=sorted(set(levels))
+            groups[name]=[(3,occ.addCylinder(x,y,za,0,0,zb-za,rod_r)) for za,zb in zip(levels,levels[1:])]
             box(name+'_WASHER',x-c.anchor_washer_side/2,y-c.anchor_washer_side/2,
                 c.tp,c.anchor_washer_side,c.anchor_washer_side,c.anchor_washer_t)
             hole=(3,occ.addCylinder(x,y,c.tp,0,0,c.anchor_washer_t,assembly.washer_hole/2))
@@ -129,6 +191,14 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
             # Elastic equivalent collar, welded/tied only within this assembly.
             groups[name+'_NUT']=[(3,occ.addCylinder(x,y,c.washer_top_z,0,0,assembly.nut_height,nut_r))]
             names=[name,name+'_WASHER',name+'_NUT']
+            if current:
+                bore=(3,occ.addCylinder(x,y,c.washer_top_z,0,0,assembly.nut_height,rod_r))
+                groups[name+'_NUT'],_=occ.cut(groups[name+'_NUT'],[bore])
+                groups[name+'_LOWER_NUT']=[(3,occ.addCylinder(x,y,-assembly.lower_nut_height,0,0,
+                                                           assembly.lower_nut_height,assembly.lower_nut_diameter/2))]
+                bore=(3,occ.addCylinder(x,y,-assembly.lower_nut_height,0,0,assembly.lower_nut_height,rod_r))
+                groups[name+'_LOWER_NUT'],_=occ.cut(groups[name+'_LOWER_NUT'],[bore])
+                names.append(name+'_LOWER_NUT')
             if assembly.washer_welded:steel_names.extend(names)
             else:fragment(names)
 
@@ -136,12 +206,26 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         # while keeping each component separately addressable for stress cuts.
         fragment(steel_names)
 
-        box('GROUT',-assembly.grout_length/2,-assembly.grout_width/2,-c.grout_t,
-            assembly.grout_length,assembly.grout_width,c.grout_t)
+        if current:
+            wires=[]
+            for zz,extra in ((-c.grout_t,c.grout_t),(0.,0.)):
+                xx,yy=c.L/2+extra,c.B/2+extra
+                pts=[occ.addPoint(x,y,zz) for x,y in ((-xx,-yy),(xx,-yy),(xx,yy),(-xx,yy))]
+                wires.append(occ.addWire([occ.addLine(pts[j],pts[(j+1)%4]) for j in range(4)]))
+            groups['GROUT']=occ.addThruSections(wires,makeSolid=True,makeRuled=True)
+        else:
+            box('GROUT',-assembly.grout_length/2,-assembly.grout_width/2,-c.grout_t,
+                assembly.grout_length,assembly.grout_width,c.grout_t)
         cut_rods('GROUT',-c.grout_t,0,rod_r)
+        if current:
+            cut_rods('GROUT',-assembly.lower_nut_height,0,assembly.lower_nut_diameter/2)
         box('FOOTING',c.block_xmin,c.block_ymin,c.footing_bottom_z,
             c.block_xmax-c.block_xmin,c.block_ymax-c.block_ymin,c.block_h)
         cut_rods('FOOTING',c.anchor_bottom_z,-c.grout_t,rod_r)
+        if current and assembly.shear_path=='shear_lug':
+            for name in ('GROUT','FOOTING'):
+                tool=occ.copy(groups['LUG'])
+                groups[name],_=occ.cut(groups[name],tool)
         _,mapping=occ.fragment(groups['GROUT'],groups['FOOTING'])
         # Both inputs contain one solid after subtracting the cylindrical voids.
         groups['GROUT']=[t for t in mapping[0] if t[0]==3]
@@ -174,12 +258,29 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
                     result.append(tag)
             return result
 
+        def cylindrical_surfaces(name,x,y,r,z0,z1):
+            result=[]
+            for tag in surfaces(name):
+                bounds=gmsh.model.getBoundingBox(2,tag)
+                if bounds[2]<z0-1e-5 or bounds[5]>z1+1e-5 or bounds[5]-bounds[2]<1e-5:continue
+                if gmsh.model.getType(2,tag)!='Cylinder':continue
+                lo,hi=gmsh.model.getParametrizationBounds(2,tag)
+                q=gmsh.model.getValue(2,tag,(np.asarray(lo)+np.asarray(hi))/2)
+                if abs(math.hypot(q[0]-x,q[1]-y)-r)<1e-5:result.append(tag)
+            return result
+
         surf={
             'PLATE_BOTTOM':plane_surfaces('PLATE',2,0),
             'GROUT_TOP':plane_surfaces('GROUT',2,0),
             'COLUMN_TOP':sum([plane_surfaces(n,2,c.tp+c.column_height)
                               for n in ('FLANGE1','FLANGE2','WEB')],[]),
         }
+        pairs=[]
+        if current:
+            # Intersect CAD face identities: no grout below the nut footprint.
+            common=set(surf['PLATE_BOTTOM'])&set(surf['GROUT_TOP'])
+            surf['PLATE_BOTTOM']=sorted(common);surf['GROUT_TOP']=sorted(common)
+            pairs.append(('PLATE_BOTTOM','GROUT_TOP',None))
         fixed=set(plane_surfaces('FOOTING',2,c.footing_bottom_z))
         for ax,val in ((0,c.block_xmin),(0,c.block_xmax),(1,c.block_ymin),(1,c.block_ymax)):
             fixed.update(plane_surfaces('FOOTING',ax,val))
@@ -194,8 +295,45 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
                 if math.hypot(cx-x,cy-y)<rod_r/10:surf[name+'_CONCRETE'].append(tag)
             if not assembly.washer_welded:
                 surf[name+'_WASHER_BOTTOM']=plane_surfaces(name+'_WASHER',2,c.tp)
+            if current:
+                lower=set(plane_surfaces(name+'_LOWER_NUT',2,0))&set(plane_surfaces('PLATE',2,0))
+                surf[name+'_LOWER_TOP']=sorted(lower)
+                surf['PLATE_'+name+'_LOWER']=sorted(lower)
+                pairs.append(('PLATE_'+name+'_LOWER',name+'_LOWER_TOP',None))
+                surf[name+'_GROUT_SHAFT']=cylindrical_surfaces(name,x,y,rod_r,-c.grout_t,-assembly.lower_nut_height)
+                surf['GROUT_'+name+'_SHAFT']=cylindrical_surfaces('GROUT',x,y,rod_r,-c.grout_t,-assembly.lower_nut_height)
+                if surf[name+'_GROUT_SHAFT']:
+                    pairs.append((name+'_GROUT_SHAFT','GROUT_'+name+'_SHAFT',None))
+                else:
+                    del surf[name+'_GROUT_SHAFT'];del surf['GROUT_'+name+'_SHAFT']
+                surf[name+'_EMBEDDED_SHAFT']=cylindrical_surfaces(name,x,y,rod_r,c.anchor_bottom_z,-c.grout_t)
+                surf['FOOTING_'+name+'_SHAFT']=cylindrical_surfaces('FOOTING',x,y,rod_r,c.anchor_bottom_z,-c.grout_t)
+                # Exact tip equations intersect this contact boundary;
+                # the current deck uses face-to-face penalty, not mortar.
+                pairs.append(('FOOTING_'+name+'_SHAFT',name+'_EMBEDDED_SHAFT',None))
+                surrounding=surfaces(name+'_LOWER_NUT')&surfaces('GROUT')
+                surf[name+'_LOWER_GROUT']=sorted(surrounding)
+                surf['GROUT_'+name+'_LOWER']=sorted(surrounding)
+                pairs.append((name+'_LOWER_GROUT','GROUT_'+name+'_LOWER',None))
+                if assembly.shear_path=='anchor_bearing':
+                    surf[name+'_PLATE_SHAFT']=cylindrical_surfaces(name,x,y,rod_r,0,c.tp)
+                    surf['PLATE_'+name+'_HOLE']=cylindrical_surfaces('PLATE',x,y,assembly.plate_hole/2,0,c.tp)
+                    pairs.append((name+'_PLATE_SHAFT','PLATE_'+name+'_HOLE',0.))
         if not assembly.washer_welded:
             surf['PLATE_TOP']=plane_surfaces('PLATE',2,c.tp)
+            if current:
+                for i in range(1,c.count+1):
+                    name=f'A{i}'
+                    if name in groups:
+                        common=set(surf[name+'_WASHER_BOTTOM'])&set(surf['PLATE_TOP'])
+                        surf[name+'_WASHER_BOTTOM']=sorted(common)
+                        surf['PLATE_'+name+'_UPPER']=sorted(common)
+                        pairs.append((name+'_WASHER_BOTTOM','PLATE_'+name+'_UPPER',None))
+        if current and assembly.shear_path=='shear_lug':
+            for support in ('GROUT','FOOTING'):
+                common=surfaces('LUG')&surfaces(support)
+                surf['LUG_'+support]=sorted(common);surf[support+'_LUG']=sorted(common)
+                pairs.append(('LUG_'+support,support+'_LUG',None))
         def body(name):
             if name in ('GROUT','FOOTING'):return 'CEMENT'
             if name.startswith('A') and not assembly.washer_welded:return name.split('_')[0]
@@ -221,6 +359,8 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
             group_size[f'A{i}']=min(c.mesh_size,c.rod_pitch_diameter/4)
             for suffix in ('_WASHER','_NUT'):
                 group_size[f'A{i}'+suffix]=min(c.mesh_size,c.anchor_washer_t/2,c.rod_pitch_diameter/4)
+            if current:group_size[f'A{i}_LOWER_NUT']=min(c.mesh_size,assembly.lower_nut_height/2,c.rod_pitch_diameter/4)
+        if 'LUG' in groups:group_size['LUG']=min(c.mesh_size,c.lug_t/2,c.lug_bh/10)
         # Values > 1 are deliberately coarse diagnostics, not DG1 D.5 meshes.
         # Values < 1 allow an explicit refinement study of the same geometry.
         group_size={name:size*mesh_factor for name,size in group_size.items()}
@@ -239,9 +379,13 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         gmsh.model.mesh.field.setNumbers(field,'FieldsList',field_ids)
         gmsh.model.mesh.field.setAsBackgroundMesh(field)
         gmsh.option.setNumber('Mesh.MeshSizeFromPoints',0)
-        gmsh.option.setNumber('Mesh.MeshSizeFromCurvature',0)
+        gmsh.option.setNumber('Mesh.MeshSizeFromCurvature',12 if current else 0)
         gmsh.option.setNumber('Mesh.MeshSizeExtendFromBoundary',0)
         gmsh.option.setNumber('Mesh.MeshSizeMax',max(group_size.values()))
+        if current:
+            # Resolve concentric contact boundaries even in coarse diagnostics;
+            # a coarse polygon must not intersect a neighbouring cylindrical face.
+            gmsh.option.setNumber('Mesh.MinimumCirclePoints',24)
         gmsh.option.setNumber('Mesh.Algorithm3D',1)
         gmsh.model.mesh.generate(3)
         gmsh.model.mesh.setOrder(2)
@@ -285,7 +429,7 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         faces={}
         for name,tags in surf.items():
             if name.startswith('SYMMETRY_'):part=name.removeprefix('SYMMETRY_')
-            elif name in ('GROUT_TOP','FIXED') or name.endswith('_CONCRETE'):part='CEMENT'
+            elif name.startswith(('GROUT_','FOOTING_')) or name=='FIXED' or name.endswith('_CONCRETE'):part='CEMENT'
             elif name.startswith('A') and not assembly.washer_welded:part=name.split('_')[0]
             else:part='STEEL'
             ff=[]
@@ -307,6 +451,19 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
                'coarse_diagnostic_mesh':mesh_factor>1.,
                'gmsh_file_is_geometry_preview_only':True,
                'group_mesh_sizes':group_size}
+        if current:
+            model['formulation']='frictionless_leveling_nut_contact_v1'
+            model['contact_pairs']=[{'slave':s,'master':m,'initial_clearance':gap} for s,m,gap in pairs]
+            model['preparation']=c.prepare_contact(assembly.shear_path)
+            model['idealizations']=['Elastic circular equivalent nuts with explicit bearing dimensions',
+                                   'No preload; no bonded shank; frictionless normal contact',
+                                   'Anchor tips tied to actual concrete at supplied embedment depth']
+            model['contact_validation_pending']=True
+            model['radial_offset_known_limitation']=(assembly.shear_path=='anchor_bearing')
         (directory/'mesh.json').write_text(json.dumps(model,separators=(',',':')))
         return model
+    except Exception:
+        (directory/'mesh_failure.log').write_text('\n'.join(gmsh.logger.get()))
+        gmsh.write(str(directory/'mesh_failure.brep'))
+        raise
     finally:gmsh.finalize()

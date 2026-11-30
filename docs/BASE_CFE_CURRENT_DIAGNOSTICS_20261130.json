@@ -1,0 +1,5446 @@
+{
+  "schema": 1,
+  "date": "2026-11-30",
+  "status": "DEVELOPMENT — NOT CONVERGED OR QUALIFIED FOR DESIGN",
+  "synthetic_only": true,
+  "runs": [
+    {
+      "id": "lug_nmv_m3_k1e6",
+      "nodes": 31285,
+      "elements": 16073,
+      "minimum_jacobian": 0.8245750036266453,
+      "run": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "172654e86278f71ff5aca053e4a24c50b9df284e874a3670c8c5a651c1bf6e96",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999999,
+            0.0,
+            -19999.999999999996
+          ],
+          "moment_at_plate_top": [
+            -216666.6666666667,
+            1500000.0000000005,
+            -10833.333333333336
+          ],
+          "loaded_area": 900.0000000000001,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "penalty",
+        "normal_penalty_N_per_mm3": 1000000.0,
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 3.0,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "force_recovery_checked": true,
+        "elapsed_seconds": 169.66824216000168,
+        "output_sha256": {
+          "dat": "ae09e36076d2cf5fce634558216057f2797cd8065792100201444269996e0c5e",
+          "frd": "412e3d7d16363b5734d575007f4eaf4361b62f3320431c50dbc19ca8a6e21069",
+          "sta": "eda647dd7ad292d1e8eba046bc432723c159cea718825788ed1c82af7d7d1707"
+        },
+        "normalized_equilibrium_error": 1.2799007572086732e-05
+      },
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 31285,
+        "elements": 16073,
+        "mesh_factor": 3.0,
+        "support": {
+          "force_N": [
+            -1000.0000183500005,
+            -7669.154630000001,
+            19999.9996984
+          ],
+          "moment_Nmm": [
+            256861.9919715,
+            -1500147.3724579653,
+            -337557.0466500713
+          ]
+        },
+        "balance_residual": [
+          -1.835000045957713e-05,
+          -7669.154630000001,
+          -0.00030160000096657313,
+          256861.9919715,
+          -147.37245796527714,
+          -337557.0466500713
+        ],
+        "normalized_equilibrium_error": 1.2799007572086732e-05,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              40.68309590000002,
+              46.417150100000015,
+              -3930.1213399999992
+            ],
+            "moment_Nmm": [
+              -112132.47345048856,
+              -260170.08490680094,
+              -4237.620549903513
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -2.3082100000000176,
+              -74.88149308000001,
+              2560.71798
+            ],
+            "moment_Nmm": [
+              67890.96858649491,
+              -166365.83165225736,
+              -4797.253809760964
+            ]
+          }
+        },
+        "cement_contact_from_steel_equilibrium": {
+          "force_N": [
+            -1038.3748859,
+            null,
+            21369.40336
+          ],
+          "moment_Nmm": [
+            null,
+            -1073464.0834409418,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          -2.5129999999999944e-05,
+          0.0223067187
+        ],
+        "top_uz_range_mm": [
+          -0.175606,
+          0.0872409
+        ]
+      },
+      "independent_force_recovery": {
+        "qualified_for_design": false,
+        "method": "C3D10 integration-point consistent nodal forces",
+        "steel_support_from_stresses": {
+          "force_N": [
+            -1000.0007906552764,
+            -3584.862215447377,
+            20000.800252083034
+          ],
+          "moment_Nmm": [
+            560967.0367119659,
+            -1499985.9365857148,
+            -191342.79556067206
+          ]
+        },
+        "support_reaction": {
+          "force_N": [
+            -1000.0000183500005,
+            -7669.154630000001,
+            19999.9996984
+          ],
+          "moment_Nmm": [
+            256861.9919715,
+            -1500147.3724579653,
+            -337557.0466500713
+          ]
+        },
+        "normalized_difference": 3.733347859493295e-05,
+        "force_recovery_checked": true,
+        "note": "Combined steel/support interfaces, not isolated plate-grout pressure or local rod design forces."
+      },
+      "contact": {
+        "minimum_COPEN_mm": -4.56887e-05,
+        "maximum_CPRESS_MPa": 45.6887,
+        "note": "Averaged nodal output; neither a pointwise bound nor a resistance check."
+      },
+      "field_reconstruction": {
+        "PLATE": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.027000736687550785,
+          "difference_over_max_sampled_stress": 0.0006698644671071599,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A2": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.03567378569808765,
+          "difference_over_max_sampled_stress": 0.0006103097691876688,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A4": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.0038997746483891813,
+          "difference_over_max_sampled_stress": 9.912366823061413e-05,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        }
+      },
+      "sampled_plate_principal_moment_max_Nmm_per_mm": 2054.7869516322485,
+      "plate_at_explicit_points": [
+        {
+          "x_mm": -80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              0.27727698513836,
+              -8.71523955023193
+            ],
+            [
+              -8.71523955023193,
+              -14.692386644380882
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              70.11259181105126,
+              -61.447557370962066
+            ],
+            [
+              -61.447557370962066,
+              347.95410581395896
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            57.12950082729222,
+            360.937196797718
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 360.937196797718,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.1377744755099718e-06,
+          "evaluations": 3969,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -7.730241486130053,
+              -9.86804802152324
+            ],
+            [
+              -9.86804802152324,
+              -7.678514438768014
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -56.17970439341586,
+              -46.176551509097465
+            ],
+            [
+              -46.176551509097465,
+              82.234976171384
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -70.17050025742384,
+            96.225772035392
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 96.225772035392,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.631657548913637e-07,
+          "evaluations": 6405,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              2.794839484817989,
+              2.14038420530026
+            ],
+            [
+              2.14038420530026,
+              -2.4533204613471855
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -19.02593975451691,
+              -51.920705440638834
+            ],
+            [
+              -51.920705440638834,
+              -190.71729785510868
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -205.19728982205538,
+            -4.54594778757019
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 205.19728982205538,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.5535952461428295e-07,
+          "evaluations": 5397,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              1.2165550707943884,
+              0.7385826996911787
+            ],
+            [
+              0.7385826996911787,
+              -0.7609514626610941
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              18.825216260121973,
+              -22.389976494183248
+            ],
+            [
+              -22.389976494183248,
+              -21.890919643963144
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -31.794411105639846,
+            28.72870772179867
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 31.794411105639846,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.566458110431945e-13,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -18.830088551469306,
+              -5.883256334262076
+            ],
+            [
+              -5.883256334262076,
+              -16.757718389986334
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              345.82249346493944,
+              -59.85515690125626
+            ],
+            [
+              -59.85515690125626,
+              237.2493409602046
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            210.7295302813516,
+            372.34230414379243
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 372.34230414379243,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.1718104105870477e-12,
+          "evaluations": 3969,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -26.73722017625799,
+              -6.889532425197982
+            ],
+            [
+              -6.889532425197982,
+              -8.03077846951282
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              208.12232878668362,
+              -91.32920650171393
+            ],
+            [
+              -91.32920650171393,
+              66.7847471179331
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            21.975825997899662,
+            252.93124990671706
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 252.93124990671706,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.324995242205815e-06,
+          "evaluations": 9975,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              1.6159670213554003,
+              -6.364682119714778
+            ],
+            [
+              -6.364682119714778,
+              -7.12810541117473
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              219.18777332636864,
+              47.8063882784387
+            ],
+            [
+              47.8063882784387,
+              -63.42448364841812
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -71.29232309217743,
+            227.05561277012794
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 227.05561277012794,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.838714827091733e-07,
+          "evaluations": 3843,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -1.2448887962871449,
+              -2.8557977621721715
+            ],
+            [
+              -2.8557977621721715,
+              -1.5031722849608529
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              244.2391703010927,
+              5.958498814511184
+            ],
+            [
+              5.958498814511184,
+              -16.671658605936724
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -16.80766373411132,
+            244.37517542926733
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 244.37517542926733,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 8.238273487371071e-07,
+          "evaluations": 3759,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -57.10871223499344,
+              13.760996734201182
+            ],
+            [
+              13.760996734201182,
+              -9.233768236846082
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              579.9918434497745,
+              38.76821415729357
+            ],
+            [
+              38.76821415729357,
+              248.2521026029338
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            243.78175950286453,
+            584.4621865498438
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 584.4621865498438,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.0319132930367945e-06,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -37.48866295591739,
+              15.933298503752685
+            ],
+            [
+              15.933298503752685,
+              -18.22365588254219
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              716.5398337622312,
+              5.218543299800636
+            ],
+            [
+              5.218543299800636,
+              194.2601381068265
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            194.2080003805164,
+            716.5919714885413
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 716.5919714885413,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.896897849254006e-06,
+          "evaluations": 4011,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              -19.921122822656766,
+              -8.762967412323594
+            ],
+            [
+              -8.762967412323594,
+              -10.776769590072703
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              544.2324745648664,
+              -19.696849228402332
+            ],
+            [
+              -19.696849228402332,
+              27.013227503491784
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            26.264212750796993,
+            544.9814893175612
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 544.9814893175612,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.2299022816236834e-12,
+          "evaluations": 1995,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -31.619164597234747,
+              -6.865715609416927
+            ],
+            [
+              -6.865715609416927,
+              -1.0101499296603171
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              533.5497241344336,
+              -15.249907616847036
+            ],
+            [
+              -15.249907616847036,
+              18.93659944440262
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            18.485083917682513,
+            534.0012396611537
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 534.0012396611537,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.3338202332501676e-06,
+          "evaluations": 3423,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -24.341257988345934,
+              54.25527677679733
+            ],
+            [
+              54.25527677679733,
+              -5.980314220094591
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              31.45765654429861,
+              289.6779324370451
+            ],
+            [
+              289.6779324370451,
+              -155.23186889067685
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -366.2332072945693,
+            242.45899494819105
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 366.2332072945693,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.512056762293185e-06,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              34.05010221110178,
+              28.61011314745688
+            ],
+            [
+              28.61011314745688,
+              -6.70401583822366
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              245.30514673032923,
+              90.62422233739628
+            ],
+            [
+              90.62422233739628,
+              -83.18102780027185
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -106.52403114057822,
+            268.64815007063555
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 268.64815007063555,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.8158205123883695e-12,
+          "evaluations": 2877,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              15.891245567483564,
+              8.97750840343805
+            ],
+            [
+              8.97750840343805,
+              -5.275844668592957
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              264.45315572587214,
+              -64.60925258948267
+            ],
+            [
+              -64.60925258948267,
+              32.00248623058175
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            15.251567619314198,
+            281.2040743371397
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 281.2040743371397,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.137998775465067e-12,
+          "evaluations": 1617,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -15.393274818848235,
+              1.7575697991598216
+            ],
+            [
+              1.7575697991598216,
+              -1.0119798219512608
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              205.91878432465145,
+              -3.3022173757716025
+            ],
+            [
+              -3.3022173757716025,
+              24.36272695750357
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            24.302684705634253,
+            205.97882657652076
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 205.97882657652076,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5236536717427946e-12,
+          "evaluations": 2247,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              62.527627569402775,
+              55.481207046758634
+            ],
+            [
+              55.481207046758634,
+              -10.298724478018679
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -661.0704221990574,
+              254.16334239314557
+            ],
+            [
+              254.16334239314557,
+              -564.681951279544
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -871.5684536279841,
+            -354.1839198506173
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 871.5684536279841,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.287222898075221e-12,
+          "evaluations": 2121,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              67.94210014070391,
+              44.38722109354803
+            ],
+            [
+              44.38722109354803,
+              11.14032811977601
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -449.876984971843,
+              107.86434237037005
+            ],
+            [
+              107.86434237037005,
+              -382.9408223999783
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -529.3461819422694,
+            -303.4716254295519
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 529.3461819422694,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.998625923726253e-12,
+          "evaluations": 1533,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              31.957663799495514,
+              8.652878091060552
+            ],
+            [
+              8.652878091060552,
+              24.258669076149246
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -918.2595403805831,
+              -174.04441139094865
+            ],
+            [
+              -174.04441139094865,
+              -163.42858986351308
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -956.4567431060668,
+            -125.23138713802936
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 956.4567431060668,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.836164656491416e-12,
+          "evaluations": 1323,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -8.329318936141574,
+              4.21371621019466
+            ],
+            [
+              4.21371621019466,
+              3.907660682325313
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -825.7420187197681,
+              -46.641045232486455
+            ],
+            [
+              -46.641045232486455,
+              -51.909275952676246
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -828.5430648902608,
+            -49.108229782183564
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 828.5430648902608,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.529920719027991e-12,
+          "evaluations": 1365,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              186.41791998827023,
+              33.941969332232674
+            ],
+            [
+              33.941969332232674,
+              54.894964221777634
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1759.9278785571862,
+              163.33708805987862
+            ],
+            [
+              163.33708805987862,
+              -1329.3956839919867
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1814.8811310169065,
+            -1274.4424315322667
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1814.8811310169065,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.739961145409861e-06,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              121.9673858129492,
+              10.154505624608392
+            ],
+            [
+              10.154505624608392,
+              80.31732687159158
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1809.3673902828466,
+              60.927117130454015
+            ],
+            [
+              60.927117130454015,
+              -977.1567992769693
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1813.8042811862374,
+            -972.7199083735785
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1813.8042811862374,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5012159192126618e-11,
+          "evaluations": 2877,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              23.96928532757948,
+              45.14258745744164
+            ],
+            [
+              45.14258745744164,
+              44.905466613891626
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1853.682422852739,
+              5.403437298720755
+            ],
+            [
+              5.403437298720755,
+              -323.9099628282547
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1853.7015085475991,
+            -323.8908771333946
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1853.7015085475991,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.360903731265011e-11,
+          "evaluations": 1575,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              21.464060968405384,
+              30.382703859298715
+            ],
+            [
+              30.382703859298715,
+              14.76047035791774
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1820.764923149588,
+              -6.203447199652645
+            ],
+            [
+              -6.203447199652645,
+              -112.68470659104743
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1820.7874526825722,
+            -112.66217705806301
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1820.7874526825722,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.3622173454419946e-11,
+          "evaluations": 2205,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              203.1192357837907,
+              -25.393472243902988
+            ],
+            [
+              -25.393472243902988,
+              108.2107519746245
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1853.043983256898,
+              -177.0835553428263
+            ],
+            [
+              -177.0835553428263,
+              -1316.1796232425042
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1906.1929296179505,
+            -1263.0306768814517
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1906.1929296179505,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.341921175133225e-06,
+          "evaluations": 3759,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              154.14906133751484,
+              -40.35378567143637
+            ],
+            [
+              -40.35378567143637,
+              104.21067991979683
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -2033.5265885885792,
+              -136.556342073649
+            ],
+            [
+              -136.556342073649,
+              -1177.6789491850345
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -2054.7869516322485,
+            -1156.418586141365
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 2054.7869516322485,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5943270198708737e-05,
+          "evaluations": 3549,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              67.79794942984026,
+              -19.295304871637914
+            ],
+            [
+              -19.295304871637914,
+              23.275633412560286
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1909.901831417246,
+              -284.7634539916687
+            ],
+            [
+              -284.7634539916687,
+              -552.5138095260667
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1967.221261396941,
+            -495.19437954637175
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1967.221261396941,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 9.08274293069535e-06,
+          "evaluations": 1533,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              100.32027016564352,
+              -17.539358509006338
+            ],
+            [
+              -17.539358509006338,
+              -2.9966069171984033
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1608.95892093063,
+              -266.6730084388166
+            ],
+            [
+              -266.6730084388166,
+              -116.91242376824933
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1655.1889026069387,
+            -70.68244209194071
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1655.1889026069387,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.993426782072845e-06,
+          "evaluations": 4095,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              110.84277071959248,
+              -58.454074121115205
+            ],
+            [
+              -58.454074121115205,
+              102.34907584959264
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1257.6637483221452,
+              -296.75081306107575
+            ],
+            [
+              -296.75081306107575,
+              -1092.7093326333936
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1483.185785389529,
+            -867.18729556601
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1483.185785389529,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.3072895684485917e-11,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              126.12482454857292,
+              -81.34228200277695
+            ],
+            [
+              -81.34228200277695,
+              77.32178505980485
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -942.6903412847786,
+              -124.24982667011675
+            ],
+            [
+              -124.24982667011675,
+              -418.5085379800468
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -970.6505733252569,
+            -390.5483059395685
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 970.6505733252569,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.4438793771808277e-05,
+          "evaluations": 6657,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              26.934951238797108,
+              -30.34436684280207
+            ],
+            [
+              -30.34436684280207,
+              1.5924079512532003
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -848.7014344946133,
+              -180.5371989214945
+            ],
+            [
+              -180.5371989214945,
+              -110.3578610828422
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -890.4815772087454,
+            -68.57771836871012
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 890.4815772087454,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.738365853110027e-06,
+          "evaluations": 5901,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              22.41929970135684,
+              -12.595775526385479
+            ],
+            [
+              -12.595775526385479,
+              4.557208333511669
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -700.0827870694824,
+              -109.62223871124554
+            ],
+            [
+              -109.62223871124554,
+              0.22559551410522355
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -716.8413822805242,
+            16.984190725147034
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 716.8413822805242,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5609698546987294e-06,
+          "evaluations": 4095,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              27.799837068698828,
+              -31.33583081180236
+            ],
+            [
+              -31.33583081180236,
+              111.72825899396963
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -358.8672735507417,
+              -330.16573405283384
+            ],
+            [
+              -330.16573405283384,
+              -1546.3246480548023
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1631.9509239911376,
+            -273.24099761440624
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1631.9509239911376,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 9.148749205703678e-06,
+          "evaluations": 3507,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              14.697821554548893,
+              -23.49243225040772
+            ],
+            [
+              -23.49243225040772,
+              64.18733943963855
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -35.59827085220876,
+              -419.21350344439026
+            ],
+            [
+              -419.21350344439026,
+              -1026.4272335630928
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1179.9930830396424,
+            117.96757862434096
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1179.9930830396424,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.111666708224757e-06,
+          "evaluations": 3507,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              2.6009234232625484,
+              -0.6210309809876813
+            ],
+            [
+              -0.6210309809876813,
+              21.417107458142443
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -38.481523868141636,
+              -118.87087736320503
+            ],
+            [
+              -118.87087736320503,
+              198.41937771795165
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -87.8428568632846,
+            247.7807107130946
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 247.7807107130946,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.074143704507457e-06,
+          "evaluations": 3507,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -5.960245143073344,
+              1.9061924544069164
+            ],
+            [
+              1.9061924544069164,
+              3.1125684344915694
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -36.933208070390535,
+              -47.82654036777213
+            ],
+            [
+              -47.82654036777213,
+              12.08598262241646
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -66.16464199952829,
+            41.31741655155421
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 66.16464199952829,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.232261598427496e-13,
+          "evaluations": 3549,
+          "qualified_for_design": false
+        }
+      ],
+      "rod_sections": {
+        "A2": [
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              4.720003603339763,
+              0.14445868871236056,
+              3944.894580208387
+            ],
+            "moment_Nmm": [
+              -306.8425299885217,
+              2781.6093814866376,
+              5.739295665556716
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.6839618149293913,
+              -0.22731859138870367,
+              3928.2809712710564
+            ],
+            "moment_Nmm": [
+              -230.44009125369783,
+              2701.417723592834,
+              -0.2585039178847798
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ],
+        "A4": [
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              -2.963619938762323,
+              2.9861335193489005,
+              -2.1996817770064854
+            ],
+            "moment_Nmm": [
+              -18.64549248950841,
+              -47.762035594519496,
+              2.535234878197366
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.048612048298577654,
+              -0.008621466601449483,
+              -0.1282503040332413
+            ],
+            "moment_Nmm": [
+              -0.08653569825915525,
+              1.0946802550613717,
+              0.07141575538515368
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "lug_nmv_m2_k1e6",
+      "nodes": 37075,
+      "elements": 19291,
+      "minimum_jacobian": 0.10939039881349166,
+      "run": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "6f97ec73288427ef4cd0240ad60e733dc24a5b75ef0a2b90bf84197118df1ff0",
+        "load_equilibrium": {
+          "force": [
+            1000.0,
+            0.0,
+            -20000.0
+          ],
+          "moment_at_plate_top": [
+            -216666.66666666672,
+            1500000.0000000007,
+            -10833.333333333336
+          ],
+          "loaded_area": 900.0,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "penalty",
+        "normal_penalty_N_per_mm3": 1000000.0,
+        "full_step_clearance": false,
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 2.0,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "force_recovery_checked": true,
+        "elapsed_seconds": 250.00731087500026,
+        "output_sha256": {
+          "dat": "40e07a74a95729815b4238837878ccc965c9a5e1fff1b305170a259ed6c4b0d3",
+          "frd": "64c0f73ba92709c1f49f45bd1ca5ce1b9046a6ea884fda271e5123cccd9bd785",
+          "sta": "a6f54af1cc5493b8976e8e3ad29bd04259972462729d213ca21b940b16ee167d"
+        },
+        "normalized_equilibrium_error": 1.2859342522591762e-05
+      },
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 37075,
+        "elements": 19291,
+        "mesh_factor": 2.0,
+        "support": {
+          "force_N": [
+            -1000.0001966400002,
+            -7726.121821900001,
+            19999.999468100003
+          ],
+          "moment_Nmm": [
+            249065.449182796,
+            -1500148.0671766696,
+            -360638.251674702
+          ]
+        },
+        "balance_residual": [
+          -0.00019664000024022243,
+          -7726.121821900001,
+          -0.0005318999974406324,
+          249065.449182796,
+          -148.0671766696032,
+          -360638.251674702
+        ],
+        "normalized_equilibrium_error": 1.2859342522591762e-05,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              65.75262000000005,
+              100.92398879999996,
+              -3943.0464799999995
+            ],
+            "moment_Nmm": [
+              -105811.9507255325,
+              -264215.53030386416,
+              -8562.093362785597
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -29.545487800000018,
+              -72.19035599,
+              2569.2167560000016
+            ],
+            "moment_Nmm": [
+              68461.834528263,
+              -163586.4068415137,
+              -3805.8786706080637
+            ]
+          }
+        },
+        "cement_contact_from_steel_equilibrium": {
+          "force_N": [
+            -1036.2071322,
+            null,
+            21373.829724
+          ],
+          "moment_Nmm": [
+            null,
+            -1072198.062854622,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          -2.388000000000043e-05,
+          0.0223914499
+        ],
+        "top_uz_range_mm": [
+          -0.175932,
+          0.0874605
+        ]
+      },
+      "independent_force_recovery": {
+        "qualified_for_design": false,
+        "method": "C3D10 integration-point consistent nodal forces",
+        "steel_support_from_stresses": {
+          "force_N": [
+            -1000.0001820650498,
+            -3212.3199892510747,
+            20000.79490221502
+          ],
+          "moment_Nmm": [
+            568911.6196910507,
+            -1499986.6354344261,
+            -173660.96829573362
+          ]
+        },
+        "support_reaction": {
+          "force_N": [
+            -1000.0001966400002,
+            -7726.121821900001,
+            19999.999468100003
+          ],
+          "moment_Nmm": [
+            249065.449182796,
+            -1500148.0671766696,
+            -360638.251674702
+          ]
+        },
+        "normalized_difference": 3.7059404466033696e-05,
+        "force_recovery_checked": true,
+        "note": "Combined steel/support interfaces, not isolated plate-grout pressure or local rod design forces."
+      },
+      "contact": {
+        "minimum_COPEN_mm": -4.60607e-05,
+        "maximum_CPRESS_MPa": 46.0607,
+        "note": "Averaged nodal output; neither a pointwise bound nor a resistance check."
+      },
+      "field_reconstruction": {
+        "PLATE": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.03184199884803987,
+          "difference_over_max_sampled_stress": 0.0009096799852526408,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A2": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.0263522968455357,
+          "difference_over_max_sampled_stress": 0.00032480977886173895,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A4": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.004006417674543653,
+          "difference_over_max_sampled_stress": 0.0001730445195536974,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        }
+      },
+      "sampled_plate_principal_moment_max_Nmm_per_mm": 2112.9245258745677,
+      "plate_at_explicit_points": [
+        {
+          "x_mm": -80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              0.833396443381176,
+              -9.24187971109745
+            ],
+            [
+              -9.24187971109745,
+              -14.875550821154668
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              56.05978762692045,
+              -69.39019297804576
+            ],
+            [
+              -69.39019297804576,
+              336.53163058860633
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            39.83129604488325,
+            352.7601221706435
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 352.7601221706435,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.906304288005411e-07,
+          "evaluations": 4977,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -4.547398653345592,
+              -9.161798511382424
+            ],
+            [
+              -9.161798511382424,
+              -6.263471162062273
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -39.394310018372074,
+              -47.77048602964429
+            ],
+            [
+              -47.77048602964429,
+              93.78900913831171
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -54.756713554107776,
+            109.15141267404742
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 109.15141267404742,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.981879548041252e-07,
+          "evaluations": 6531,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              2.8223316044440114,
+              3.616898059818382
+            ],
+            [
+              3.616898059818382,
+              -0.007317473677108372
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -18.50765797028573,
+              -57.16601523347546
+            ],
+            [
+              -57.16601523347546,
+              -193.15590351185742
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -210.20349968524351,
+            -1.4600617968995984
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 210.20349968524351,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.3583331013466328e-12,
+          "evaluations": 3129,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              0.7509913060484802,
+              0.6220749769126916
+            ],
+            [
+              0.6220749769126916,
+              0.3546590628160524
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              20.38275372866292,
+              -16.8276464770541
+            ],
+            [
+              -16.8276464770541,
+              -29.684126552274115
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -34.814287178675784,
+            25.512914355064588
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 34.814287178675784,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.792446485626006e-13,
+          "evaluations": 3759,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -22.0072603092728,
+              -6.363508591941451
+            ],
+            [
+              -6.363508591941451,
+              -14.280473177385556
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              314.03868976158117,
+              -76.15349824659934
+            ],
+            [
+              -76.15349824659934,
+              236.61745502761318
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            189.90051716721257,
+            360.7556276219818
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 360.7556276219818,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.182322690834783e-06,
+          "evaluations": 4725,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -28.796422938947863,
+              -7.893326948583952
+            ],
+            [
+              -7.893326948583952,
+              -11.75728395691234
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              182.49545717771005,
+              -78.47128210947265
+            ],
+            [
+              -78.47128210947265,
+              12.915052383479456
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -17.824483981544844,
+            213.23499354273434
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 213.23499354273434,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.5704811413862725e-06,
+          "evaluations": 10101,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              0.45446757411951144,
+              -3.9174497743732966
+            ],
+            [
+              -3.9174497743732966,
+              -5.8781481008505505
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              263.8865574671169,
+              55.50036063496824
+            ],
+            [
+              55.50036063496824,
+              -32.50697714493671
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -42.55865965933687,
+            273.93823998151703
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 273.93823998151703,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.478948028218441e-12,
+          "evaluations": 5607,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -0.6339206872043123,
+              -2.8772341744359946
+            ],
+            [
+              -2.8772341744359946,
+              -0.6502835350361684
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              283.35002650241614,
+              1.47345608106649
+            ],
+            [
+              1.47345608106649,
+              9.38015150863051
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            9.372227243129066,
+            283.3579507679176
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 283.3579507679176,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 8.829712591152996e-07,
+          "evaluations": 4515,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -55.80594559173199,
+              10.33336605066202
+            ],
+            [
+              10.33336605066202,
+              -5.853340167186369
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              602.368224086791,
+              15.94801485701138
+            ],
+            [
+              15.94801485701138,
+              281.5027725971989
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            280.71205504734127,
+            603.1589416366486
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 603.1589416366486,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.774173480640136e-06,
+          "evaluations": 4095,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -25.863644919740235,
+              16.973780869603324
+            ],
+            [
+              16.973780869603324,
+              -16.006938250996985
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              706.656797072449,
+              -13.977687901746716
+            ],
+            [
+              -13.977687901746716,
+              187.0601714361666
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            186.68442885632737,
+            707.0325396522882
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 707.0325396522882,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.282186079238447e-12,
+          "evaluations": 2961,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              -9.444134172617263,
+              -15.685700893499908
+            ],
+            [
+              -15.685700893499908,
+              -3.779819287278886
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              585.9383069777845,
+              -38.174023625143775
+            ],
+            [
+              -38.174023625143775,
+              51.8901756342221
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            49.17527910806506,
+            588.6532035039415
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 588.6532035039415,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.8670110079122563e-06,
+          "evaluations": 5271,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -35.08482439598861,
+              -6.019938161944862
+            ],
+            [
+              -6.019938161944862,
+              -0.3293864571645356
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              559.3757287333731,
+              -13.540738686378036
+            ],
+            [
+              -13.540738686378036,
+              42.19372911298371
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            41.839451331543444,
+            559.7300065148133
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 559.7300065148133,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.072746361530277e-06,
+          "evaluations": 3591,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -28.1667944091832,
+              45.042612818177275
+            ],
+            [
+              45.042612818177275,
+              -0.4104902966749954
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              59.97558976421388,
+              270.8132727144793
+            ],
+            [
+              270.8132727144793,
+              -61.781914581581255
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -278.4748669184482,
+            276.6685421010808
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 278.4748669184482,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.8315375843360816e-06,
+          "evaluations": 2877,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              23.285811585503996,
+              30.77088052919907
+            ],
+            [
+              30.77088052919907,
+              -10.604355719792641
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              337.8850797415748,
+              35.99361175214393
+            ],
+            [
+              35.99361175214393,
+              -80.75885455796521
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -83.83092220770048,
+            340.9571473913102
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 340.9571473913102,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.947484378367002e-12,
+          "evaluations": 1995,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              28.17760343220957,
+              4.245189080067805
+            ],
+            [
+              4.245189080067805,
+              -7.820073297605818
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              359.89782319195194,
+              -29.808618277150227
+            ],
+            [
+              -29.808618277150227,
+              72.629062795293
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            69.56855931136477,
+            362.95832667588013
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 362.95832667588013,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.7754240630705634e-12,
+          "evaluations": 2079,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -22.62511511900223,
+              3.852677403981484
+            ],
+            [
+              3.852677403981484,
+              -0.2983482389277545
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              239.8187835180344,
+              13.791488814433897
+            ],
+            [
+              13.791488814433897,
+              17.6937661471803
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            16.840744189093826,
+            240.67180547612088
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 240.67180547612088,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.0138986064569776e-06,
+          "evaluations": 2583,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              85.72912485761556,
+              39.08191161166261
+            ],
+            [
+              39.08191161166261,
+              10.966357998249656
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -492.4633508963249,
+              262.870203076954
+            ],
+            [
+              262.870203076954,
+              -346.95289609543494
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -692.4608810984557,
+            -146.95536589330408
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 692.4608810984557,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.9879329691254908e-06,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              54.559637765715095,
+              40.007903196631446
+            ],
+            [
+              40.007903196631446,
+              6.716254398513939
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -521.5067213144436,
+              -39.139978587907414
+            ],
+            [
+              -39.139978587907414,
+              -373.46912262807183
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -531.2179678333534,
+            -363.75787610916194
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 531.2179678333534,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.73692193028638e-12,
+          "evaluations": 2961,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              19.996538090073468,
+              11.207971260363816
+            ],
+            [
+              11.207971260363816,
+              14.297272027650871
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -820.1284757518945,
+              -153.10815306352507
+            ],
+            [
+              -153.10815306352507,
+              -161.8303786601603
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -853.9962349342281,
+            -127.96261947782673
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 853.9962349342281,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.794358360034636e-12,
+          "evaluations": 1323,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -15.117389601959971,
+              0.04240662504388094
+            ],
+            [
+              0.04240662504388094,
+              2.1872614205262315
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -845.3628038428475,
+              -57.742193474815515
+            ],
+            [
+              -57.742193474815515,
+              -46.720354133135466
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -849.5159914689634,
+            -42.567166507019515
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 849.5159914689634,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.8347087314158874e-06,
+          "evaluations": 2499,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              195.61459335762333,
+              31.73944261438393
+            ],
+            [
+              31.73944261438393,
+              54.98354276361572
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1844.4243761786108,
+              173.31003805606485
+            ],
+            [
+              173.31003805606485,
+              -1355.8514776684779
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1899.6579405797988,
+            -1300.6179132672899
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1899.6579405797988,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.1656260369751395e-05,
+          "evaluations": 3969,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              99.35787552922913,
+              33.93474347644671
+            ],
+            [
+              33.93474347644671,
+              68.72109034356583
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -2105.6356388464646,
+              88.32916158568354
+            ],
+            [
+              88.32916158568354,
+              -1042.5223154481569
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -2112.9245258745677,
+            -1035.2334284200538
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 2112.9245258745677,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.204192186694354e-11,
+          "evaluations": 2625,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              34.056820998655176,
+              44.78948629484037
+            ],
+            [
+              44.78948629484037,
+              42.88708850681142
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1869.1869847593439,
+              -86.37857744582087
+            ],
+            [
+              -86.37857744582087,
+              -255.16667114046018
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1873.7965984306138,
+            -250.55705746919008
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1873.7965984306138,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.356712538783977e-11,
+          "evaluations": 2163,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              11.713363772119976,
+              31.80956021344763
+            ],
+            [
+              31.80956021344763,
+              14.447442475405284
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1770.9315965148662,
+              12.677671605531732
+            ],
+            [
+              12.677671605531732,
+              -74.72486443939027
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1771.0263458027162,
+            -74.63011515154048
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1771.0263458027162,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.042976943834857e-06,
+          "evaluations": 4137,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              199.86695418373344,
+              -22.564774656644744
+            ],
+            [
+              -22.564774656644744,
+              102.82557977302184
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1851.4415573089682,
+              -134.89491684814735
+            ],
+            [
+              -134.89491684814735,
+              -1367.160592390329
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1886.4808934459898,
+            -1332.1212562533074
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1886.4808934459898,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.4423413562160734e-05,
+          "evaluations": 2415,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              144.714530196574,
+              -41.19781424695396
+            ],
+            [
+              -41.19781424695396,
+              98.76574397994604
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -2043.910049016177,
+              -191.91206555036504
+            ],
+            [
+              -191.91206555036504,
+              -1242.475085123077
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -2087.495100532347,
+            -1198.8900336069073
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 2087.495100532347,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.0754259650291384e-05,
+          "evaluations": 3003,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              71.52867411934692,
+              -8.784787558957857
+            ],
+            [
+              -8.784787558957857,
+              32.27168010411803
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1816.9172002012417,
+              -312.43897581087026
+            ],
+            [
+              -312.43897581087026,
+              -433.80655718784675
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1884.2208091354908,
+            -366.50294825359776
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1884.2208091354908,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.4180552905796763e-11,
+          "evaluations": 2289,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              85.66457921546997,
+              -23.764077403389837
+            ],
+            [
+              -23.764077403389837,
+              -6.133343189987662
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1794.4217219824554,
+              -294.89880801458884
+            ],
+            [
+              -294.89880801458884,
+              -188.53690434903652
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1846.8633315135316,
+            -136.0952948179602
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1846.8633315135316,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.6165445443932902e-11,
+          "evaluations": 4347,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              112.59094943198988,
+              -60.782813424151804
+            ],
+            [
+              -60.782813424151804,
+              92.07392300394775
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1145.3753252066297,
+              -327.5863592469326
+            ],
+            [
+              -327.5863592469326,
+              -1116.5623767371346
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1458.8718385528691,
+            -803.0658633908952
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1458.8718385528691,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.0025791198698749e-05,
+          "evaluations": 4893,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              123.3571872751058,
+              -81.87470756939145
+            ],
+            [
+              -81.87470756939145,
+              76.88471926812514
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -932.9143146834365,
+              -115.6768919959428
+            ],
+            [
+              -115.6768919959428,
+              -414.26795498304745
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -957.5447489138826,
+            -389.6375207526014
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 957.5447489138826,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.2518873609150176e-05,
+          "evaluations": 7077,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              17.15798731535594,
+              -23.783020483979367
+            ],
+            [
+              -23.783020483979367,
+              0.9177390306044241
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -773.49178536145,
+              -173.02784990788487
+            ],
+            [
+              -173.02784990788487,
+              -91.64885517154352
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -814.8870504866572,
+            -50.2535900463363
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 814.8870504866572,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.648359254094682e-06,
+          "evaluations": 4305,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              28.892397768976366,
+              -13.672209958336982
+            ],
+            [
+              -13.672209958336982,
+              6.296338504665051
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -844.5364262958014,
+              -166.95889036881474
+            ],
+            [
+              -166.95889036881474,
+              -34.17034628168548
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -877.5868480218099,
+            -1.119924555676981
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 877.5868480218099,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.031533896633682e-12,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              11.317563386410288,
+              -34.174593495426656
+            ],
+            [
+              -34.174593495426656,
+              98.07493248372108
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -391.9469259061284,
+              -390.6036988822331
+            ],
+            [
+              -390.6036988822331,
+              -1605.5986674438254
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1720.443696056997,
+            -277.101897292957
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1720.443696056997,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.044890161709424e-05,
+          "evaluations": 4137,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              26.2656467776259,
+              -24.564091297740426
+            ],
+            [
+              -24.564091297740426,
+              65.99694854632911
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -41.758160928950424,
+              -395.1587837894021
+            ],
+            [
+              -395.1587837894021,
+              -1077.9624012683646
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1211.4585249040447,
+            91.73796270672987
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1211.4585249040447,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.053563258087381e-06,
+          "evaluations": 6237,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              0.5705650171221277,
+              0.6176684005886567
+            ],
+            [
+              0.6176684005886567,
+              20.06884489950296
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -48.61209272142703,
+              -125.55995729806264
+            ],
+            [
+              -125.55995729806264,
+              188.8681590612451
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -102.68550904649729,
+            242.94157538631538
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 242.94157538631538,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.1248837238309899e-06,
+          "evaluations": 4557,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -0.6975848734420369,
+              3.8156805302746872
+            ],
+            [
+              3.8156805302746872,
+              2.186658783108653
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -75.19412009262541,
+              -44.0933525893905
+            ],
+            [
+              -44.0933525893905,
+              26.967044905268185
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -91.59279107950209,
+            43.36571589214486
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 91.59279107950209,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.884005316144768e-13,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        }
+      ],
+      "rod_sections": {
+        "A2": [
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              -3.4940844163479547,
+              0.546935550405282,
+              3936.551860273623
+            ],
+            "moment_Nmm": [
+              -187.04836662850252,
+              2659.76762911109,
+              0.08296555393387148
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.42423707748488476,
+              0.00549162623507814,
+              3946.9946272499687
+            ],
+            "moment_Nmm": [
+              -196.72590975455398,
+              2704.644249597876,
+              0.47033575988924
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ],
+        "A4": [
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              -0.8605913015009544,
+              4.182049144622477,
+              -11.139522573081852
+            ],
+            "moment_Nmm": [
+              -8.998170466304805,
+              -35.73418973186699,
+              -3.9638179761659655
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.0065086087052835875,
+              0.014625676558321121,
+              -0.239991814176848
+            ],
+            "moment_Nmm": [
+              0.6549281806815774,
+              0.014865222267382941,
+              0.21089835944143132
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "lug_nmv_m3_k1e7",
+      "nodes": 31285,
+      "elements": 16073,
+      "minimum_jacobian": 0.8245750036266453,
+      "run": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "1c1c02c877fde606acf8b36dc24fc9de324497760b84da03fe35dcb49cec1782",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999999,
+            0.0,
+            -19999.999999999996
+          ],
+          "moment_at_plate_top": [
+            -216666.6666666667,
+            1500000.0000000005,
+            -10833.333333333336
+          ],
+          "loaded_area": 900.0000000000001,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "penalty",
+        "normal_penalty_N_per_mm3": 10000000.0,
+        "full_step_clearance": false,
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 3.0,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": true,
+        "force_recovery_checked": true,
+        "elapsed_seconds": 207.58182241300165,
+        "output_sha256": {
+          "dat": "23e6d37149ad40100591d8ee03ec3060a4092cd873f887986c2374dd86a579c7",
+          "frd": "e093e2adb96af13ef4f69e0bdc612c62c84421f482fb51110caef96e8f42c942",
+          "sta": "6fc83e360c368140a1aa4ff56bd70b211f95e8045954b1bf30c1a4059d6205df"
+        },
+        "normalized_equilibrium_error": 1.275595978646774e-05
+      },
+      "diagnostics": {
+        "qualified_for_design": false,
+        "nodes": 31285,
+        "elements": 16073,
+        "mesh_factor": 3.0,
+        "support": {
+          "force_N": [
+            -1000.0002714199992,
+            -7670.789247999998,
+            20000.0002224
+          ],
+          "moment_Nmm": [
+            256781.93861149997,
+            -1500146.876790005,
+            -337611.73008820455
+          ]
+        },
+        "balance_residual": [
+          -0.00027141999919422233,
+          -7670.789247999998,
+          0.0002224000018031802,
+          256781.93861149997,
+          -146.8767900050152,
+          -337611.73008820455
+        ],
+        "normalized_equilibrium_error": 1.275595978646774e-05,
+        "numerically_equilibrated": true,
+        "anchor_end_actions": {
+          "A2": {
+            "force_N": [
+              42.589984,
+              46.67727999999998,
+              -3929.906419999999
+            ],
+            "moment_Nmm": [
+              -112091.16135250828,
+              -260413.04060064105,
+              -4311.673194920788
+            ]
+          },
+          "A4": {
+            "force_N": [
+              -2.207997000000005,
+              -74.79919175000002,
+              2560.5912000000008
+            ],
+            "moment_Nmm": [
+              67898.20618439851,
+              -166370.9161235029,
+              -4792.6534865701105
+            ]
+          }
+        },
+        "cement_contact_from_steel_equilibrium": {
+          "force_N": [
+            -1040.381987,
+            null,
+            21369.315219999997
+          ],
+          "moment_Nmm": [
+            null,
+            -1073216.043275856,
+            null
+          ]
+        },
+        "nodal_gap_range_mm": [
+          -5.389999999999215e-06,
+          0.0222964973
+        ],
+        "top_uz_range_mm": [
+          -0.175598,
+          0.0872379
+        ]
+      },
+      "independent_force_recovery": {
+        "qualified_for_design": false,
+        "method": "C3D10 integration-point consistent nodal forces",
+        "steel_support_from_stresses": {
+          "force_N": [
+            -999.9999678906271,
+            -3588.8966700802066,
+            20000.788364630596
+          ],
+          "moment_Nmm": [
+            560941.2316020028,
+            -1499983.6082812669,
+            -191293.19900080396
+          ]
+        },
+        "support_reaction": {
+          "force_N": [
+            -1000.0002714199992,
+            -7670.789247999998,
+            20000.0002224
+          ],
+          "moment_Nmm": [
+            256781.93861149997,
+            -1500146.876790005,
+            -337611.73008820455
+          ]
+        },
+        "normalized_difference": 3.675367283848145e-05,
+        "force_recovery_checked": true,
+        "note": "Combined steel/support interfaces, not isolated plate-grout pressure or local rod design forces."
+      },
+      "contact": {
+        "minimum_COPEN_mm": -5.02554e-06,
+        "maximum_CPRESS_MPa": 50.2554,
+        "note": "Averaged nodal output; neither a pointwise bound nor a resistance check."
+      },
+      "field_reconstruction": {
+        "PLATE": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.04750494748459017,
+          "difference_over_max_sampled_stress": 0.0011789861939248785,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A2": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.014864367828560132,
+          "difference_over_max_sampled_stress": 0.00025445574464253617,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        },
+        "A4": {
+          "sampled_elements": 30,
+          "max_stress_difference_MPa": 0.0036240118733607152,
+          "difference_over_max_sampled_stress": 9.212261119181833e-05,
+          "source": "FRD displacements compared with independently printed integration-point stresses",
+          "qualified_for_design": false
+        }
+      },
+      "sampled_plate_principal_moment_max_Nmm_per_mm": 2055.3418225380883,
+      "plate_at_explicit_points": [
+        {
+          "x_mm": -80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              0.2748577836886687,
+              -8.717493258527863
+            ],
+            [
+              -8.717493258527863,
+              -14.69901414075941
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              70.09562153571933,
+              -61.33377167132542
+            ],
+            [
+              -61.33377167132542,
+              348.04649224045124
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            57.16317961106607,
+            360.97893416510453
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 360.97893416510453,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.1243505150868625e-06,
+          "evaluations": 3969,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -7.73406872959233,
+              -9.876618836599084
+            ],
+            [
+              -9.876618836599084,
+              -7.680639101379535
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -56.39260790975643,
+              -45.8742530392037
+            ],
+            [
+              -45.8742530392037,
+              82.15237495019593
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -70.20516423700917,
+            95.9649312774487
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 95.9649312774487,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.718589138531411e-07,
+          "evaluations": 6405,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              2.802660264128978,
+              2.1339702054751144
+            ],
+            [
+              2.1339702054751144,
+              -2.4605738733529616
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -19.188142068877,
+              -52.1576318717816
+            ],
+            [
+              -52.1576318717816,
+              -190.79160915041055
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -205.40081147358754,
+            -4.578939745700003
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 205.40081147358754,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.849147065330044e-07,
+          "evaluations": 5397,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              1.2053630247576685,
+              0.7422923238502894
+            ],
+            [
+              0.7422923238502894,
+              -0.7664610195552557
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              18.711210070324842,
+              -22.404723511549175
+            ],
+            [
+              -22.404723511549175,
+              -21.894483117766594
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -31.827000180378263,
+            28.643727132936508
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 31.827000180378263,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.566833218416761e-13,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -18.769005571331057,
+              -5.864185810592842
+            ],
+            [
+              -5.864185810592842,
+              -16.765737206935864
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              345.56505388487705,
+              -59.76999385698068
+            ],
+            [
+              -59.76999385698068,
+              237.45769053045908
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            210.92444604390036,
+            372.09829837143576
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 372.09829837143576,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.1667921325549916e-12,
+          "evaluations": 3969,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -26.71318819851068,
+              -6.893631891699099
+            ],
+            [
+              -6.893631891699099,
+              -8.035018419136359
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              207.64468745405193,
+              -91.36773513301182
+            ],
+            [
+              -91.36773513301182,
+              67.04188875818663
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            22.059508789106488,
+            252.62706742313208
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 252.62706742313208,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.953889401298865e-06,
+          "evaluations": 10059,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              1.630625599420845,
+              -6.368479131992669
+            ],
+            [
+              -6.368479131992669,
+              -7.144163241404622
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              218.6721982468865,
+              47.91948688063526
+            ],
+            [
+              47.91948688063526,
+              -63.546906078985735
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -71.46145577386241,
+            226.58674794176318
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 226.58674794176318,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.920498741909101e-07,
+          "evaluations": 3843,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -1.2605484428396208,
+              -2.8593607556395693
+            ],
+            [
+              -2.8593607556395693,
+              -1.5084649537163541
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              243.9071716092902,
+              5.950104309031756
+            ],
+            [
+              5.950104309031756,
+              -16.587698274331437
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -16.7235369921799,
+            244.04301032713863
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 244.04301032713863,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 8.433789785075217e-07,
+          "evaluations": 3759,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -57.08636288717647,
+              13.752354882482681
+            ],
+            [
+              13.752354882482681,
+              -9.25689475222001
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              579.9648421314508,
+              38.621171566343044
+            ],
+            [
+              38.621171566343044,
+              248.3193935315675
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            243.88122746789287,
+            584.4030081951255
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 584.4030081951255,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.987122874146908e-06,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              -37.47432243778998,
+              15.928160716693565
+            ],
+            [
+              15.928160716693565,
+              -18.228649655246272
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              716.61262047835,
+              5.112824318062351
+            ],
+            [
+              5.112824318062351,
+              194.23819267544908
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            194.18815487242037,
+            716.6626582813788
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 716.6626582813788,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.990151624101579e-06,
+          "evaluations": 4011,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              -19.892315560424276,
+              -8.767182568481314
+            ],
+            [
+              -8.767182568481314,
+              -10.74666622663971
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              544.2051590672315,
+              -19.489371036040538
+            ],
+            [
+              -19.489371036040538,
+              27.118564809492913
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            26.385036761781393,
+            544.9386871149431
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 544.9386871149431,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.2290889598914336e-12,
+          "evaluations": 1995,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -31.652229677965668,
+              -6.861167195066769
+            ],
+            [
+              -6.861167195066769,
+              -1.0185494061048819
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              533.2643008898698,
+              -15.147937451490545
+            ],
+            [
+              -15.147937451490545,
+              18.936047313621128
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            18.490298290019723,
+            533.7100499134713
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 533.7100499134713,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.412579682526588e-06,
+          "evaluations": 3423,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              -24.265834853567863,
+              54.225956130393186
+            ],
+            [
+              54.225956130393186,
+              -6.036407516414934
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              30.686773428931456,
+              289.6614722470473
+            ],
+            [
+              289.6614722470473,
+              -155.5611341612734
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -366.69996033565616,
+            241.82559960331415
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 366.69996033565616,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.506014443813785e-06,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              34.069329189113645,
+              28.56042190325876
+            ],
+            [
+              28.56042190325876,
+              -6.690370500828016
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              244.56221132463125,
+              90.74513862848268
+            ],
+            [
+              90.74513862848268,
+              -83.87235694283645
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -107.27702406471131,
+            267.96687844650614
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 267.96687844650614,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.81369962669816e-12,
+          "evaluations": 2877,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              15.877872532904563,
+              8.96546387929654
+            ],
+            [
+              8.96546387929654,
+              -5.262999209902781
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              264.37332198156207,
+              -64.54370328704248
+            ],
+            [
+              -64.54370328704248,
+              31.931413563024634
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            15.211780172724223,
+            281.09295537186244
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 281.09295537186244,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.136475843832897e-12,
+          "evaluations": 1617,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": -20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -15.42546991433861,
+              1.7547631109329276
+            ],
+            [
+              1.7547631109329276,
+              -1.025633245823823
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              205.87066449689567,
+              -3.2994822295865673
+            ],
+            [
+              -3.2994822295865673,
+              24.326293033168817
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            24.266346314432653,
+            205.9306112156318
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 205.9306112156318,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5234707496836083e-12,
+          "evaluations": 2247,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              62.44442645762226,
+              55.43479182925115
+            ],
+            [
+              55.43479182925115,
+              -10.431927516830712
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -660.7810326110565,
+              254.3574950288149
+            ],
+            [
+              254.3574950288149,
+              -564.742471765399
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -871.6122622701279,
+            -353.9112421063277
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 871.6122622701279,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.275692051271055e-12,
+          "evaluations": 2163,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              67.771586176079,
+              44.30024874042913
+            ],
+            [
+              44.30024874042913,
+              10.957365386767519
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -450.85209019292415,
+              108.09363254932198
+            ],
+            [
+              108.09363254932198,
+              -382.8575536859957
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -530.168755974096,
+            -303.5408879048239
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 530.168755974096,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.9943475703458556e-12,
+          "evaluations": 1533,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              31.928498411179895,
+              8.680795407067123
+            ],
+            [
+              8.680795407067123,
+              24.202283987491455
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -918.2101143788568,
+              -173.88316059544658
+            ],
+            [
+              -173.88316059544658,
+              -163.8677630049176
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -956.3622456561759,
+            -125.71563172759852
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 956.3622456561759,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.830724402835333e-12,
+          "evaluations": 1323,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 0.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -8.375256580580606,
+              4.215998287905193
+            ],
+            [
+              4.215998287905193,
+              3.926015112681181
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -825.5449704900109,
+              -46.65311546758902
+            ],
+            [
+              -46.65311546758902,
+              -52.230198766087895
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -828.34932501398,
+            -49.42584424211883
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 828.34932501398,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.525611907439156e-12,
+          "evaluations": 1365,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              186.3037642421301,
+              33.90101137063421
+            ],
+            [
+              33.90101137063421,
+              54.951190794849694
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1759.232215659333,
+              163.52808104625197
+            ],
+            [
+              163.52808104625197,
+              -1329.6697779287458
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1814.3998906016093,
+            -1274.5021029864695
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1814.3998906016093,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.732819323992604e-06,
+          "evaluations": 2919,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              122.01439825649955,
+              10.029749426838896
+            ],
+            [
+              10.029749426838896,
+              80.41527189841744
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1810.1347349863875,
+              61.88934814381233
+            ],
+            [
+              61.88934814381233,
+              -978.5741439139535
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1814.715647900534,
+            -973.9932309998071
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1814.715647900534,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5018119305730556e-11,
+          "evaluations": 2877,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              23.867174461586355,
+              45.093839312130186
+            ],
+            [
+              45.093839312130186,
+              44.89739526065475
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1853.2598213123567,
+              5.592405319932405
+            ],
+            [
+              5.592405319932405,
+              -324.8900091689641
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1853.2802840160111,
+            -324.8695464653098
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1853.2802840160111,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.3600331484269876e-11,
+          "evaluations": 1575,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 20.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              21.506310497189663,
+              30.36759618337759
+            ],
+            [
+              30.36759618337759,
+              14.85174110560238
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1820.0988036442393,
+              -6.290038540768071
+            ],
+            [
+              -6.290038540768071,
+              -113.27439475549738
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1820.1219835608902,
+            -113.25121483884645
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1820.1219835608902,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.35982616266198e-11,
+          "evaluations": 2205,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              203.07693433455037,
+              -25.420737538947957
+            ],
+            [
+              -25.420737538947957,
+              108.23332314707807
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1853.3278944576914,
+              -177.1935286199978
+            ],
+            [
+              -177.1935286199978,
+              -1316.6908215432522
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1906.556218646553,
+            -1263.4624973543907
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1906.556218646553,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 6.346825235031462e-06,
+          "evaluations": 3759,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              154.12460147792135,
+              -40.39545998057871
+            ],
+            [
+              -40.39545998057871,
+              104.20185185137294
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -2034.0246652181474,
+              -136.77036365559627
+            ],
+            [
+              -136.77036365559627,
+              -1177.8264909330853
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -2055.3418225380883,
+            -1156.5093336131445
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 2055.3418225380883,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5902407045381282e-05,
+          "evaluations": 3549,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              67.76533148187957,
+              -19.29913286211949
+            ],
+            [
+              -19.29913286211949,
+              23.277473627790428
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1909.9159042903902,
+              -284.0061447291831
+            ],
+            [
+              -284.0061447291831,
+              -553.3222000592289
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1966.9734632133504,
+            -496.2646411362685
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1966.9734632133504,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 9.099654003206077e-06,
+          "evaluations": 1533,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 40.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              100.26803948611041,
+              -17.538419727136468
+            ],
+            [
+              -17.538419727136468,
+              -2.9894547603872046
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1608.0820104511336,
+              -266.4700337905231
+            ],
+            [
+              -266.4700337905231,
+              -117.65415640643751
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1654.2909008509218,
+            -71.44526600664932
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1654.2909008509218,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 4.0067333196245525e-06,
+          "evaluations": 4095,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              110.82876237625786,
+              -58.43418459541068
+            ],
+            [
+              -58.43418459541068,
+              102.35578023191741
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -1257.0566340616247,
+              -296.7137218507959
+            ],
+            [
+              -296.7137218507959,
+              -1093.64096071393
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1483.1071495221613,
+            -867.5904452533935
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1483.1071495221613,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.3050872383826306e-11,
+          "evaluations": 3717,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              125.99421742509445,
+              -81.36412892415836
+            ],
+            [
+              -81.36412892415836,
+              77.13956895353681
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -940.6108840963844,
+              -124.44945977757374
+            ],
+            [
+              -124.44945977757374,
+              -417.62230040011946
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -968.7144732972786,
+            -389.51871119922527
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 968.7144732972786,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.441460492669458e-05,
+          "evaluations": 6657,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              26.959650133579018,
+              -30.35862456819475
+            ],
+            [
+              -30.35862456819475,
+              1.5381869480203247
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -847.5171607595826,
+              -179.78460578362458
+            ],
+            [
+              -179.78460578362458,
+              -110.72127925266535
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -889.0454904843187,
+            -69.19294952792919
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 889.0454904843187,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 3.8063562879092984e-06,
+          "evaluations": 5859,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 60.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              22.419626176691498,
+              -12.59617716386299
+            ],
+            [
+              -12.59617716386299,
+              4.5763825203522055
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -699.4853330510698,
+              -109.16358853833844
+            ],
+            [
+              -109.16358853833844,
+              -0.4942158068288878
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -716.1370597652682,
+            16.157510907369506
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 716.1370597652682,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 1.5547482209417741e-06,
+          "evaluations": 4095,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 5.0,
+          "membrane_N_per_mm": [
+            [
+              27.84108986230674,
+              -31.310182380999546
+            ],
+            [
+              -31.310182380999546,
+              111.76093104913446
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -359.5830815378902,
+              -329.915176372274
+            ],
+            [
+              -329.915176372274,
+              -1546.212841367562
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1631.7695032992708,
+            -274.02641960618155
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1631.7695032992708,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 9.098370667781005e-06,
+          "evaluations": 3507,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 15.0,
+          "membrane_N_per_mm": [
+            [
+              14.722814104056766,
+              -23.447107389980253
+            ],
+            [
+              -23.447107389980253,
+              64.2359740888562
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -35.07452672172283,
+              -418.7875456448519
+            ],
+            [
+              -418.7875456448519,
+              -1024.8968491374526
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -1178.3066469270243,
+            118.3352710678491
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 1178.3066469270243,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 5.111013288485407e-06,
+          "evaluations": 3507,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 50.0,
+          "membrane_N_per_mm": [
+            [
+              2.61002575167433,
+              -0.6271501460521742
+            ],
+            [
+              -0.6271501460521742,
+              21.437563612339286
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -38.699749333912,
+              -118.69842145546184
+            ],
+            [
+              -118.69842145546184,
+              197.70445384368531
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -88.01198168709911,
+            247.01668619687243
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 247.01668619687243,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 2.082798595226852e-06,
+          "evaluations": 3549,
+          "qualified_for_design": false
+        },
+        {
+          "x_mm": 80.0,
+          "y_mm": 65.0,
+          "membrane_N_per_mm": [
+            [
+              -5.95421965090216,
+              1.91147848464941
+            ],
+            [
+              1.91147848464941,
+              3.125815386083167
+            ]
+          ],
+          "moment_Nmm_per_mm": [
+            [
+              -36.90639860741129,
+              -47.61963227307141
+            ],
+            [
+              -47.61963227307141,
+              11.571561033743
+            ]
+          ],
+          "principal_moments_Nmm_per_mm": [
+            -66.10109281889832,
+            40.76625524523004
+          ],
+          "max_abs_principal_moment_Nmm_per_mm": 66.10109281889832,
+          "quadrature": "adaptive Gauss-Kronrod, scipy.integrate.quad_vec",
+          "relative_tolerance": 1e-06,
+          "scaled_estimated_error_N_per_mm": 7.235409596193803e-13,
+          "evaluations": 3549,
+          "qualified_for_design": false
+        }
+      ],
+      "rod_sections": {
+        "A2": [
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              4.726276065338058,
+              0.1365805850388516,
+              3944.0118209418174
+            ],
+            "moment_Nmm": [
+              -307.7686806704807,
+              2778.875699523143,
+              5.775740851221625
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              -65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.7009915695169932,
+              -0.2439776915122202,
+              3928.18064974377
+            ],
+            "moment_Nmm": [
+              -232.33462620941077,
+              2699.9580781586915,
+              -0.2520993823829706
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ],
+        "A4": [
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              6.25
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              -2.975552852093573,
+              2.990818199190939,
+              -2.2226685606848298
+            ],
+            "moment_Nmm": [
+              -18.442172206395462,
+              -47.77577030558224,
+              2.6248162242328488
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          },
+          {
+            "center_mm": [
+              65.0,
+              30.0,
+              18.75
+            ],
+            "radius_mm": 8.5,
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "force_N": [
+              0.027728925632351246,
+              -0.023928242829179998,
+              -0.11967666805104621
+            ],
+            "moment_Nmm": [
+              0.19096225144236753,
+              0.9425898402826638,
+              0.011756267918279665
+            ],
+            "area_mm2": 226.98006922186354,
+            "radial_order": 24,
+            "angular_order": 96,
+            "qualified_for_design": false
+          }
+        ]
+      }
+    }
+  ],
+  "physical_inputs": {
+    "connection_type": "base_fixed_local_cfe",
+    "schema": 1,
+    "base": {
+      "schema_version": 2,
+      "app_version": "0.9.44-beam-on-beam-partial-dev",
+      "connection_type": "base_plate_fixed",
+      "connection": {
+        "column": {
+          "name": "Synthetic compact I",
+          "family": "Soldado",
+          "mass": 1.0,
+          "d": 80.0,
+          "bf": 60.0,
+          "tw": 10.0,
+          "tf": 10.0,
+          "clear": 60.0,
+          "area": 1800.0,
+          "source": "Seção informada pelo usuário"
+        },
+        "project": "Synthetic current contact diagnostic; not a design example",
+        "plate_steel": "ASTM A36",
+        "tp": 25.0,
+        "db": 19.05,
+        "a1": 40.0,
+        "a2": 180.0,
+        "external_anchor_count": 4,
+        "fck": 30.0,
+        "grout_fck": 60.0,
+        "grout_t": 30.0,
+        "N": 40000.0,
+        "M": 3000000.0,
+        "V": 2000.0,
+        "shear_path": "anchors",
+        "external_shear_rd": 0.0,
+        "external_shear_ref": "",
+        "notes": "",
+        "lug_bh": 40.0,
+        "lug_bv": 60.0,
+        "lug_t": 12.0,
+        "lug_steel": "ASTM A36",
+        "external_shape": "other",
+        "anchor_shear_rd": 0.0,
+        "anchor_shear_ref": "",
+        "anchor_shear_confirmation": "",
+        "anchor_shear_model": "direct_plate_bearing",
+        "anchor_washer_t": 8.0,
+        "anchor_washer_side": 40.0,
+        "base_fixity": "fixed",
+        "anchor_type": "unspecified",
+        "cone_model": "off",
+        "cone_subset_envelope": false,
+        "hef": 80.0,
+        "anchor_projection_above_plate": 0.0,
+        "block_xmin": -130.0,
+        "block_xmax": 130.0,
+        "block_ymin": -110.0,
+        "block_ymax": 110.0,
+        "block_h": 120.0,
+        "anchor_head_width": 65.0,
+        "anchor_head_length": 65.0,
+        "anchor_head_t": 30.0,
+        "anchor_bearing_t": 10.0,
+        "anchor_nut_t": 12.0,
+        "anchor_bottom_cover": 50.0,
+        "anchor_head_hole": 22.0,
+        "anchor_nut_bearing_area": 300.0,
+        "anchor_detail_ref": "",
+        "anchor_detail_confirmed": false,
+        "weld_web_type": "unspecified",
+        "weld_flange_type": "unspecified",
+        "weld_web_measure": "leg",
+        "weld_flange_measure": "leg",
+        "weld_web_size": 6.0,
+        "weld_flange_size": 6.0,
+        "stiffener_detail": "both",
+        "stiffener_length": 60.0,
+        "stiffener_height": 40.0,
+        "stiffener_t": 12.5,
+        "stiffener_flat": 20.0,
+        "flange_stiffener_t": 12.5,
+        "flange_stiffener_height": 40.0,
+        "flange_stiffener_flat": 20.0,
+        "active_key": {
+          "method": "active_plate_strips_v1",
+          "orientation": "normal_x",
+          "continuous": false,
+          "concrete_filled": false,
+          "contact_full_depth": true,
+          "H": 100.0,
+          "b": 240.0,
+          "t": 25.0,
+          "secondary_length": 200.0,
+          "secondary_t": 10.0,
+          "cross_exclusion_positive": 20.0,
+          "cross_exclusion_negative": 20.0,
+          "d": 200.0,
+          "bf": 200.0,
+          "tw": 10.0,
+          "tf": 25.0,
+          "product": "rolled",
+          "radius": null,
+          "junction_exclusion": 30.0,
+          "geometry_ref": "",
+          "steel": "ASTM A36",
+          "sharing": "unknown_envelope",
+          "alpha_min": 0.0,
+          "alpha_max": 1.0,
+          "share_ref": "",
+          "share_signs": "both",
+          "contact_intervals": {},
+          "weld_geometry": {}
+        },
+        "upper_washer": {
+          "model": "off",
+          "layout": "unspecified",
+          "leg": 0.0,
+          "steel": "unspecified",
+          "process": "unspecified",
+          "base_hole": 0.0,
+          "centered": false
+        },
+        "single_key_weld": {
+          "model": "off",
+          "weld_type": "fillet",
+          "layout": "two_equal_continuous",
+          "measure": "leg",
+          "size": 8.0,
+          "real_length": 100.0,
+          "effective_length": 100.0,
+          "process": "smaw_e7018",
+          "single_pass_confirmed": false,
+          "execution_ref": "",
+          "detail_confirmed": false,
+          "qualification_signature": ""
+        },
+        "single_key_concrete": {
+          "model": "off",
+          "rod_restraint": "unknown",
+          "restraint_ref": "",
+          "filled_detail_ref": "",
+          "filled_detail_confirmed": false,
+          "vent_detail_ref": "",
+          "vents_confirmed": false,
+          "force_model_ref": "",
+          "force_model_confirmed": false,
+          "compression_policy": "no_gain",
+          "qualification_signature": ""
+        },
+        "concrete_components": {
+          "model": "off",
+          "bearing_area": 0.0,
+          "bearing_area_ref": "",
+          "bearing_confirmation": "",
+          "mechanical_resistance": 0.0,
+          "mechanical_ref": "",
+          "distribution_ref": "",
+          "distribution_confirmation": "",
+          "force_a1": 0.0,
+          "force_a2": 0.0,
+          "force_a3": 0.0,
+          "force_a4": 0.0,
+          "parallel_model": "pending",
+          "optional_envelope": false,
+          "area_tension": 0.0,
+          "area_shear": 0.0,
+          "steel_area_ref": "",
+          "ductile": false,
+          "ductility_ref": ""
+        },
+        "column_weld": {
+          "model": "off",
+          "column_steel": "unspecified",
+          "process": "unspecified",
+          "web_length": 0.0,
+          "procedure_ref": "",
+          "detail_confirmed": false,
+          "cjp_detail": "unspecified",
+          "cjp_charpy_confirmed": false,
+          "base_charpy_confirmed": false,
+          "inspection_ref": "",
+          "flange_length": 0.0,
+          "flange_effective_length": 0.0,
+          "web_effective_length": 0.0,
+          "qualification_method": "unspecified",
+          "transfer_ref": "",
+          "allocation_basis": "",
+          "effective_length_basis": "",
+          "execution_ref": "",
+          "qualification_signature": "",
+          "normal_transfer": "welded",
+          "bearing_area": 0.0,
+          "bearing_ref": "",
+          "bearing_basis": ""
+        },
+        "direct_shear": {
+          "model": "off",
+          "material_name": "",
+          "material_basis": "unspecified",
+          "material_specification": "",
+          "material_reference": "",
+          "material_quality_reference": "",
+          "material_protocol": "",
+          "ductility_reference": "",
+          "certification_reference": "",
+          "supplementary_application_accepted": false,
+          "fy": 0.0,
+          "fu": 0.0,
+          "thread_area": 0.0,
+          "thread_standard": "metric",
+          "thread_tpi": 0.0,
+          "thread_area_source": "documented",
+          "thread_manufacture": "unspecified",
+          "thread_compliance": "unspecified",
+          "thread_reference": "",
+          "hole_diameter": 22.0,
+          "hole_kind": "unspecified",
+          "hole_basis": "en_normal_nominal",
+          "normal_hole_tolerance_verified": false,
+          "execution_reference": "",
+          "grout_complete": false,
+          "grout_cured": false,
+          "no_free_standoff": false,
+          "grout_reference": "",
+          "service_slip_requirement": "ordinary_bearing",
+          "service_total_limit": 0.0,
+          "plate_transfer_complete": false,
+          "plate_transfer_reference": "",
+          "static_loading": false,
+          "torsion_z": 0.0
+        }
+      },
+      "fixed_assumptions": [
+        "Referência de cálculo da placa sem enrijecedores: perfil I/H centrado e 4, 6 ou 8 chumbadores externos simétricos. Geometria Tipo 1: L=d+4a1 e B=(nb/2−1)a2+2a1; ambas as distâncias entre mesa, linha de chumbadores e borda valem a1.",
+        "Ações estáticas já majoradas na face superior da placa de base: N positivo é compressão e N negativo é tração; M atua em torno do eixo de maior inércia. O sinal de M apenas troca o lado tracionado. Cortante no plano de M; sem torção nem flexão biaxial.",
+        "Chumbadores : fy=0 MPa, fu=0 MPa; As real=0 mm². Método EN complementar explicitamente identificado; nenhuma equivalência ASTM/EN automática. Arruela superior apenas axial.",
+        "γa1=1,10, γa2=1,35 e γc=1,40; combinações usuais de cálculo. Não se aplicam fatores adicionais às ações informadas.",
+        "Concreto de densidade normal, com resistência característica aos 28 dias e 20≤fck≤50 MPa. Não se verifica transferência antes de atingir essa resistência.",
+        "Pressão de contato conforme NBR 6.6.5 com A2/A1=1. Não se considera aumento por confinamento do concreto. Argamassa expansiva de assentamento com resistência característica de pelo menos 2fck.",
+        "A placa e o pilar são ligados por soldas a dimensionar. A análise não demonstra a rigidez rotacional nem classifica a base como rótula ou engaste.",
+        "Cone de tração pode ser calculado no submodelo ACI 318-19/DG1 explicitamente selecionado, para o detalhe moldado no local e concreto fissurado íntegro. Arrancamento, ruptura lateral, cortante/interação no concreto, comportamento local da cabeça/porca/chapa e bloco armado continuam a verificar separadamente. ACI é base complementar distinta dos coeficientes NBR.",
+        "Sem crédito aos chumbadores para transmitir cortante no modo atrito. Um dispositivo externo, quando selecionado, resiste sozinho ao cortante total; sua resistência documentada não é somada ao atrito.",
+        "Não se atribui resistência nativa a bases enrijecidas, tubulares, embutidas, chumbadores químicos/pós-instalados ou ganchos J, fadiga, sismo, ações cíclicas, incêndio ou transferência antes da cura do graute. Os enrijecedores, quando especificados, têm geometria representada; resultados da chapa sem enrijecedores são uma referência, sem comprovar a distribuição real.",
+        "O graute desce da face inferior da placa com saia a 45°: projeção inferior (L+2en)×(B+2en). Essa área geométrica não substitui B×lc do contato nem L×B do limite de atrito."
+      ]
+    },
+    "local": {
+      "plate_length": 180.0,
+      "plate_width": 140.0,
+      "anchor_layout": "external",
+      "external_per_row": 2,
+      "external_offset": 65.0,
+      "external_pitch": 60.0,
+      "internal_rows": 2,
+      "internal_pitch": 160.0,
+      "internal_gauge": 130.0,
+      "rod_pitch_diameter": 17.0,
+      "steel_E": 200000.0,
+      "steel_nu": 0.3,
+      "concrete_E": 27000.0,
+      "concrete_nu": 0.2,
+      "grout_E": 33000.0,
+      "grout_nu": 0.2,
+      "mesh_size": 40.0,
+      "convergence_percent": 5.0
+    }
+  },
+  "assembly": {
+    "plate_hole": 22.0,
+    "washer_hole": 20.55,
+    "nut_bearing_area": 300.0,
+    "nut_height": 12.0,
+    "washer_welded": false,
+    "washer_friction": 0.0,
+    "grout_length": 180.0,
+    "grout_width": 140.0,
+    "lower_nut_diameter": 30.0,
+    "lower_nut_height": 12.0,
+    "hardware_reference": "Explicit synthetic elastic collars, Dlower=30 mm, Hlower=12 mm; not standard hex nuts and not dimensions supplied for a project.",
+    "shear_path": "shear_lug"
+  },
+  "sampling": {
+    "scope": "Explicit synthetic diagnostic grid and rod cuts, not project defaults",
+    "plate_points_mm": [
+      [
+        -80.0,
+        5.0
+      ],
+      [
+        -80.0,
+        15.0
+      ],
+      [
+        -80.0,
+        50.0
+      ],
+      [
+        -80.0,
+        65.0
+      ],
+      [
+        -60.0,
+        5.0
+      ],
+      [
+        -60.0,
+        15.0
+      ],
+      [
+        -60.0,
+        50.0
+      ],
+      [
+        -60.0,
+        65.0
+      ],
+      [
+        -40.0,
+        5.0
+      ],
+      [
+        -40.0,
+        15.0
+      ],
+      [
+        -40.0,
+        50.0
+      ],
+      [
+        -40.0,
+        65.0
+      ],
+      [
+        -20.0,
+        5.0
+      ],
+      [
+        -20.0,
+        15.0
+      ],
+      [
+        -20.0,
+        50.0
+      ],
+      [
+        -20.0,
+        65.0
+      ],
+      [
+        0.0,
+        5.0
+      ],
+      [
+        0.0,
+        15.0
+      ],
+      [
+        0.0,
+        50.0
+      ],
+      [
+        0.0,
+        65.0
+      ],
+      [
+        20.0,
+        5.0
+      ],
+      [
+        20.0,
+        15.0
+      ],
+      [
+        20.0,
+        50.0
+      ],
+      [
+        20.0,
+        65.0
+      ],
+      [
+        40.0,
+        5.0
+      ],
+      [
+        40.0,
+        15.0
+      ],
+      [
+        40.0,
+        50.0
+      ],
+      [
+        40.0,
+        65.0
+      ],
+      [
+        60.0,
+        5.0
+      ],
+      [
+        60.0,
+        15.0
+      ],
+      [
+        60.0,
+        50.0
+      ],
+      [
+        60.0,
+        65.0
+      ],
+      [
+        80.0,
+        5.0
+      ],
+      [
+        80.0,
+        15.0
+      ],
+      [
+        80.0,
+        50.0
+      ],
+      [
+        80.0,
+        65.0
+      ]
+    ],
+    "rods": {
+      "A2": {
+        "radius_mm": 8.5,
+        "centers_mm": [
+          [
+            -65.0,
+            30.0,
+            6.25
+          ],
+          [
+            -65.0,
+            30.0,
+            18.75
+          ]
+        ]
+      },
+      "A4": {
+        "radius_mm": 8.5,
+        "centers_mm": [
+          [
+            65.0,
+            30.0,
+            6.25
+          ],
+          [
+            65.0,
+            30.0,
+            18.75
+          ]
+        ]
+      }
+    }
+  },
+  "patch_checks": [
+    {
+      "force_N": 10000.0,
+      "pressure_MPa": 4.0,
+      "exact_downward_displacement_mm": 0.0014333333333333333,
+      "nodes": 810,
+      "elements": 384,
+      "physical_gap_mm": 0.0,
+      "clearance_override_mm": 0.0,
+      "penalty_stiffness_N_per_mm3": 1000000.0,
+      "initial_increment": 1.0,
+      "qualified_for_design": false,
+      "returncode": 0,
+      "method": "penalty",
+      "completed": true,
+      "diagnostic_only": true,
+      "mean_downward_displacement_mm": 0.0014373330000000003,
+      "downward_displacement_range_mm": [
+        0.001437333,
+        0.001437333
+      ],
+      "reaction_N": [
+        -8.598498e-15,
+        -2.522482e-15,
+        10000.0
+      ],
+      "expected_with_contact_compliance_mm": 0.0014373333333333334,
+      "deviation_from_exact_hard_contact_percent": 0.279046511627926,
+      "matches_analytical_patch": true
+    },
+    {
+      "force_N": 10000.0,
+      "pressure_MPa": 4.0,
+      "exact_downward_displacement_mm": 0.0014333333333333333,
+      "nodes": 810,
+      "elements": 384,
+      "physical_gap_mm": 2.0,
+      "clearance_override_mm": 0.0,
+      "penalty_stiffness_N_per_mm3": 1000000.0,
+      "initial_increment": 1.0,
+      "qualified_for_design": false,
+      "returncode": 0,
+      "method": "penalty",
+      "completed": true,
+      "diagnostic_only": true,
+      "mean_downward_displacement_mm": 0.0014373330000000003,
+      "downward_displacement_range_mm": [
+        0.001437333,
+        0.001437333
+      ],
+      "reaction_N": [
+        -1.888376e-14,
+        -1.83939e-14,
+        10000.0
+      ],
+      "expected_with_contact_compliance_mm": 0.0014373333333333334,
+      "deviation_from_exact_hard_contact_percent": 0.279046511627926,
+      "matches_analytical_patch": true
+    },
+    {
+      "force_N": 10000.0,
+      "pressure_MPa": 4.0,
+      "exact_downward_displacement_mm": 0.0014333333333333333,
+      "nodes": 810,
+      "elements": 384,
+      "physical_gap_mm": 0.0,
+      "clearance_override_mm": 0.0,
+      "penalty_stiffness_N_per_mm3": 10000000.0,
+      "initial_increment": 1.0,
+      "qualified_for_design": false,
+      "returncode": 0,
+      "method": "penalty",
+      "completed": true,
+      "diagnostic_only": true,
+      "mean_downward_displacement_mm": 0.0014337329999999998,
+      "downward_displacement_range_mm": [
+        0.001433733,
+        0.001433733
+      ],
+      "reaction_N": [
+        1.604218e-14,
+        1.353881e-15,
+        10000.0
+      ],
+      "expected_with_contact_compliance_mm": 0.0014337333333333333,
+      "deviation_from_exact_hard_contact_percent": 0.02788372093021522,
+      "matches_analytical_patch": true
+    },
+    {
+      "force_N": 10000.0,
+      "pressure_MPa": 4.0,
+      "exact_downward_displacement_mm": 0.0014333333333333333,
+      "nodes": 810,
+      "elements": 384,
+      "physical_gap_mm": 2.0,
+      "clearance_override_mm": 0.0,
+      "penalty_stiffness_N_per_mm3": 10000000.0,
+      "initial_increment": 1.0,
+      "qualified_for_design": false,
+      "returncode": 0,
+      "method": "penalty",
+      "completed": true,
+      "diagnostic_only": true,
+      "mean_downward_displacement_mm": 0.0014337329999999998,
+      "downward_displacement_range_mm": [
+        0.001433733,
+        0.001433733
+      ],
+      "reaction_N": [
+        1.353795e-14,
+        -2.12272e-14,
+        10000.0
+      ],
+      "expected_with_contact_compliance_mm": 0.0014337333333333333,
+      "deviation_from_exact_hard_contact_percent": 0.02788372093021522,
+      "matches_analytical_patch": true
+    }
+  ],
+  "comparisons": {
+    "mesh": {
+      "runs": [
+        "172654e86278f71ff5aca053e4a24c50b9df284e874a3670c8c5a651c1bf6e96",
+        "6f97ec73288427ef4cd0240ad60e733dc24a5b75ef0a2b90bf84197118df1ff0"
+      ],
+      "plate": {
+        "membrane_N_per_mm": {
+          "max_difference_percent_of_largest_component": 11.707526251797779,
+          "max_absolute_difference": 23.780237851838322
+        },
+        "moment_Nmm_per_mm": {
+          "max_difference_percent_of_largest_component": 14.070252378798232,
+          "max_absolute_difference": 296.26824856361804
+        }
+      },
+      "rods": {
+        "A2": {
+          "force_N": {
+            "max_difference_percent_of_largest_component": 0.4741241817182538,
+            "max_absolute_difference": 18.713655978912357
+          },
+          "moment_Nmm": {
+            "max_difference_percent_of_largest_component": 4.380261052701399,
+            "max_absolute_difference": 121.84175237554746
+          }
+        },
+        "A4": {
+          "force_N": {
+            "max_difference_percent_of_largest_component": 80.25335679715829,
+            "max_absolute_difference": 8.939840796075366
+          },
+          "moment_Nmm": {
+            "max_difference_percent_of_largest_component": 25.182858546407207,
+            "max_absolute_difference": 12.027845862652505
+          }
+        }
+      },
+      "quadrature": [
+        {
+          "plate_16_vs_32": {
+            "max_difference_percent_of_largest_component": 2.5633701565930433,
+            "max_absolute_difference": 52.33403660837439
+          },
+          "plate_32_vs_adaptive": {
+            "max_difference_percent_of_largest_component": 0.6979394611113977,
+            "max_absolute_difference": 14.19278451395212
+          },
+          "rods": {
+            "A2": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 0.0630632557901612,
+                "max_absolute_difference": 2.4893488241855266
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 0.6781634902795591,
+                "max_absolute_difference": 18.92209024443497
+              }
+            },
+            "A4": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 12.313597121016194,
+                "max_absolute_difference": 0.41617423850872015
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 12.934343648331462,
+                "max_absolute_difference": 6.177705817233544
+              }
+            }
+          }
+        },
+        {
+          "plate_16_vs_32": {
+            "max_difference_percent_of_largest_component": 1.1536335491133338,
+            "max_absolute_difference": 24.237714032045574
+          },
+          "plate_32_vs_adaptive": {
+            "max_difference_percent_of_largest_component": 1.7020790032591016,
+            "max_absolute_difference": 35.83958209394632
+          },
+          "rods": {
+            "A2": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 0.015463617507269075,
+                "max_absolute_difference": 0.610348152190396
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 0.2140251409423925,
+                "max_absolute_difference": 5.788618667192168
+              }
+            },
+            "A4": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 4.735056573263808,
+                "max_absolute_difference": 0.5438333556993138
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 2.162518887379725,
+                "max_absolute_difference": 0.77275860220373
+              }
+            }
+          }
+        }
+      ]
+    },
+    "penalty": {
+      "runs": [
+        "172654e86278f71ff5aca053e4a24c50b9df284e874a3670c8c5a651c1bf6e96",
+        "1c1c02c877fde606acf8b36dc24fc9de324497760b84da03fe35dcb49cec1782"
+      ],
+      "plate": {
+        "membrane_N_per_mm": {
+          "max_difference_percent_of_largest_component": 0.09007651702827638,
+          "max_absolute_difference": 0.18296273300849109
+        },
+        "moment_Nmm_per_mm": {
+          "max_difference_percent_of_largest_component": 0.10223362695413157,
+          "max_absolute_difference": 2.0794571883941444
+        }
+      },
+      "rods": {
+        "A2": {
+          "force_N": {
+            "max_difference_percent_of_largest_component": 0.022377258723176342,
+            "max_absolute_difference": 0.8827592665697921
+          },
+          "moment_Nmm": {
+            "max_difference_percent_of_largest_component": 0.09827698963373942,
+            "max_absolute_difference": 2.733681963494746
+          }
+        },
+        "A4": {
+          "force_N": {
+            "max_difference_percent_of_largest_component": 0.7685784339737755,
+            "max_absolute_difference": 0.02298678367834439
+          },
+          "moment_Nmm": {
+            "max_difference_percent_of_largest_component": 0.5808340669895995,
+            "max_absolute_difference": 0.27749794970152275
+          }
+        }
+      },
+      "quadrature": [
+        {
+          "plate_16_vs_32": {
+            "max_difference_percent_of_largest_component": 2.5633701565930433,
+            "max_absolute_difference": 52.33403660837439
+          },
+          "plate_32_vs_adaptive": {
+            "max_difference_percent_of_largest_component": 0.6979394611113977,
+            "max_absolute_difference": 14.19278451395212
+          },
+          "rods": {
+            "A2": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 0.0630632557901612,
+                "max_absolute_difference": 2.4893488241855266
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 0.6781634902795591,
+                "max_absolute_difference": 18.92209024443497
+              }
+            },
+            "A4": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 12.313597121016194,
+                "max_absolute_difference": 0.41617423850872015
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 12.934343648331462,
+                "max_absolute_difference": 6.177705817233544
+              }
+            }
+          }
+        },
+        {
+          "plate_16_vs_32": {
+            "max_difference_percent_of_largest_component": 2.564457113941023,
+            "max_absolute_difference": 52.36873616420985
+          },
+          "plate_32_vs_adaptive": {
+            "max_difference_percent_of_largest_component": 0.6971636641858493,
+            "max_absolute_difference": 14.18048088647879
+          },
+          "rods": {
+            "A2": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 0.06613018346604285,
+                "max_absolute_difference": 2.609908190185706
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 0.6728974624519423,
+                "max_absolute_difference": 18.75360086090319
+              }
+            },
+            "A4": {
+              "force_N": {
+                "max_difference_percent_of_largest_component": 12.250300829603434,
+                "max_absolute_difference": 0.41540219416305524
+              },
+              "moment_Nmm": {
+                "max_difference_percent_of_largest_component": 12.99606131523852,
+                "max_absolute_difference": 6.208968402740986
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "rejected_attempts": [
+    {
+      "case": "mortared assembly with tip MPCs",
+      "reason": "spcmpcmortar rejects contact edge nodes constrained by anchorage equations"
+    },
+    {
+      "case": "mortared assembly with shared tip nodes",
+      "reason": "remlagrangemult / bdfill rejects overlapping slave/master contact edges; no completed increment"
+    },
+    {
+      "case": "penalty flat patch, separated 2 mm, clearance override 0, quarter steps",
+      "reason": "clearance offset is ramped with step time; no contact springs before full offset; rejected"
+    },
+    {
+      "case": "anchor bearing, actual plate hole, radial clearance override 0",
+      "run": {
+        "solver": "CalculiX 2.24",
+        "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+        "input_sha256": "dead3c6a13c28053eaa4af2598165d1b309519ab2e713bca3e3ba519c61496fe",
+        "load_equilibrium": {
+          "force": [
+            999.9999999999999,
+            0.0,
+            -19999.999999999996
+          ],
+          "moment_at_plate_top": [
+            -216666.6666666667,
+            1500000.0000000005,
+            -10833.333333333336
+          ],
+          "loaded_area": 900.0000000000001,
+          "top_moment": 2200000.0
+        },
+        "qualified_for_design": false,
+        "completed": true,
+        "linear_solver": "SPOOLES",
+        "contact_method": "penalty",
+        "normal_penalty_N_per_mm3": 1000000.0,
+        "full_step_clearance": true,
+        "kinematics": "small_displacement_with_unilateral_contact",
+        "mesh_factor": 3.0,
+        "coarse_diagnostic_mesh": true,
+        "numerically_equilibrated": false,
+        "force_recovery_checked": true,
+        "elapsed_seconds": 123.12527919000058,
+        "output_sha256": {
+          "dat": "9c6050d150b76b43b61c18e37c7f2b533d8f1489307747c95c304917c1359776",
+          "frd": "be2aea8f869fd046508d8a6195374508fc2d82ee7031fe7c202912233de97505",
+          "sta": "5cba5edb0c8545397d5dc0d626d32d3fd0fbb6dbab6ab3588bc4cb833e5f0765"
+        },
+        "normalized_equilibrium_error": 0.0004459670560512514
+      },
+      "maximum_nodal_CPRESS_MPa": 98562.2,
+      "minimum_nodal_COPEN_mm": -0.0985622,
+      "reason": "Artificial pressures and failed global moment balance. Flat-patch verification does not validate curved offset contact."
+    }
+  ],
+  "iterative_solver_trial": {
+    "solver": "CalculiX 2.24",
+    "executable_sha256": "08419bfc77e263ee4f1a746cc75bf6c86f5b1b2809475bd871d73c2b5b7c811d",
+    "input_sha256": "8441b7c0bb6b47b0125b4ff5f7bdd3b3126af3f9f08b4ee0f57d7ea05672f0f3",
+    "model_sha256": "715a2a15a4699aa017c2dbcafca2ac30f11f2bf6d6707384e1519cc811f69080",
+    "load_equilibrium": {
+      "force": [
+        999.9999999999999,
+        0.0,
+        -19999.999999999996
+      ],
+      "moment_at_plate_top": [
+        -216666.6666666667,
+        1500000.0000000005,
+        -10833.333333333336
+      ],
+      "loaded_area": 900.0000000000001,
+      "top_moment": 2200000.0
+    },
+    "qualified_for_design": false,
+    "completed": false,
+    "linear_solver": "ITERATIVE CHOLESKY",
+    "contact_method": "penalty",
+    "normal_penalty_N_per_mm3": 1000000.0,
+    "full_step_clearance": false,
+    "kinematics": "small_displacement_with_unilateral_contact",
+    "mesh_factor": 3.0,
+    "coarse_diagnostic_mesh": true,
+    "numerically_equilibrated": false,
+    "force_recovery_checked": false,
+    "elapsed_seconds": 120.00695966800049,
+    "failure": "Limite de tempo; nenhum resultado qualificado."
+  },
+  "pending": [
+    "User decision about an adjusted hole only in the elastic model; retain actual fabrication holes for drawings/net-section checks",
+    "Further local mesh refinement; current factors 3 and 2 are coarse diagnostics",
+    "Rib/weld local recovery and independent base assembly benchmark",
+    "Compression, tension, reversal and domain-wide validation",
+    "Actual project nut dimensions and hole reference; no synthetic dimensions become project defaults",
+    "Resistance integration, Streamlit UI and exports only after validation"
+  ]
+}
