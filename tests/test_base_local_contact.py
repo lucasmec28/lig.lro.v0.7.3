@@ -62,6 +62,13 @@ def test_only_selected_shear_route_is_enabled_and_axial_loads_survive(path):
     assert not req['equal_anchor_shear_assumed']
     assert not req['perfect_anchor_plate_fixity_assumed']
     assert not req['grout_rod_bond_inferred_from_enclosure']
+    # Confirmed default: both contacts initially seated, no hidden washer.
+    assert spec['assembly']['lower_washer_present'] is False
+    assert req['plate_grout_initial_normal_gap'] == 0.
+    assert req['plate_leveling_nut_normal'] == 'compression_and_opening'
+    assert req['plate_leveling_nut_initial_normal_gap'] == 0.
+    assert req['grout_contact_excludes_lower_hardware_footprint']
+    assert not any('arruela' in p.lower() for p in spec['pending'])
     assert spec['input']['base']['connection']['N'] == c.N
     assert spec['input']['base']['connection']['M'] == c.M
     assert spec['input']['base']['connection']['V'] == c.V
@@ -82,6 +89,7 @@ def test_leveling_nut_does_not_silently_introduce_or_remove_a_lower_washer(washe
     assert spec['assembly']['grout_surrounds_rods']
     assert not spec['assembly']['rod_sleeve_in_grout']
     assert any('Confirmar se existe' in p for p in spec['pending']) == (washer is None)
+    assert (spec['contact_requirements']['plate_leveling_nut_normal'] is not None) == (washer is False)
     assert json.loads(json.dumps(spec)) == spec
     assert not spec['solver_ready'] and not spec['qualified_for_design']
 

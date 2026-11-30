@@ -12,12 +12,15 @@ from .base_plate_details import grout_geometry
 SHEAR_PATHS = ('anchor_bearing', 'shear_lug')
 
 
-def prepare_contact(c, shear_path, *, lower_washer=None):
+def prepare_contact(c, shear_path, *, lower_washer=False):
     """Prepare the confirmed assembly without filling missing hardware data.
 
-    ``lower_washer=None`` means unknown, not absent. The path must be selected
-    explicitly: legacy BasePlate choices are not migrated silently. The hole
-    returned by LocalBase remains the physical hole used by its collision
+    The user confirmed direct leveling-nut/plate and grout/plate contact,
+    without a lower washer. This is the default assembly. An explicit
+    ``lower_washer=None`` still means unknown, not absent, for other details.
+    The path must be selected explicitly: legacy choices are not migrated
+    silently. The hole returned by LocalBase remains the physical hole used
+    by its collision
     checks. Zero initial contact clearance must not fill that hole with steel
     or enlarge a pitch-diameter rod to its nominal diameter.
     """
@@ -80,7 +83,15 @@ def prepare_contact(c, shear_path, *, lower_washer=None):
         'plate_net_plan_area': c.L*c.B-c.count*math.pi*hole**2/4,
         'contact_requirements': {
             'plate_grout_normal': 'compression_and_opening',
+            'plate_grout_initial_normal_gap': 0.,
             'plate_grout_friction_coefficient': 0.,
+            # A separate contact patch, not an extra bearing area superposed
+            # on the grout. Hardware dimensions remain required below.
+            'plate_leveling_nut_normal': ('compression_and_opening'
+                                         if lower_washer is False else None),
+            'plate_leveling_nut_initial_normal_gap': (0.
+                                                    if lower_washer is False else None),
+            'grout_contact_excludes_lower_hardware_footprint': True,
             'anchor_hole': 'normal_contact_not_tie',
             'combine_anchor_and_lug_shear': False,
             'anchor_axial_action_retained': True,

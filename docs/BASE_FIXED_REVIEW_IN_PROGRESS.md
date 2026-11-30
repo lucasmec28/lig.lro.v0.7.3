@@ -9,7 +9,8 @@ geometria resistente. Definição completa em `BASE_CISALHAMENTO_ESCOPO.md`.
 
 Implementada a preparação `LocalBase.prepare_contact()`, com separação
 entre folga física e contato, verificação do contorno do grout no bloco e
-preservação das ações. Arruela inferior permanece explicitamente pendente.
+preservação das ações. Confirmada montagem sem arruela inferior, com porca
+e grout em contato direto com a placa.
 Não há nova solução FE: a saída é rejeitada pelo solver histórico, que
 ainda contém atrito e não representa esta montagem. Faltam implementação
 do contato, validação e convergência antes da integração ao Streamlit.
@@ -21,6 +22,13 @@ Incluem a distinção diâmetro nominal/diâmetro de passo/furo real, preservaç
 de N/M/V, quatro limites do contorno do grout, ausência de migração das
 opções históricas e rejeição da preparação pelo solver antigo. Esses testes
 não demonstram convergência nem resistência da base.
+
+Confirmação posterior de 30/11: porca inferior em contato direto com a placa,
+sem arruela, e grout também em contato direto. A preparação foi atualizada
+para esse padrão, com folga normal inicial zero nos dois contatos e áreas
+de apoio separadas. A pendência sobre a existência de arruela foi resolvida;
+as dimensões da porca e a implementação do contato ainda são necessárias.
+Os mesmos 54 testes foram executados novamente após a alteração.
 
 ## Correção de escopo — cisalhamento sem contribuição do atrito, 30/11/2026
 

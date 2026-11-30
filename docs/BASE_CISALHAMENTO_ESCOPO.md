@@ -41,7 +41,8 @@ entre hastes, pré-tração ou condições de apoio para completar o modelo.
 Após o reboot e a conferência da emenda no app, o usuário retomou a base e
 definiu:
 
-- Porca de nivelamento sob a placa.
+- Porca de nivelamento sob a placa, em contato direto com ela, **sem arruela
+  inferior**, conforme confirmação posterior do usuário.
 - Grout envolvendo os chumbadores, sem trecho livre em bainha na camada de
   grout. Faces externas descendo a 45° a partir das extremidades da placa.
 - Folga inicial radial **zero apenas no contato da simulação**. O desenho
@@ -70,9 +71,12 @@ relativa haste–placa. O contato com grout continua necessário: não atribuir
 toda a compressão às porcas, não impor engaste perfeito e não inferir
 aderência haste–grout apenas porque o grout envolve a haste.
 
-**Dado ainda não declarado:** existência de arruela entre porca inferior e
-placa. Registrar como pendente, sem acrescentar ou retirar a peça por
-inferência. Suas dimensões e as da porca serão necessárias à geometria local.
+**Confirmação posterior do usuário, 30/11/2026:** a porca encosta diretamente
+na placa, assim como o grout. Portanto, a montagem corrente não tem arruela
+inferior e ambos os contatos normais começam fechados. Representar as áreas
+de contato porca–placa e grout–placa separadamente: o apoio do grout deve
+excluir a região ocupada pela porca, evitando duplicar a área de apoio.
+As dimensões e a referência da porca ainda são necessárias à geometria local.
 O furo de fabricação ainda exige confirmação da referência aplicável; não
 transferir automaticamente a expressão de arruelas soldadas da NBR 8800,
 6.7.2.5, para contato direto no furo sem arruela soldada.
@@ -83,7 +87,10 @@ transferir automaticamente a expressão de arruelas soldadas da NBR 8800,
 dados físicos, separa folga física da folga de contato, calcula os contornos
 do grout e rejeita sua extrapolação para fora do bloco. Aceita somente as
 duas alternativas de V, sem migração silenciosa das opções antigas. A
-existência da arruela inferior tem três estados: sim, não e pendente.
+montagem padrão adota `lower_washer=false` por declaração expressa do usuário,
+com contatos porca–placa e grout–placa inicialmente fechados. As opções
+explícitas sim/pendente são preservadas para outros detalhes; não alteram
+silenciosamente a montagem corrente.
 
 Essa saída é identificada como **preparação**, com `solver_ready=false` e
 `qualified_for_design=false`. O gerador histórico de entrada CalculiX

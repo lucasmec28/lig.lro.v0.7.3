@@ -11,7 +11,8 @@ dispendiosas antes de representar o caminho resistente definido.
 grout envolvendo as hastes e contorno externo a 45°, contato haste–furo sem
 folga inicial apenas na análise. Preparação geométrica implementada; solver
 e convergência ainda pendentes. Referência: `BASE_CISALHAMENTO_ESCOPO.md`.
-Falta confirmar se existe arruela entre a porca inferior e a placa.
+Confirmado: porca inferior diretamente na placa, sem arruela inferior;
+grout também em contato direto com a placa. Essa decisão está resolvida.
 
 **End plate de momento — aguarda continuidade.** Revisão EP-M-R01 registrada
 em `END_PLATE_MOMENT_RETOMADA_20261130.md`; a retomada atual da base prevalece.
