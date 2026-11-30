@@ -17,12 +17,14 @@ FAMILY = 'Emenda W · talas parafusadas · N/M/V'
 CONNECTION_TYPE = 'w_splice_unified_nmv'
 LEGACY_COMPONENT_VERSION = '0.9.5-w-conventional-dev'
 PREVIOUS_COMPONENT_VERSION = '0.9.6-w-inner-option-dev'
-COMPONENT_VERSION = 'WS-NMV-R01'
+COMPONENT_VERSION = 'WS-NMV-R02'
+PREVIOUS_NMV_VERSION = 'WS-NMV-R01'
+USER_ACTION_REFERENCE = 'N/M/V informados pelo usuário; critério definido para o app em 30/11/2026.'
 SLIP_FIELDS = {'slip_action_basis','slip_surface_class','slip_service_N','slip_service_M','slip_service_V'}
 LEGACY_QUALIFICATION_VERSION = 'regular_2x3_symmetric_eight_cover_parametric_v1'
-QUALIFICATION_VERSION = 'regular_2x3_optional_inner_flange_covers_v2'
+QUALIFICATION_VERSION = 'regular_grid_optional_inner_flange_covers_v3'
 E, G = 200000., 77000.
-SCOPE = ('Emenda de W idênticos e coaxiais, 4 ou 8 talas separadas e malha regular 2×3 na alma; '
+SCOPE = ('Emenda de W idênticos e coaxiais, 4 ou 8 talas separadas e malha retangular regular na alma; '
          'N e M integralmente nas mesas, V e excentricidade real nas duas talas de alma. '
          'Ações últimas estáticas com sinais; sem crédito de contato entre pontas.')
 DETAIL_CONDITIONS = [
@@ -65,11 +67,11 @@ class WConventional(WSplice):
     N: float = -600000.
     M: float = 120000000.
     V: float = 100000.
-    minimum_action_policy: str = 'pending'
+    minimum_action_policy: str = 'actual_actions_engineer_choice'
     minimum_N: float = 0.
     minimum_M: float = 0.
     minimum_V: float = 0.
-    minimum_reference: str = ''
+    minimum_reference: str = USER_ACTION_REFERENCE
     assembly_detail: str = 'complete_row_supported_detail_v1'
     member_capacity_reference: str = ''
     member_Nc_Rd: float = 0.
@@ -95,9 +97,9 @@ class WConventional(WSplice):
                 'whole_member_Ct':'not asserted; all normal force local flange path'}
 
     @property
-    def fixed_assumptions(self):
+    def previous_fixed_assumptions(self):
         assumptions=self.legacy_fixed_assumptions
-        assumptions.update(qualification=QUALIFICATION_VERSION,
+        assumptions.update(qualification='regular_2x3_optional_inner_flange_covers_v2',
                            flange_shear_planes_per_bolt=2 if self.include_inner_flange_plates else 1,
                            web_shear_planes_per_bolt=2,
                            topology_method='optional_inner_flange_covers_v2',
@@ -108,6 +110,14 @@ class WConventional(WSplice):
             assumptions.update(topology='two_outer_two_web_covers',flange_fraction_outer=1.,
                                secondary_bending_idealization=OUTER_ONLY_METHOD,
                                secondary_bending_source=OUTER_ONLY_SOURCE)
+        return assumptions
+
+    @property
+    def fixed_assumptions(self):
+        assumptions=self.previous_fixed_assumptions
+        assumptions.update(qualification=QUALIFICATION_VERSION,
+                           web_grid=[self.web_rows,self.web_levels],
+                           web_block=f'{web_path_count(self.web_rows,self.web_levels)} real-edge L/U prefixes; Cts=.5; full |V|/2 each')
         return assumptions
 
     def to_dict(self):
@@ -122,7 +132,7 @@ class WConventional(WSplice):
         keys={'schema_version','connection_type','component_version','connection','units','fixed_assumptions'}
         if not isinstance(data,dict) or set(data)!=keys:
             raise ValueError('JSON incompleto ou com campos desconhecidos.')
-        if type(data['schema_version']) is not int or data['schema_version']!=1 or data['connection_type']!=CONNECTION_TYPE or data['component_version']!=COMPONENT_VERSION:
+        if type(data['schema_version']) is not int or data['schema_version']!=1 or data['connection_type']!=CONNECTION_TYPE or data['component_version'] not in (COMPONENT_VERSION,PREVIOUS_NMV_VERSION):
             raise ValueError('Modelo ou versão incompatível com a emenda N/M/V.')
         raw=data['connection']
         if not isinstance(raw,dict):raise ValueError('Entradas da ligação ausentes.')
@@ -133,6 +143,8 @@ class WConventional(WSplice):
         try:c=cls(**raw)
         except TypeError as exc:raise ValueError('Entradas desconhecidas: '+str(exc)) from exc
         expected=c.to_dict()
+        if data['component_version']==PREVIOUS_NMV_VERSION:
+            expected['fixed_assumptions']=c.previous_fixed_assumptions
         if set(raw)!=set(expected['connection']):
             raise ValueError('Entradas ativas ausentes ou desconhecidas; nenhuma dimensão foi completada.')
         for key in ('units','fixed_assumptions'):
@@ -143,8 +155,17 @@ class WConventional(WSplice):
 
 # Explicit imports recalculate the new three-action model, never a saved result.
 def import_project(data):
+    c,notes=_import_project(data)
+    if c.minimum_action_policy=='pending':
+        c=replace(c,minimum_action_policy='actual_actions_engineer_choice',minimum_reference=USER_ACTION_REFERENCE)
+        notes.append('Critério atual do app: usar N/M/V informados pelo usuário. A antiga decisão pendente foi substituída explicitamente; os esforços foram preservados.')
+    return c,notes
+
+
+def _import_project(data):
     kind=data.get('connection_type') if isinstance(data,dict) else None
-    if kind==CONNECTION_TYPE:return WConventional.from_dict(data),[]
+    if kind==CONNECTION_TYPE:
+        return WConventional.from_dict(data),(['Projeto WS-NMV-R01 importado; quantidades e esforços preservados, cálculo atualizado.'] if data.get('component_version')==PREVIOUS_NMV_VERSION else [])
     if kind=='w_splice_conventional_nmv':
         from .w_splice_conventional import WConventional as Old
         old=Old.from_dict(data)
@@ -155,7 +176,7 @@ def import_project(data):
         raw={f.name:getattr(old,f.name) for f in fields(old)}
         raw.update(minimum_action_policy='pending',compression_resistance=0.,compression_reference='')
         return WConventional(**raw),[
-            'Projeto axial M004 importado. Neste modelo N é transferido integralmente pelas mesas, sem a parcela na alma do modelo antigo. Confira o novo cálculo e selecione o critério de esforços mínimos. A resistência externa e a política mínima do modelo axial não são reutilizadas nesta conversão.']
+            'Projeto axial M004 importado. Neste modelo N é transferido integralmente pelas mesas, sem a parcela na alma do modelo antigo. Confira o novo cálculo. A resistência externa e a política mínima do modelo axial não são reutilizadas nesta conversão.']
     if kind=='w_splice_biaxial_n_mstrong_mweak_vweb_vflange':
         from .w_splice_biaxial import WBiaxial
         old=WBiaxial.from_dict(data)
@@ -251,9 +272,83 @@ def input_errors(c):
     return errors
 
 
+def conventional_w200_example():
+    """User-supplied profile/actions; documented geometry corrections only."""
+    raw={'profile': {'name': 'W 200 x 52,0 (H)',
+                 'family': 'W',
+                 'mass': 52,
+                 'd': 206,
+                 'bf': 204,
+                 'tw': 7.9,
+                 'tf': 12.6,
+                 'clear': 157,
+                 'area': 6690.000000000001,
+                 'source': 'material didático, Módulo 10 aula 2, aba Laminados; dimensões em mm. Conferir '
+                           'catálogo de fornecimento.'},
+     'project': 'Exemplo convencional W 200 × 52 · N/M/V informado',
+     'N': -509945.8,
+     'M': 1961330.0,
+     'V': 1961.33,
+     'torsion': 0.0,
+     'flange_outer_width': 200.0,
+     'flange_t': 12.5,
+     'web_height': 150.0,
+     'web_t': 8.0,
+     'flange_rows': 3,
+     'flange_pitch': 70.0,
+     'flange_member_end': 35.0,
+     'flange_cover_end': 35.0,
+     'web_rows': 2,
+     'web_levels': 2,
+     'web_pitch': 80.0,
+     'web_gauge': 90.0,
+     'web_member_end': 35.0,
+     'web_cover_end': 35.0,
+     'gap': 10.0,
+     'root_radius': 11.900000000000006,
+     'fabrication_clearance': 3.0,
+     'tool_radius': 25.0,
+     'member_steel': 'ASTM A572 Gr.50',
+     'flange_steel': 'ASTM A36',
+     'web_steel': 'ASTM A36',
+     'bolt': 'ASTM F3125 A325',
+     'db': 20.0,
+     'hole_diameter': 22.0,
+     'drilled': False,
+     'threads_excluded_verified': False,
+     'exposure': 'painted',
+     'static': True,
+     'normal_combination': True,
+     'concentric': True,
+     'no_slip_required': False,
+     'minimum_action_policy': 'actual_actions_engineer_choice',
+     'compression_resistance': 0.0,
+     'compression_reference': '',
+     'integrity_included': True,
+     'notes': 'Baseado no JSON enviado em 30/11/2026. Ações e perfil preservados. Ajustes: altura da tala '
+              'da alma 200→150 mm; níveis verticais 3→2; passo longitudinal da alma 70→60 mm. Sem talas '
+              'internas.',
+     'include_inner_flange_plates': False,
+     'flange_bolt_gauge': 130.0,
+     'minimum_N': 0.0,
+     'minimum_M': 0.0,
+     'minimum_V': 0.0,
+     'minimum_reference': 'N/M/V informados pelo usuário; critério definido para o app em 30/11/2026.',
+     'assembly_detail': 'complete_row_supported_detail_v1',
+     'member_capacity_reference': '',
+     'member_Nc_Rd': 0.0,
+     'member_Nt_Rd': 0.0,
+     'member_M_Rd': 0.0,
+     'member_V_Rd': 0.0,
+     'member_capacity_binding': ''}
+    profile=Profile(**raw.pop("profile"))
+    return WConventional(profile,**raw)
+
+
 def presets():
     c=WConventional(profiles()['W 310 x 97,0 (H)'])
-    return {'W 310 × 97 · compressão/M/V':c,
+    return {'W 200 × 52 · convencional · JSON do usuário':conventional_w200_example(),
+            'W 310 × 97 · compressão/M/V':c,
             'W 310 × 97 · momento puro':replace(c,project='Momento puro convencional',N=0.,M=120e6,V=0.),
             'W 310 × 97 · compressão pura':replace(c,project='Compressão pura convencional',N=-600e3,M=0.,V=0.),
             'W 310 × 97 · falha resistente':replace(c,project='Falha de bloco convencional',N=0.,M=0.,V=175e3)}
@@ -344,20 +439,39 @@ def web_ltb(h,t,Lb,fy):
                 formula_basis='Annex D Table D.1 solid rectangular; J=ht³/3 source convention')
 
 
+def web_group_geometry(g):
+    """Elastic group centroid and polar sum from every physical bolt coordinate.
+
+    Kulak/Fisher/Struik, 2nd ed., section 13.3, pp.220-221. The former
+    6*a*a+4*gauge*gauge is only the two-column/three-level special case.
+    """
+    e=sum(g['web_x_mm'])/len(g['web_x_mm'])
+    local_x=[x-e for x in g['web_x_mm']]
+    n=len(local_x)*len(g['web_y_mm'])
+    J=sum(x*x+y*y for x in local_x for y in g['web_y_mm'])
+    return e,max(abs(x) for x in local_x),J,n
+
+
+def web_path_count(rows,levels):
+    columns=2*rows
+    return 2*levels*(columns*(columns-1)//2+2*columns)
+
+
 def mechanics(c,g,N,M,V):
     h0=c.profile.d-c.profile.tf;ft=N/2-M/h0;fb=N/2+M/h0
-    a=c.web_pitch/2;b=c.gap/2+c.web_member_end;e=b+a;J=6*a*a+4*c.web_gauge**2
+    e,a,J,n=web_group_geometry(g)
     groups=[];points=[]
     for side,s in [('left',-1),('right',1)]:
         C=-e*V;bolts=[]
         physical_x=sorted(s*x for x in g['web_x_mm'])
-        for xi,xlocal in enumerate((-a,a)):
+        for xi,x in enumerate(physical_x):
+            xlocal=x-s*e
             for yi,y in enumerate(g['web_y_mm']):
-                qx=-C*y/J;qy=s*V/6+C*xlocal/J;x=physical_x[xi]
-                bolt=dict(column_index=xi+(0 if s<0 else 2),level_index=yi,x_local_mm=xlocal,x_mm=x,y_mm=y,qx_N=qx,qy_N=qy,resultant_N=math.hypot(qx,qy),
+                qx=-C*y/J;qy=s*V/n+C*xlocal/J
+                bolt=dict(column_index=xi+(0 if s<0 else c.web_rows),level_index=yi,x_local_mm=xlocal,x_mm=x,y_mm=y,qx_N=qx,qy_N=qy,resultant_N=math.hypot(qx,qy),
                           each_plane_qx_N=qx/2,each_plane_qy_N=qy/2,each_plane_resultant_N=math.hypot(qx,qy)/2)
                 bolts.append(bolt);points.append((x,y,qx/2,qy/2))
-        groups.append(dict(side=side,center_x_mm=s*e,Fx_N=0.,Fy_N=s*V,C_Nmm=C,J_mm2=J,bolts=bolts,
+        groups.append(dict(side=side,center_x_mm=s*e,Fx_N=0.,Fy_N=s*V,C_Nmm=C,J_mm2=J,bolt_count=n,bolts=bolts,
                            residual_Fx_N=sum(v['qx_N'] for v in bolts),residual_Fy_N=sum(v['qy_N'] for v in bolts)-s*V,
                            residual_C_Nmm=sum(v['x_local_mm']*v['qy_N']-v['y_mm']*v['qx_N'] for v in bolts)-C))
     cuts=[];stations=sorted({-g['web_length_mm']/2,g['web_length_mm']/2,0.,*[v[0] for v in points]})
@@ -398,19 +512,19 @@ def mechanics(c,g,N,M,V):
 
 
 def web_paths(c,g,load):
-    """All 84 complete-cover physical L/U source-family paths, not cut at x=0."""
+    """Complete-cover L/U edge prefixes for the actual regular bolt grid."""
     xs=sorted([-x for x in g['web_x_mm']]+g['web_x_mm']);dn=g['dn'];t=c.web_t;h=c.web_height
     bolts=[b for gr in load['web_groups'] for b in gr['bolts']];rows=[]
     for sy in (-1,1):
-        for k in (1,2,3):
+        for k in range(1,c.web_levels+1):
             levels=sorted(g['web_y_mm'],reverse=sy>0)[:k];ycut=levels[-1];yfree=sy*h/2
             Lv=abs(yfree-ycut);Ln=Lv-(k-.5)*dn;candidates=[]
-            for i in range(4):
-                for j in range(i+2,5):
+            for i in range(len(xs)):
+                for j in range(i+2,len(xs)+1):
                     cols=xs[i:j];candidates.append(('U',cols,2,cols[-1]-cols[0]-(len(cols)-1)*dn,None))
             for free in (-g['web_length_mm']/2,g['web_length_mm']/2):
                 ordered=sorted(xs,reverse=free>0)
-                for m in (1,2,3,4):
+                for m in range(1,len(xs)+1):
                     cols=ordered[:m];candidates.append(('L',cols,1,abs(cols[-1]-free)-(m-.5)*dn,free))
             for n,(family,cols,legs,Tnet,free) in enumerate(candidates):
                 column_ids=[xs.index(x) for x in cols];level_ids=[g['web_y_mm'].index(y) for y in levels]
@@ -425,7 +539,7 @@ def web_paths(c,g,load):
                                  shear_legs_mm=[[[x,yfree],[x,ycut]] for x in sx],tension_segment_mm=[[x,ycut] for x in tx],
                                  subset_Fx_N=Fx,subset_Fy_N=Fy,subset_C_origin_Nmm=C,subset_resultant_N=math.hypot(Fx,Fy),
                                  demand_fraction_total_V=.5,actual_subset_couple_retained=True))
-    if len(rows)!=84:raise ArithmeticError('Enumeração de blocos convencional incompleta.')
+    if len(rows)!=web_path_count(c.web_rows,c.web_levels):raise ArithmeticError('Enumeração de blocos convencional incompleta.')
     if any(min(x['Agv_mm2'],x['Anv_mm2'],x['Ant_mm2'])<=0 for x in rows):raise ArithmeticError('Caminho real de bloco com ligamento líquido não positivo.')
     return rows
 
@@ -504,7 +618,7 @@ def _evaluate(c,out=None):
         (not c.normal_combination,'Apenas combinações últimas normais.'),
         (c.include_inner_flange_plates and not math.isclose(c.flange_outer_width,2*c.flange_inner_width,rel_tol=TOL,abs_tol=1e-8),'O domínio atual de partilha igual exige bo=2bi com mesma espessura e aço; não é exigência universal da NBR.'),
         (c.flange_rows<2,'Mesas: pelo menos duas linhas longitudinais completas por lado.'),
-        (c.web_rows!=2 or c.web_levels!=3,'A alma exige malha regular completa 2×3 por lado.'),
+        (c.web_rows<2 or c.web_levels<2,'Domínio implementado da alma: pelo menos duas posições longitudinais e dois níveis na altura por ponta, em malha retangular completa.'),
         (c.exposure not in ('painted','weathering'),'Exposição sem regra de detalhamento.'),
         (c.db not in (16.,20.,24.,30.),'Parafusos métricos M16/M20/M24/M30.'),
         (c.bolt not in ('ASTM F3125 A325','ASTM F3125 A490'),'Classe de parafuso não implementada.')]
@@ -564,23 +678,23 @@ def _evaluate(c,out=None):
     out['compression_strips']=strips
     section=net_rectangle(c.web_height,c.web_t,g['dn'],g['web_y_mm']);ltb=web_ltb(c.web_height,c.web_t,LbW,wsteel.fy)
     out['net_web_section']=section;out['web_ltb']=ltb
-    a=c.web_pitch/2;e=c.gap/2+c.web_member_end+a;J=6*a*a+4*c.web_gauge**2
+    e,a,J,n=web_group_geometry(g)
     normalized=mechanics(c,g,0.,0.,1.);normalized_paths=web_paths(c,g,normalized)
-    directional=e*a/J<=1/6+TOL;bound=max(x['subset_resultant_N'] for x in normalized_paths)
+    directional=e*a/J<=1/n+TOL;bound=max(x['subset_resultant_N'] for x in normalized_paths)
     actual_cut=normalized['web_max_cut_moment_per_cover_Nmm'];envelope=normalized['web_group_moment_per_cover_Nmm']
-    domain=dict(e_mm=e,a_mm=a,J_mm2=J,e_a_over_J=e*a/J,no_shear_direction_reversal=directional,
-                subset_resultant_max_per_unit_V=bound,subset_bound_limit=.5,all_84_path_resultants_bounded=bound<=.5+TOL,
-                cut_moment_envelope_bounded=actual_cut<=envelope+TOL,web_path_count_per_cover=84)
+    domain=dict(e_mm=e,a_mm=a,J_mm2=J,bolts_per_end=n,e_a_over_J=e*a/J,direction_limit=1/n,no_shear_direction_reversal=directional,
+                subset_resultant_max_per_unit_V=bound,subset_bound_limit=.5,all_path_resultants_bounded=bound<=.5+TOL,
+                cut_moment_envelope_bounded=actual_cut<=envelope+TOL,web_path_count_per_cover=len(normalized_paths))
     domain['active_web_shear']=any(v!=0 for _,_,_,v in cases)
     domain['governing_subset']=max(normalized_paths,key=lambda x:x['subset_resultant_N'])
     out['qualification_checks']=domain
-    if domain['active_web_shear'] and not all((directional,domain['all_84_path_resultants_bounded'])):
-        issue(out,'engineering_pending','Geometria excede a admissão finita do modelo escalar V/Ve: conferir e·a/J≤1/6 e resultantes de todos os 84 subgrupos≤|V|/2. Cálculos locais preservados como condicionais.','Qualificação convencional paramétrica',code='WEB_SCALAR_BLOCK_ECCENTRICITY_MAPPING_PENDING',**domain)
+    if domain['active_web_shear'] and not all((directional,domain['all_path_resultants_bounded'])):
+        issue(out,'engineering_pending',f'Geometria excede a admissão do modelo escalar V/Ve: conferir e·a/J≤1/{n} e resultantes dos {len(normalized_paths)} subgrupos≤|V|/2. Cálculos locais preservados como condicionais.','Qualificação convencional paramétrica; n=parafusos da alma por ponta',code='WEB_SCALAR_BLOCK_ECCENTRICITY_MAPPING_PENDING',**domain)
     if c.flange_t>=(c.flange_inner_width if c.include_inner_flange_plates else c.flange_outer_width) or c.web_t>=c.web_height:
         issue(out,'engineering_pending','Proporção barra/chapa fora do detalhe convencional retangular de talas; resistência calculada não qualifica a montagem.')
     Ab=math.pi*c.db**2/4;alpha=.56 if c.threads_excluded_verified else .45;rplane=alpha*Ab*BOLTS[c.bolt]/GAMMA_A2
     out['bolts']=dict(Ab_mm2=Ab,coefficient=alpha,resistance_per_plane_N=rplane,shear_planes=2,
-                      total_bolts=8*c.flange_rows+12,physical_groups=[])
+                      total_bolts=8*c.flange_rows+2*c.web_rows*c.web_levels,physical_groups=[])
     flange_planes=2 if c.include_inner_flange_plates else 1
     out['bolts'].update(flange_shear_planes=flange_planes,web_shear_planes=2)
     if not c.include_inner_flange_plates:out['bolts'].pop('shear_planes')
@@ -665,10 +779,10 @@ def _evaluate(c,out=None):
             for j,b in enumerate(gr['bolts']):
                 for plane in (1,2):check(out,f'{case_id}:bolt_web_{side}_{j}_plane{plane}','Corte vetorial · plano individual','bolt_web_'+side,b['resultant_N']/2,rplane,'N',
                                          '√(qx²+qy²)/2 ≤ α Ab fub/γa2',NBR+', 6.3.3.2',plane=plane,**b)
-            if case_id=='actual':out['bolts']['physical_groups'].append(dict(id='web_'+side,bolt_count=6,bolts=gr['bolts']))
-        aw=(p.d-2*p.tf)*p.tw;anw=aw-3*g['dn']*p.tw
+            if case_id=='actual':out['bolts']['physical_groups'].append(dict(id='web_'+side,bolt_count=len(gr['bolts']),bolts=gr['bolts']))
+        aw=(p.d-2*p.tf)*p.tw;anw=aw-c.web_levels*g['dn']*p.tw
         check(out,case_id+':member_web_shear_gross','Alma contínua · corte bruto','member_web',abs(V),.6*steel.fy*aw/GAMMA_A1,'N','.6fy Aw/γa1',NBR+', 6.5.5',Ag_mm2=aw)
-        check(out,case_id+':member_web_shear_net','Alma contínua · ruptura líquida','member_web',abs(V),.6*steel.fu*anw/GAMMA_A2,'N','.6fu (Aw−3dn tw)/γa2',NBR+', 6.5.5',An_mm2=anw,flange_interfaces_are_not_free_edges=True)
+        check(out,case_id+':member_web_shear_net','Alma contínua · ruptura líquida','member_web',abs(V),.6*steel.fu*anw/GAMMA_A2,'N','.6fu (Aw−nníveis dn tw)/γa2',NBR+', 6.5.5',An_mm2=anw,web_levels=c.web_levels,flange_interfaces_are_not_free_edges=True)
         shear_lambda=p.clear/p.tw;lp=1.1*math.sqrt(5.34*E/steel.fy);lr=1.37*math.sqrt(5.34*E/steel.fy)
         Cv=1. if shear_lambda<=lp else lp/shear_lambda if shear_lambda<=lr else 1.24*(lp/shear_lambda)**2
         check(out,case_id+':member_web_shear_buckling','Alma do membro · instabilidade por cisalhamento','member_web',abs(V),Cv*.6*steel.fy*aw/GAMMA_A1,'N',
@@ -830,7 +944,7 @@ def presentation(out):
         out['summary']['mechanism_envelope_count']=len(out['mechanism_envelopes'])
         out['summary']['inactive_check_count']=sum(row['status']=='NOT_APPLICABLE' for row in out['checks'])
     out['evaluation_basis']='fresh_canonical_input'
-    out['method_revision']='WS-NMV-R01'
+    out['method_revision']=COMPONENT_VERSION
     out['source_basis']={'member_flange_width':'NBR 8800:2024 + Er1:2025, 5.1.2.2.4(a): b=bf/2; Aeff=2 beff tf',
                          'force_and_cover_model':'Fakury et al., part 4, §10.14.7, printed pp.310–320; current NBR coefficients control',
                          'equal_share_domain':'Inner covers installed: bo=2bi, same thickness/material; outer-only: full flange force in outer cover',

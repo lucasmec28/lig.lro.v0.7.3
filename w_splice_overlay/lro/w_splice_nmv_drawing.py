@@ -20,7 +20,7 @@ def image_bytes(c,fmt='png',view='conjunto'):
                *([f'F2/F3/F5/F6 · internas: 4 × {lf:g} × {c.flange_inner_width:g} × {c.flange_t:g}'] if c.include_inner_flange_plates else []),
                f'W1/W2 · alma: 2 × {lw:g} × {c.web_height:g} × {c.web_t:g}',
                f'Mesas · passo {c.flange_pitch:g}; borda perfil {c.flange_member_end:g}; borda tala {c.flange_cover_end:g}',
-               f'Alma · passo {c.web_pitch:g}; vertical {c.web_gauge:g}; bordas {c.web_member_end:g}/{c.web_cover_end:g}',
+               f'Alma · {c.web_rows} × {c.web_levels} por ponta; passo {c.web_pitch:g}; vertical {c.web_gauge:g}; bordas {c.web_member_end:g}/{c.web_cover_end:g}',
                f'Folga {c.gap:g}; parafuso Ø{c.db:g}; furo Ø{c.hole_diameter:g}']
         fig.text(.035,.225,'CHAPAS · L × b × t (mm)',fontsize=10,fontweight='bold',color=INK)
         fig.text(.035,.205,'\n'.join(lines),fontsize=9,linespacing=1.5,va='top',color=INK)

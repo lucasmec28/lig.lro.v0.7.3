@@ -20,7 +20,7 @@ import lro
 lro.__path__.insert(0,str(Path(EXTRACT.name)/'lro'))
 lro.__path__.insert(0,str(ROOT/'w_splice_overlay/lro'))
 from lro.models import profiles
-from lro.w_splice_nmv import WConventional,evaluate,import_project,input_digest
+from lro.w_splice_nmv import WConventional,evaluate,import_project,input_digest,conventional_w200_example
 from lro.w_splice_conventional import WConventional as Old,evaluate as old_evaluate
 from lro.w_splice_biaxial import WBiaxial
 from lro.w_splice import WSplice
@@ -106,7 +106,7 @@ def test_invalid_fit_keeps_independent_checks_but_never_approves():
     r=evaluate(example(flange_outer_width=330.,flange_inner_width=165.))
     assert r['status']=='INVALID_GEOMETRY' and r['checks']
     assert not r['summary']['complete_local_checks']
-    r=evaluate(example(web_rows=3))
+    r=evaluate(example(web_rows=1))
     assert r['status']=='OUTSIDE_CONVENTIONAL_SCOPE'
     r=evaluate(example(gap=100.))
     assert any(i.get('code')=='WEB_SCALAR_BLOCK_ECCENTRICITY_MAPPING_PENDING' for i in r['issues'])
@@ -132,7 +132,7 @@ def test_migration_preserves_actions_and_rejects_biaxial_nonzero():
     old=Old(profiles()['W 310 x 97,0 (H)'],N=-777.,M=33e6,V=-555.)
     c,notes=import_project(old.to_dict());assert notes and (c.N,c.M,c.V)==(old.N,old.M,old.V)
     c,notes=import_project(WSplice(old.profile,N=123000.).to_dict())
-    assert c.N==123000. and c.minimum_action_policy=='pending' and 'integralmente pelas mesas' in notes[0]
+    assert c.N==123000. and c.minimum_action_policy=='actual_actions_engineer_choice' and 'integralmente pelas mesas' in notes[0]
     biax=WBiaxial(old.profile,M_weak=1.)
     with pytest.raises(ValueError,match='não serão descartados'):import_project(biax.to_dict())
     c,notes=import_project(replace(biax,M_weak=0.).to_dict());assert notes and c.M==biax.M
@@ -153,6 +153,81 @@ def test_summary_word_two_tables_actual_topology_and_signs(inner):
 def test_current_drawing_and_all_three_views():
     c=example(N=9810.,M=0.,V=0.,flange_rows=5,flange_pitch=70.)
     svg=image_bytes(c,fmt='svg').decode()
-    assert 'eixo fraco' not in svg and 'WS-NMV-R01' in svg
+    assert 'eixo fraco' not in svg and 'WS-NMV-R02' in svg
     assert '730' in svg # gap + 2*(40+4*70+40)
     for view in ('corte','alma','mesa'):assert image_bytes(c,view=view).startswith(b'\x89PNG')
+
+
+@pytest.mark.parametrize('rows,levels',[(2,2),(2,4),(3,2),(3,3),(4,4)])
+@pytest.mark.parametrize('V',[24000.,-24000.])
+def test_variable_grid_against_independent_minimum_energy_group(rows,levels,V):
+    import numpy as np
+    c=example(web_rows=rows,web_levels=levels,web_height=(levels-1)*70.+80.,web_pitch=60.,V=V)
+    r=evaluate(c)
+    assert r['load_model'] and not any(i['severity']=='numerical_failure' for i in r['issues'])
+    n=rows*levels
+    assert r['bolts']['total_bolts']==8*c.flange_rows+2*n
+    for gr in r['load_model']['web_groups']:
+        bolts=gr['bolts'];assert len(bolts)==n
+        # Independent constrained minimum-energy solution, not the closed-form
+        # centroid/polar-sum formula used by the implementation.
+        B=np.zeros((3,2*n));B[0,::2]=1;B[1,1::2]=1
+        B[2,::2]=[-b['y_mm'] for b in bolts]
+        B[2,1::2]=[b['x_mm']-gr['center_x_mm'] for b in bolts]
+        target=np.array([0.,(-1 if gr['side']=='left' else 1)*V,-abs(gr['center_x_mm'])*V])
+        expected=B.T@np.linalg.solve(B@B.T,target)
+        actual=np.array([q for b in bolts for q in (b['qx_N'],b['qy_N'])])
+        assert actual==pytest.approx(expected,abs=1e-8)
+        assert B@actual==pytest.approx(target,abs=1e-8)
+    for name in ('cover_residual_Fx_N','cover_residual_Fy_N','cover_residual_M_Nmm'):
+        assert r['load_model'][name]==pytest.approx(0.,abs=1e-7)
+    # Every contiguous pair of shear-leg columns, both free side prefixes,
+    # every height prefix and both actual top/bottom edges must be present.
+    from math import comb
+    paths=r['web_block_paths'];assert len(paths)==2*levels*(comb(2*rows,2)+4*rows)
+    assert max(p['k'] for p in paths)==levels
+    assert len({p['id'] for p in paths})==len(paths)
+    bolts=[b for gr in r['load_model']['web_groups'] for b in gr['bolts']]
+    for p in paths:
+        chosen=[b for b in bolts if b['x_mm'] in p['columns_mm'] and b['level_index'] in p['level_ids']]
+        assert len(chosen)==p['subset_bolt_count']
+        assert p['subset_Fx_N']==pytest.approx(sum(b['qx_N']/2 for b in chosen))
+        assert p['subset_Fy_N']==pytest.approx(sum(b['qy_N']/2 for b in chosen))
+    net=next(q for q in r['checks'] if q['id']=='actual:member_web_shear_net')
+    assert net['details']['An_mm2']==pytest.approx((c.profile.d-2*c.profile.tf-levels*r['geometry']['dn'])*c.profile.tw)
+
+
+def test_user_example_preserves_sources_and_corrects_only_declared_inputs():
+    source=json.loads((ROOT/'tests/fixtures/w_splice_w200_user_v3.json').read_text())
+    imported,notes=import_project(source)
+    assert (imported.N,imported.M,imported.V)==(-509945.8,1961330.,1961.33)
+    assert imported.minimum_action_policy=='actual_actions_engineer_choice' and notes
+    assert evaluate(imported)['status']=='INVALID_GEOMETRY'
+    c=conventional_w200_example();r=evaluate(c)
+    allowed={'project','notes','web_height','web_levels','web_pitch','web_gauge','minimum_action_policy','minimum_reference'}
+    original=source['connection'];current=c.to_dict()['connection']
+    assert all(current[k]==v for k,v in original.items() if k not in allowed)
+    assert (c.web_height,c.web_rows,c.web_levels,c.web_pitch,c.web_gauge)==(150.,2,2,80.,90.)
+    assert r['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE'
+    assert not any(i.get('category')=='ASSEMBLY_WARNING' for i in r['issues'])
+    assert r['summary']['governing_utilization']==pytest.approx(.5083643076748977)
+    assert r['bolts']['total_bolts']==32 and len(r['web_block_paths'])==56
+    assert r['summary']['global_member_status']=='EXTERNAL_NOT_SUPPLIED'
+    restored,notes=import_project(json.loads(json.dumps(c.to_dict())))
+    assert restored==c and not notes
+    for summary in (True,False):
+        doc=Document(BytesIO(report_docx(c,summary=summary)))
+        assert len(doc.tables)==(2 if summary else 3)
+        text='\n'.join(cell.text for t in doc.tables for row in t.rows for cell in row.cells)
+        assert '2 × 2' in text and '150' in text
+
+
+def test_r01_contract_is_read_explicitly_without_resetting_grid():
+    c=example(web_rows=3,web_levels=2)
+    data=c.to_dict();data['component_version']='WS-NMV-R01'
+    data['fixed_assumptions']=c.previous_fixed_assumptions
+    restored,notes=import_project(data)
+    assert restored==c and notes
+    assert restored.to_dict()['fixed_assumptions']['web_grid']==[3,2]
+    data['fixed_assumptions']['web_grid']=[3,2]
+    with pytest.raises(ValueError,match='premissas'):import_project(data)

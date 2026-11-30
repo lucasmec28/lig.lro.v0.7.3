@@ -5,7 +5,7 @@ import json
 import pandas as pd
 import streamlit as st
 from .models import profiles,STEELS,KGF
-from .w_splice_nmv import WConventional,import_project,evaluate,input_digest,COMPONENT_VERSION,DETAIL_CONDITIONS
+from .w_splice_nmv import WConventional,import_project,evaluate,input_digest,COMPONENT_VERSION,DETAIL_CONDITIONS,presets,USER_ACTION_REFERENCE
 from .w_splice_nmv_report import report_docx,verification_rows,STATUS
 from .w_splice_nmv_drawing import image_bytes
 
@@ -27,6 +27,11 @@ def seed(c):
     st.session_state[PREFIX+'project_object']=c
 
 
+def load_example(name):
+    seed(presets()[name])
+    st.session_state['_wsnmv_import_notices']=[]
+
+
 def render():
     st.title('Emenda W por talas')
     st.caption('N de tração/compressão · M no eixo forte · V no plano da alma · '+COMPONENT_VERSION)
@@ -39,7 +44,9 @@ def render():
             except ValueError as exc:
                 st.error('Projeto anterior preservado, mas não convertido: '+str(exc));return
         else:seed(WConventional(P['W 310 x 97,0 (H)']))
-    with st.expander('Abrir projeto JSON'):
+    with st.expander('Exemplos e projeto JSON'):
+        name=st.selectbox('Exemplo de emenda convencional',list(presets()),key='_wsnmv_example')
+        st.button('Carregar exemplo',key='_wsnmv_load_example',on_click=load_example,args=(name,))
         upload=st.file_uploader('Entradas da emenda',type=['json'],key='_wsnmv_upload')
         if upload is not None:
             digest=hashlib.sha256(upload.getvalue()).hexdigest()
@@ -112,8 +119,11 @@ def render():
                 if values['include_inner_flange_plates']:
                     num('inner_clear_band','Faixa central livre entre tiras internas (mm)',help='Deve acomodar a alma, as concordâncias e as talas de alma. O gabarito dos parafusos é calculado com esta faixa e a largura interna.')
             st.subheader('3 · Talas da alma e parafusos')
-            st.caption('Duas talas de alma. Arranjo verificado: 2 posições ao longo × 3 níveis na altura, em cada ponta.')
+            st.caption('Duas talas de alma, atravessadas pelos mesmos parafusos. Quantidades por ponta do perfil:')
             a,b=st.columns(2)
+            with a:num('web_rows','Posições longitudinais por ponta',integer=True,help='Quantidade ao longo da barra em cada lado da emenda. Domínio atual: 2 a 20, sujeito às verificações do arranjo.')
+            with b:num('web_levels','Linhas na altura da alma',integer=True,help='Quantidade de níveis verticais em cada ponta. Total de parafusos da alma = 2 × posições longitudinais × linhas na altura; não duplicar por haver duas talas.')
+            st.caption(f"Alma: {values['web_rows']} × {values['web_levels']} por ponta; {2*values['web_rows']*values['web_levels']} parafusos no total.")
             with a:num('web_height','Altura da tala da alma (mm)')
             with b:num('web_t','Espessura de cada tala da alma (mm)')
             with a:num('web_pitch','Passo longitudinal da alma (mm)')
@@ -128,10 +138,6 @@ def render():
                 a,b=st.columns(2)
                 with a:num('web_member_end','Ponta do perfil → primeiro furo da alma (mm)')
                 with b:num('web_cover_end','Último furo → ponta da tala da alma (mm)')
-            if (c.web_rows,c.web_levels)!=(2,3):
-                st.warning('A malha importada está fora do arranjo 2 × 3 verificado. Nenhum parafuso foi removido automaticamente.')
-                if st.button('Adotar 2 × 3 por ponta para esta emenda'):
-                    seed(replace(c,web_rows=2,web_levels=3));st.rerun()
             with st.expander('Materiais e ajustes de detalhamento'):
                 select('member_steel','Aço dos perfis',(k for k,v in STEELS.items() if v.rolled_allowed))
                 select('flange_steel','Aço das talas de mesa',(k for k,v in STEELS.items() if v.plate_allowed))
@@ -145,12 +151,14 @@ def render():
                 with b:num('tool_radius','Raio necessário para ferramenta (mm)')
                 num('fabrication_clearance','Folga adicional para montagem (mm)')
                 select('exposure','Proteção superficial',('painted','weathering'),{'painted':'Aço protegido / pintado','weathering':'Aço patinável exposto'}.get)
-            with st.expander('Esforços mínimos e condições',expanded=c.minimum_action_policy=='pending'):
-                labels={'pending':'Selecione o critério','actual_actions_engineer_choice':'Usar os esforços de projeto — decisão do responsável','provided_envelope':'Conferir também uma combinação mínima informada'}
-                select('minimum_action_policy','Recomendação da NBR 8800 · 6.1.5.3',labels,labels.get)
-                values['minimum_reference']=st.text_input('Registro da decisão / referência',value=c.minimum_reference,key=PREFIX+'minimum_reference',placeholder='Critério do projeto ou referência da combinação mínima')
+            with st.expander('Condições e combinação adicional'):
+                st.caption('O cálculo usa os esforços N/M/V informados pelo usuário. Não exige capacidades globais do membro para definir essas ações.')
+                extra=st.checkbox('Conferir também uma combinação adicional informada',value=c.minimum_action_policy=='provided_envelope',key=PREFIX+'extra_combination')
+                values['minimum_action_policy']='provided_envelope' if extra else 'actual_actions_engineer_choice'
+                values['minimum_reference']=c.minimum_reference.strip() or USER_ACTION_REFERENCE
                 st.caption('O piso de 45 kN é tratado em um caso adicional, na direção e no sentido de N/V. O momento independente é preservado. A recomendação de 6.1.5.3 é uma escolha do responsável.')
                 if values['minimum_action_policy']=='provided_envelope':
+                    values['minimum_reference']=st.text_input('Referência da combinação adicional',value=c.minimum_reference,key=PREFIX+'minimum_reference')
                     for field,label,factor in [('minimum_N','N mínimo (kgf)',KGF),('minimum_M','M mínimo (kgf·m)',KGF*1000),('minimum_V','V mínimo (kgf)',KGF)]:num(field,label,factor)
                 values['integrity_included']=st.checkbox('As ações incluem os requisitos de integridade aplicáveis',value=c.integrity_included,key=PREFIX+'integrity_included')
                 supported=st.checkbox('Montagem completa e contato firme nas sobreposições',value=c.assembly_detail=='complete_row_supported_detail_v1',key=PREFIX+'supported')

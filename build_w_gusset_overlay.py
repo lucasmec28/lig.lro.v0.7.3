@@ -37,4 +37,4 @@ required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01 + WS-NMV-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01 + WS-NMV-R02:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
