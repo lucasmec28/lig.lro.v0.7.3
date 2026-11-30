@@ -4,7 +4,7 @@ Autorizado pelo usuário em 28/11/2026. **Fora do pacote Streamlit; sem aprovaç
 resistente.** O objetivo é obter solicitações confiáveis para as verificações
 dos componentes.
 
-## Escopo vigente e pausa — 30/11/2026
+## Escopo vigente e retomada — 30/11/2026
 
 O usuário definiu V pelos chumbadores por contato haste–furo, sem arruelas
 soldadas, ou por barra de cisalhamento, sem crédito ao atrito placa–apoio.
@@ -12,7 +12,11 @@ Ver [definição de escopo](../../docs/BASE_CISALHAMENTO_ESCOPO.md).
 As opções históricas de aderência/atrito e arruelas soldadas descritas
 abaixo não representam essa definição. Este código não foi adaptado nesta
 correção; não usar seus casos históricos para aprovar o escopo vigente.
-A base permanece pausada e a end plate de momento é a etapa corrente.
+A base foi retomada após confirmação da porca de nivelamento, grout a 45°
+envolvendo as hastes e folga de contato zero apenas na análise.
+`LocalBase.prepare_contact()` registra essa montagem e suas pendências;
+este solver histórico ainda não a representa. Não executar a convergência
+antiga como se a montagem tivesse sido adaptada.
 
 ## Implementação
 

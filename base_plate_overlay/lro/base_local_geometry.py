@@ -93,6 +93,11 @@ class LocalBase:
     @property
     def plate_hole(self): return detail_reference(self.base)['df']
 
+    def prepare_contact(self, shear_path, *, lower_washer=None):
+        """Current assembly specification; no implicit legacy-model conversion."""
+        from .base_local_contact import prepare_contact
+        return prepare_contact(self, shear_path, lower_washer=lower_washer)
+
     def to_dict(self):
         return {'connection_type':'base_fixed_local_cfe','schema':1,
                 'base':self.base.to_dict(),

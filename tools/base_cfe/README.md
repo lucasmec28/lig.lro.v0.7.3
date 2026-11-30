@@ -2,6 +2,14 @@
 
 Não faz parte do pacote Streamlit. Não fornece aprovação estrutural.
 
+**Retomada de 30/11/2026:** o usuário definiu porca de nivelamento, grout
+envolvendo as hastes com contorno a 45° e folga zero somente no contato da
+análise. V apenas por contato haste–furo, sem arruelas soldadas, ou por barra.
+`LocalBase.prepare_contact()` prepara e distingue essas informações da
+geometria de fabricação. O solver abaixo ainda não implementa essa montagem
+e rejeita sua preparação explicitamente. Os casos históricos com atrito não
+a qualificam. Ver `docs/BASE_CISALHAMENTO_ESCOPO.md` para as pendências.
+
 Objetivo autorizado: obter a distribuição elástica de esforços na placa,
 chumbadores e nervuras, com pressão unilateral de apoio. As ações N/M/V
 já são combinadas e majoradas pelo usuário; análise global fica no Robot.

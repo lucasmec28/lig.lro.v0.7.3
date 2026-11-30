@@ -58,6 +58,8 @@ def section_loads(model):
 
 
 def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar'):
+    if model.get('connection_type')=='base_fixed_contact_preparation':
+        raise ValueError('A montagem com porca de nivelamento e contato haste–furo ainda não está implementada neste solver histórico.')
     if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'):
         raise ValueError('Solver linear não reconhecido pelo adaptador.')
     if contact_method not in ('mortar','penalty'):
