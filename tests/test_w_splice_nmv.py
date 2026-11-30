@@ -29,7 +29,7 @@ from lro.w_splice_nmv_drawing import image_bytes
 
 
 def example(**kw):
-    return replace(WConventional(profiles()['W 310 x 97,0 (H)'],minimum_action_policy='actual_actions_engineer_choice',minimum_reference='Caso de teste hipotético'),**kw)
+    return replace(WConventional(profiles()['W 310 x 97,0 (H)'],db=20.,hole_diameter=22.,minimum_action_policy='actual_actions_engineer_choice',minimum_reference='Caso de teste hipotético'),**kw)
 
 
 @pytest.mark.parametrize('N,M,V',[(120000.,0.,0.),(-120000.,0.,0.),(0.,40e6,0.),(0.,-40e6,0.),(0.,0.,50000.),(0.,0.,-50000.),(-200000.,30e6,60000.),(200000.,-30e6,-60000.)])
@@ -153,7 +153,7 @@ def test_summary_word_two_tables_actual_topology_and_signs(inner):
 def test_current_drawing_and_all_three_views():
     c=example(N=9810.,M=0.,V=0.,flange_rows=5,flange_pitch=70.)
     svg=image_bytes(c,fmt='svg').decode()
-    assert 'eixo fraco' not in svg and 'WS-NMV-R02' in svg
+    assert 'eixo fraco' not in svg and 'WS-NMV-R03' in svg
     assert '730' in svg # gap + 2*(40+4*70+40)
     for view in ('corte','alma','mesa'):assert image_bytes(c,view=view).startswith(b'\x89PNG')
 
@@ -204,13 +204,16 @@ def test_user_example_preserves_sources_and_corrects_only_declared_inputs():
     assert imported.minimum_action_policy=='actual_actions_engineer_choice' and notes
     assert evaluate(imported)['status']=='INVALID_GEOMETRY'
     c=conventional_w200_example();r=evaluate(c)
-    allowed={'project','notes','web_height','web_levels','web_pitch','web_gauge','minimum_action_policy','minimum_reference'}
+    allowed={'project','notes','db','hole_diameter','web_height','web_levels','web_pitch','web_gauge','minimum_action_policy','minimum_reference'}
     original=source['connection'];current=c.to_dict()['connection']
     assert all(current[k]==v for k,v in original.items() if k not in allowed)
     assert (c.web_height,c.web_rows,c.web_levels,c.web_pitch,c.web_gauge)==(150.,2,2,80.,90.)
     assert r['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE'
     assert not any(i.get('category')=='ASSEMBLY_WARNING' for i in r['issues'])
-    assert r['summary']['governing_utilization']==pytest.approx(.5083643076748977)
+    assert (c.db,c.hole_diameter)==(19.05,20.6375)
+    assert r['summary']['governing_utilization']==pytest.approx(.5603315575670024)
+    older=replace(c,db=20.,hole_diameter=22.)
+    assert evaluate(older)['summary']['governing_utilization']==pytest.approx(.5083643076748977)
     assert r['bolts']['total_bolts']==32 and len(r['web_block_paths'])==56
     assert r['summary']['global_member_status']=='EXTERNAL_NOT_SUPPLIED'
     restored,notes=import_project(json.loads(json.dumps(c.to_dict())))
@@ -231,3 +234,28 @@ def test_r01_contract_is_read_explicitly_without_resetting_grid():
     assert restored.to_dict()['fixed_assumptions']['web_grid']==[3,2]
     data['fixed_assumptions']['web_grid']=[3,2]
     with pytest.raises(ValueError,match='premissas'):import_project(data)
+
+
+@pytest.mark.parametrize('db,dh,edge,ftb', [(12.7,14.2875,19,53),(15.875,17.4625,22,85),
+    (19.05,20.6375,25,125),(22.225,23.8125,28,173),(25.4,28.575,32,227),
+    (28.575,31.75,38,286),(31.75,34.925,41,363),(34.925,38.1,43.65625,433),(38.1,41.275,47.625,527)])
+def test_inch_size_propagates_to_steel_and_service_checks(db,dh,edge,ftb):
+    c=example(db=db,hole_diameter=dh-.2,no_slip_required=True,slip_action_basis='normal_uls_70',slip_surface_class='A')
+    r=evaluate(c)
+    assert r['geometry']['dn']==pytest.approx(dh+2.)
+    assert r['bolts']['Ab_mm2']==pytest.approx(math.pi*db**2/4)
+    row=next(q for q in r['geometry']['detailing_checks'] if q['id']=='flange_member_end_emin')
+    assert row['limit']==edge
+    assert r['slip']['minimum_pretension_N']==ftb*1000
+
+
+def test_figure_footer_covers_service_failure_no_load_and_all_views():
+    from lro.w_splice_nmv_drawing import maximum_index
+    c=example(no_slip_required=True,slip_action_basis='rare_service',slip_surface_class='A',slip_service_V=1e7)
+    r=evaluate(c)
+    assert maximum_index(r)[0]==r['slip']['governing_check']['utilization']
+    for view in ('conjunto','corte','alma','mesa'):
+        svg=image_bytes(c,fmt='svg',view=view,result=r).decode()
+        assert 'Índice máximo de utilização' in svg and 'NÃO ATENDE AO DESLIZAMENTO' in svg
+    zero=example(N=0.,M=0.,V=0.)
+    assert 'sem índice calculado' in image_bytes(zero,fmt='svg',result=r).decode()

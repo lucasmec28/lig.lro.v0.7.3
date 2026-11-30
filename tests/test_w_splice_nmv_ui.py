@@ -81,3 +81,17 @@ def test_web_counts_and_user_example_are_editable_and_invalidate_exports():
     assert a.number_input(key='wsnmv_web_rows').value==2
     assert a.number_input(key='wsnmv_web_levels').value==2
     assert a.session_state['wsnmv_result']['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE'
+
+
+def test_commercial_bolt_controls_recalculate_holes_and_round_trip_legacy():
+    a=launch()
+    assert a.selectbox(key='wsnmv_db').value==19.05
+    assert a.number_input(key='wsnmv_hole_diameter').value==20.6375
+    assert all('"' in opt for opt in a.selectbox(key='wsnmv_db').options)
+    a.selectbox(key='wsnmv_db').set_value(25.4).run()
+    assert not a.exception
+    assert a.number_input(key='wsnmv_hole_diameter').value==28.575
+    assert a.session_state['wsnmv_result']['geometry']['dn']==30.575
+    a.number_input(key='wsnmv_hole_diameter').set_value(27.).run()
+    assert a.session_state['wsnmv_result']['geometry']['dh']==27.
+    assert a.session_state['wsnmv_result']['geometry']['dn']==30.575

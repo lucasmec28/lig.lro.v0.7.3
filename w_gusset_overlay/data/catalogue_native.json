@@ -90,9 +90,9 @@
     {
       "id": "w_splice_conventional",
       "file": "w_splice_conventional.png",
-      "sha256": "c8f63b7b150ffc779e325623bc1ecc8b224e0e9209f8d2c700b99525e41f4523",
+      "sha256": "77521582b8058c590f44b3e9a72b29ed170fb3891f3dd301c4f5608393b4a792",
       "width": 2100,
-      "height": 1395,
+      "height": 1501,
       "preset": "Exemplo ilustrativo W 310 × 97: N, M no eixo forte e V na alma. Abra para configurar os dados do projeto.",
       "renderer": "lro.w_splice_nmv_drawing.image_bytes",
       "alt": "Emenda W N/M/V com talas internas opcionais; exemplo ilustrativo, não é o projeto atual",

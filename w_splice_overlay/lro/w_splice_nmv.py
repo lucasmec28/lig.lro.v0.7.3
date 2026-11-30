@@ -11,13 +11,14 @@ import hashlib
 import json
 import math
 from .models import Profile, profiles, STEELS, BOLTS, finite_real
+from .w_splice_bolts import BOLTS_BY_DIAMETER
 from .w_splice import WSplice, geometry, block_paths, _safe, NBR, GAMMA_A1, GAMMA_A2, TOL
 
 FAMILY = 'Emenda W · talas parafusadas · N/M/V'
 CONNECTION_TYPE = 'w_splice_unified_nmv'
 LEGACY_COMPONENT_VERSION = '0.9.5-w-conventional-dev'
 PREVIOUS_COMPONENT_VERSION = '0.9.6-w-inner-option-dev'
-COMPONENT_VERSION = 'WS-NMV-R02'
+COMPONENT_VERSION = 'WS-NMV-R03'
 PREVIOUS_NMV_VERSION = 'WS-NMV-R01'
 USER_ACTION_REFERENCE = 'N/M/V informados pelo usuário; critério definido para o app em 30/11/2026.'
 SLIP_FIELDS = {'slip_action_basis','slip_surface_class','slip_service_N','slip_service_M','slip_service_V'}
@@ -41,6 +42,16 @@ EXCLUSIONS = [
     'Sem recortes, rasgos, furos escalonados, talas desiguais ou parcela independente de N/M na alma.',
 ]
 
+STATUS={'INVALID_INPUT':'ENTRADAS INVÁLIDAS','INVALID_GEOMETRY':'GEOMETRIA INVÁLIDA',
+        'OUTSIDE_CONVENTIONAL_SCOPE':'FORA DO DOMÍNIO DO MODELO',
+        'VERIFIED_SUBCHECK_FAIL':'NÃO ATENDE ÀS VERIFICAÇÕES CALCULADAS',
+        'DETAIL_FAIL':'NÃO ATENDE AO DETALHAMENTO',
+        'LOCAL_CHECKS_PENDING':'VERIFICAÇÕES LOCAIS COM PENDÊNCIAS',
+        'LOCAL_CHECKS_PASS_WITHIN_SCOPE':'ATENDE ÀS VERIFICAÇÕES LOCAIS DO MODELO',
+        'NUMERICAL_FAILURE':'CÁLCULO PARCIAL · FALHA NUMÉRICA',
+        'NOT_EVALUATED':'CASO SEM ESFORÇOS · NÃO AVALIADO',
+        'SERVICE_SLIP_FAILURE':'NÃO ATENDE AO DESLIZAMENTO'}
+
 OUTER_ONLY_METHOD = (
     'Idealização convencional de resistência estática: W completos e coaxiais, mesas e alma intactas, '
     'talas externas simétricas nas duas mesas e duas talas de alma, pares simétricos de parafusos em '
@@ -56,6 +67,8 @@ OUTER_ONLY_SOURCE = ('Fakury §10.14.7, pp.311–320; Kulak/Fisher/Struik, Guide
 
 @dataclass(frozen=True)
 class WConventional(WSplice):
+    db: float = 19.05
+    hole_diameter: float = BOLTS_BY_DIAMETER[19.05][0]
     slip_action_basis: str = 'pending'
     slip_surface_class: str = 'pending'
     slip_service_N: float = 0.
@@ -132,7 +145,7 @@ class WConventional(WSplice):
         keys={'schema_version','connection_type','component_version','connection','units','fixed_assumptions'}
         if not isinstance(data,dict) or set(data)!=keys:
             raise ValueError('JSON incompleto ou com campos desconhecidos.')
-        if type(data['schema_version']) is not int or data['schema_version']!=1 or data['connection_type']!=CONNECTION_TYPE or data['component_version'] not in (COMPONENT_VERSION,PREVIOUS_NMV_VERSION):
+        if type(data['schema_version']) is not int or data['schema_version']!=1 or data['connection_type']!=CONNECTION_TYPE or data['component_version'] not in (COMPONENT_VERSION,"WS-NMV-R02",PREVIOUS_NMV_VERSION):
             raise ValueError('Modelo ou versão incompatível com a emenda N/M/V.')
         raw=data['connection']
         if not isinstance(raw,dict):raise ValueError('Entradas da ligação ausentes.')
@@ -312,8 +325,8 @@ def conventional_w200_example():
      'flange_steel': 'ASTM A36',
      'web_steel': 'ASTM A36',
      'bolt': 'ASTM F3125 A325',
-     'db': 20.0,
-     'hole_diameter': 22.0,
+     'db': 19.05,
+     'hole_diameter': BOLTS_BY_DIAMETER[19.05][0],
      'drilled': False,
      'threads_excluded_verified': False,
      'exposure': 'painted',
@@ -326,7 +339,7 @@ def conventional_w200_example():
      'compression_reference': '',
      'integrity_included': True,
      'notes': 'Baseado no JSON enviado em 30/11/2026. Ações e perfil preservados. Ajustes: altura da tala '
-              'da alma 200→150 mm; níveis verticais 3→2; passo longitudinal da alma 70→60 mm. Sem talas '
+              'da alma 200→150 mm; níveis verticais 3→2; passo longitudinal da alma 70→80 mm. Parafusos de 3/4 de polegada e furos-padrão. Sem talas '
               'internas.',
      'include_inner_flange_plates': False,
      'flange_bolt_gauge': 130.0,
@@ -620,9 +633,9 @@ def _evaluate(c,out=None):
         (c.flange_rows<2,'Mesas: pelo menos duas linhas longitudinais completas por lado.'),
         (c.web_rows<2 or c.web_levels<2,'Domínio implementado da alma: pelo menos duas posições longitudinais e dois níveis na altura por ponta, em malha retangular completa.'),
         (c.exposure not in ('painted','weathering'),'Exposição sem regra de detalhamento.'),
-        (c.db not in (16.,20.,24.,30.),'Parafusos métricos M16/M20/M24/M30.'),
+        (c.db not in BOLTS_BY_DIAMETER,'Diâmetro de parafuso fora do catálogo da emenda.'),
         (c.bolt not in ('ASTM F3125 A325','ASTM F3125 A490'),'Classe de parafuso não implementada.')]
-    hole_max={16.:18.,20.:22.,24.:27.,30.:33.}.get(c.db)
+    hole_max=BOLTS_BY_DIAMETER[c.db][0] if c.db in BOLTS_BY_DIAMETER else None
     if hole_max is not None and not c.db<c.hole_diameter<=hole_max:unsupported.append((True,'Furo não circular padrão ou fora da Tabela 14.'))
     for bad,text in unsupported:
         if bad:issue(out,'unsupported_scope',text,'Domínio convencional paramétrico')

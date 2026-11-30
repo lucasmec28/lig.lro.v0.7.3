@@ -5,9 +5,10 @@ import json
 import pandas as pd
 import streamlit as st
 from .models import profiles,STEELS,KGF
+from .w_splice_bolts import INCHES, BOLTS_BY_DIAMETER, bolt_size_label
 from .w_splice_nmv import WConventional,import_project,evaluate,input_digest,COMPONENT_VERSION,DETAIL_CONDITIONS,presets,USER_ACTION_REFERENCE
 from .w_splice_nmv_report import report_docx,verification_rows,STATUS
-from .w_splice_nmv_drawing import image_bytes
+from .w_splice_nmv_drawing import image_bytes, maximum_index, ratio_text
 
 P={name:p for name,p in profiles().items() if p.family=='W'}
 PREFIX='wsnmv_'
@@ -70,7 +71,7 @@ def render():
     def num(field,label,factor=1.,integer=False,help=None):
         raw=getattr(c,field);display=raw/factor
         key=widget_key(field,int(raw) if integer else float(display))
-        val=st.number_input(label,key=key,step=1 if integer else 1.,format='%d' if integer else '%.3f',help=help)
+        val=st.number_input(label,key=key,step=1 if integer else 1.,format='%d' if integer else '%.4f' if field=='hole_diameter' else '%.3f',help=help)
         values[field]=raw if val==display else int(val) if integer else val*factor
         return values[field]
 
@@ -134,10 +135,10 @@ def render():
             with b:num('web_t','Espessura de cada tala da alma (mm)')
             with a:num('web_pitch','Passo longitudinal da alma (mm)')
             with b:num('web_gauge','Passo vertical da alma (mm)')
-            with a:select('db','Diâmetro dos parafusos (mm)',(16.,20.,24.,30.))
+            with a:select('db','Diâmetro nominal dos parafusos (pol.)',INCHES,bolt_size_label)
             with b:num('gap','Folga entre pontas dos perfis (mm)')
             if values['db']!=c.db:
-                values['hole_diameter']={16.:18.,20.:22.,24.:27.,30.:33.}[values['db']]
+                values['hole_diameter']=BOLTS_BY_DIAMETER[values['db']][0]
                 st.session_state[PREFIX+'hole_diameter']=values['hole_diameter']
             st.caption('Comprimentos das talas e total de parafusos são automáticos. Ao alterar o diâmetro, o furo acompanha o máximo padrão da Tabela 14.')
             with st.expander('Bordas da alma'):
@@ -184,17 +185,17 @@ def render():
                 st.subheader('Geometria atual')
                 view=st.segmented_control('Vista',('conjunto','corte','alma','mesa'),format_func={'conjunto':'Conjunto','corte':'Corte','alma':'Alma','mesa':'Mesa'}.get,default='conjunto',key='_wsnmv_view') or 'conjunto'
                 try:
-                    if r['geometry']:st.image(image_bytes(current,view=view),width='stretch')
+                    if r['geometry']:st.image(image_bytes(current,view=view,result=r),width='stretch')
                 except (ValueError,ArithmeticError,TypeError) as exc:st.warning('Desenho indisponível: '+str(exc))
                 text=STATUS.get(r['status'],r['status'])
-                (st.success if r['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE' else st.error if r['status'] in ('VERIFIED_SUBCHECK_FAIL','DETAIL_FAIL','INVALID_GEOMETRY','INVALID_INPUT') else st.warning)(text)
+                (st.success if r['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE' else st.error if r['status'] in ('VERIFIED_SUBCHECK_FAIL','DETAIL_FAIL','SERVICE_SLIP_FAILURE','INVALID_GEOMETRY','INVALID_INPUT','NUMERICAL_FAILURE') else st.warning)(text)
                 a,b=st.columns(2)
                 a.metric('Talas de mesa · comprimento',f'{r.get("geometry",{}).get("flange_length_mm",0):g} mm')
                 b.metric('Talas de alma · comprimento',f'{r.get("geometry",{}).get("web_length_mm",0):g} mm')
                 st.caption('Vista ampliável. O painel acompanha a rolagem em telas largas; no celular segue o fluxo normal.')
     st.subheader('Resultados por componente')
-    m=r.get('summary',{}).get('governing_utilization')
-    st.caption(('Maior índice calculado: '+f'{m:.2f}' if m is not None else 'Sem índice calculado')+' · índice ≤ 1 indica atendimento daquela verificação; confira também os avisos e o escopo.')
+    m,_=maximum_index(r)
+    st.caption(('Maior índice calculado: '+ratio_text(m) if m is not None else 'Sem índice calculado')+' · índice ≤ 1 indica atendimento daquela verificação; confira também os avisos e o escopo.')
     st.dataframe(pd.DataFrame(verification_rows(r),columns=['Verificação','Solicitação','Resistência','Un.','Índice','Resultado','Caso / referência']),hide_index=True,width='stretch')
     with st.expander('Detalhamento e condições do cálculo'):
         for item in r['issues']:

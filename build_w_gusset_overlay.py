@@ -28,7 +28,7 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/end_plate_drawing.py','lro/end_plate_presentation.py',
          'lro/end_plate_moment_summary.py','lro/end_plate_mre12_report.py',
          'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py',
-         'lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
+         'lro/w_splice.py','lro/w_splice_bolts.py','lro/w_splice_slip.py','lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
          'lro/w_splice_biaxial.py','lro/w_splice_biaxial_checks.py','lro/w_splice_biaxial_drawing.py','lro/w_splice_biaxial_report.py','lro/w_splice_biaxial_ui.py','lro/w_splice_distribution.py',
          'data/catalogue_native/w_splice_conventional.png')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
@@ -37,4 +37,4 @@ required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01 + WS-NMV-R02:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01 + WS-NMV-R03:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())

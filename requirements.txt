@@ -1,4 +1,4 @@
-# Deployment revision: w-gusset-r04-auto-recorte-20261127; reload packaged modules.
+# Deployment revision: ws-nmv-r03-imperial-index-20261130; reload packaged modules.
 streamlit==1.65.0
 pandas==2.2.3
 matplotlib==3.10.8

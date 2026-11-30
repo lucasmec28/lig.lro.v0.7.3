@@ -7,18 +7,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from .models import KGF
-from .w_splice_nmv import evaluate,input_digest,COMPONENT_VERSION,SCOPE,DETAIL_CONDITIONS,EXCLUSIONS
+from .w_splice_nmv import evaluate,input_digest,COMPONENT_VERSION,STATUS,SCOPE,DETAIL_CONDITIONS,EXCLUSIONS
 from .w_splice_nmv_drawing import image_bytes
-
-STATUS={'INVALID_INPUT':'ENTRADAS INVÁLIDAS','INVALID_GEOMETRY':'GEOMETRIA INVÁLIDA',
-        'OUTSIDE_CONVENTIONAL_SCOPE':'FORA DO DOMÍNIO DO MODELO',
-        'VERIFIED_SUBCHECK_FAIL':'NÃO ATENDE ÀS VERIFICAÇÕES CALCULADAS',
-        'DETAIL_FAIL':'NÃO ATENDE AO DETALHAMENTO',
-        'LOCAL_CHECKS_PENDING':'VERIFICAÇÕES LOCAIS COM PENDÊNCIAS',
-        'LOCAL_CHECKS_PASS_WITHIN_SCOPE':'ATENDE ÀS VERIFICAÇÕES LOCAIS DO MODELO',
-        'NUMERICAL_FAILURE':'CÁLCULO PARCIAL · FALHA NUMÉRICA',
-        'NOT_EVALUATED':'CASO SEM ESFORÇOS · NÃO AVALIADO',
-        'SERVICE_SLIP_FAILURE':'NÃO ATENDE AO DESLIZAMENTO'}
+from .w_splice_bolts import bolt_size_label
 
 def number(v):
     if v is None:return '—'
@@ -53,7 +44,7 @@ def input_rows(c,r):
              ('Mesa · passo / gabarito / borda perfil / borda tala',f'{c.flange_pitch:g} / {g.get("flange_gauge_mm",0):g} / {c.flange_member_end:g} / {c.flange_cover_end:g}','mm'),
              ('Alma · posições × níveis por ponta',f'{c.web_rows} × {c.web_levels}','un'),
              ('Alma · passo / vertical / borda perfil / borda tala',f'{c.web_pitch:g} / {c.web_gauge:g} / {c.web_member_end:g} / {c.web_cover_end:g}','mm'),
-             ('Folga entre pontas',number(c.gap),'mm'),('Parafuso / furo / dedução líquida',f'{c.db:g} / {c.hole_diameter:g} / {g.get("dn",0):g}','mm'),
+             ('Folga entre pontas',number(c.gap),'mm'),('Parafuso nominal',bolt_size_label(c.db),'—'),('Furo físico / dedução líquida',f'{c.hole_diameter:g} / {g.get("dn",0):g}','mm'),
              ('Classe / rosca no plano de corte',c.bolt+' / '+('fora, detalhe verificado' if c.threads_excluded_verified else 'incluída'),'—'),
              ('Planos de corte · mesas / alma',('2 / 2' if c.include_inner_flange_plates else '1 / 2'),'un')]
     for key,label in [('member','Perfis'),('flange','Talas de mesa'),('web','Talas de alma')]:
@@ -138,7 +129,7 @@ def report_docx(c,summary=False):
     table(d,('Componente / verificação','Solicitação','Resistência','Un.','Índice','Resultado','Caso / referência'),verification_rows(r))
     if not summary:
         d.add_heading('3 Geometria atual',1)
-        if r.get('geometry',{}).get('valid'):d.add_picture(BytesIO(image_bytes(c)),width=Cm(17.7))
+        if r.get('geometry',{}).get('valid'):d.add_picture(BytesIO(image_bytes(c,result=r)),width=Cm(17.7))
         d.add_heading('4 Distribuição e desenvolvimento',1)
         d.add_paragraph('Fsup = N/2 − M/(d−tf); Finf = N/2 + M/(d−tf). Com talas internas balanceadas: 50% na externa e 25% em cada interna. Sem internas: 100% na externa. Duas pontas em série, sem somar resistências. V/2 por tala de alma; grupos elásticos com a excentricidade física. Talas comprimidas independentes, sem seção composta fictícia.')
         for load in r.get('load_cases',[]):
