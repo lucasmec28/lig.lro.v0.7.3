@@ -88,27 +88,15 @@
       "group": "bases"
     },
     {
-      "id": "w_splice_m004",
-      "file": "w_splice_m004.png",
-      "sha256": "6bd395be8cc4385e3270d3fbecea66147bd5243300a834e89d92a12fcbb7d95b",
-      "width": 2380,
-      "height": 1581,
-      "preset": "Preset ilustrativo: W 310 × 97 · 500 kN. Eventuais resultados impressos pertencem somente ao exemplo.",
-      "renderer": "lro.w_splice_drawing.image_bytes",
-      "alt": "Emenda W · tração axial · desenho nativo 0.9.69 de preset identificado, sem relação com o projeto atual",
-      "title": "Emenda W · tração axial",
-      "group": "splices"
-    },
-    {
       "id": "w_splice_conventional",
       "file": "w_splice_conventional.png",
-      "sha256": "f7613f44e9a7fc371773b5ed467b4349c1ba0438520a1a0109a99dc4a247735d",
-      "width": 2380,
-      "height": 1581,
-      "preset": "Preset ilustrativo: W 310 × 97 · compressão/M/V. Eventuais resultados impressos pertencem somente ao exemplo.",
-      "renderer": "lro.w_splice_conventional_drawing.image_bytes",
-      "alt": "Emenda W · N/M/V · desenho nativo 0.9.69 de preset identificado, sem relação com o projeto atual",
-      "title": "Emenda W · N/M/V",
+      "sha256": "c8f63b7b150ffc779e325623bc1ecc8b224e0e9209f8d2c700b99525e41f4523",
+      "width": 2100,
+      "height": 1395,
+      "preset": "Exemplo ilustrativo W 310 × 97: N, M no eixo forte e V na alma. Abra para configurar os dados do projeto.",
+      "renderer": "lro.w_splice_nmv_drawing.image_bytes",
+      "alt": "Emenda W N/M/V com talas internas opcionais; exemplo ilustrativo, não é o projeto atual",
+      "title": "Emenda W · talas parafusadas · N/M/V",
       "group": "splices"
     },
     {
