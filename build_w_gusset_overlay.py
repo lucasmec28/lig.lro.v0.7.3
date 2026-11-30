@@ -5,7 +5,7 @@ from hashlib import sha256
 import re
 
 ROOT=Path(__file__).resolve().parent
-sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay')
+sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay', ROOT/'w_splice_overlay')
 archive=ROOT/'dg39_candidate.zip'
 with ZipFile(archive) as z:entries={i.filename:z.read(i) for i in z.infolist() if not i.is_dir()}
 for source in sources:
@@ -27,11 +27,14 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/end_plate.py','lro/end_plate_ui.py','lro/end_plate_report.py',
          'lro/end_plate_drawing.py','lro/end_plate_presentation.py',
          'lro/end_plate_moment_summary.py','lro/end_plate_mre12_report.py',
-         'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py')
+         'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py',
+         'lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
+         'lro/w_splice_biaxial.py','lro/w_splice_biaxial_checks.py','lro/w_splice_biaxial_drawing.py','lro/w_splice_biaxial_report.py','lro/w_splice_biaxial_ui.py','lro/w_splice_distribution.py',
+         'data/catalogue_native/w_splice_conventional.png')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}
 required_literal='{'+', '.join(repr(name) for name in sorted(required))+'}'
 text=re.sub(r'required_addon = \{[^\n]+\}', 'required_addon = '+required_literal,text)
 p.write_text(text)
-print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())
+print('Overlay WWG-R04 + SP-R01 + EP-NV-R03 + EP-M-R01 + WS-NMV-R02:',len(entries),'arquivos;',archive.stat().st_size,'bytes;',sha256(archive.read_bytes()).hexdigest())

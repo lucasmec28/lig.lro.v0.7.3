@@ -77,6 +77,7 @@ _required = ['data/profiles.json', 'data/gerdau_equal_angles.json', 'data/consol
     'w_splice_slip',
     'welded_double_angle_presentation',
 )]
+_required += ['lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_report.py','lro/w_splice_nmv_drawing.py']
 _required += ['dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py']
 _missing = [name for name in _required if not (_root / name).is_file()]
 if _missing:
@@ -101,7 +102,6 @@ for _k in ['wwg_'+f.name for f in _case_fields(_WBraceCase)]+['wwg_display_tensi
     if _k in st.session_state:
         st.session_state[_k] = st.session_state[_k]
 st.sidebar.caption('LRO Ligações ' + REVIEW_PACKAGE_ID)
-st.sidebar.warning('DG39 4E · rota candidata · consulte o domínio e as pendências')
 from lro.catalogue_ui import validate_installation as validate_catalogue_installation
 try:
     validate_catalogue_installation()
@@ -152,7 +152,7 @@ from lro.channel_base_plate import FAMILY as BASE_CHANNEL
 # Existing live sessions preserve the external geometry under its explicit family.
 if st.session_state.get('connection_family')=='Placa de base · Tipo 1':
     st.session_state['connection_family']=BASE_FIXED
-from lro.w_splice_conventional import FAMILY as W_CONVENTIONAL_FAMILY
+from lro.w_splice_nmv import FAMILY as W_CONVENTIONAL_FAMILY
 from lro.coped_double_angle import FAMILY as COPED_DOUBLE_ANGLE_FAMILY
 from lro.double_angle import FAMILY as DOUBLE_ANGLE_FAMILY
 from lro.welded_double_angle import FAMILY as WELDED_DOUBLE_ANGLE_FAMILY
@@ -177,15 +177,21 @@ STIFFENED_DIRECT='Base nervurada · N + M + V · direta · revisão'
 DG39_TOP_COLUMN='Viga sobre coluna · DG39 4E · candidata'
 from lro.w_brace_gusset import FAMILY as W_BRACE_GUSSET_FAMILY
 CATALOGUE_HOME='Catálogo'
-family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_PINNED,BASE_CHANNEL,'Emenda W · M004 · tração axial',W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
+if st.session_state.get('connection_family') in ('Emenda W · M004 · tração axial','Emenda W · convencional · N/M/V'):
+    st.session_state['connection_family']=W_CONVENTIONAL_FAMILY
+family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_PINNED,BASE_CHANNEL,W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
 # A new session opens only the catalogue, before any calculation route runs.
 # Existing sessions and explicit choices keep their selected family on reruns.
+entering_splice=(family==W_CONVENTIONAL_FAMILY and st.session_state.get('_last_navigation_family')!=family)
+st.session_state['_last_navigation_family']=family
 from lro.catalogue_ui import render as render_catalogue
 if family==CATALOGUE_HOME:
     render_catalogue(home=True)
     st.stop()
 
 if family==DG39_TOP_COLUMN:
+    st.sidebar.caption('Extensão DG39 · estudo inclinado · 20261030-S1 · sem aprovação agregada')
+    st.sidebar.warning('DG39 4E · rota candidata · consulte o domínio e as pendências')
     from dg39_top_column_candidate.ui import render
     render()
     st.stop()
@@ -285,8 +291,17 @@ if family==AXIAL_DOUBLE_ANGLE_FAMILY:
     st.stop()
 
 if family==W_CONVENTIONAL_FAMILY:
-    from lro.w_splice_conventional_ui import render
+    from lro.w_splice_nmv_ui import render
     render()
+    if entering_splice:
+        # Catalogue cards may be far down the page. Reset only on route entry,
+        # preserving the user's position on all input-driven reruns.
+        st.html('''<script>
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            const main = document.querySelector('[data-testid="stMain"]');
+            if (main) main.scrollTop = 0;
+        }));
+        </script>''',unsafe_allow_javascript=True)
     st.stop()
 
 if family==COPED_DOUBLE_ANGLE_FAMILY:
