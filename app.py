@@ -17,7 +17,7 @@ BUNDLE_SHA256 = '370427cbcd169b2de9a0bc58c2d05e07419b80309e51d8bde30e08d64da33e9
 BUNDLE_NAME = 'codigo_lro.zip'
 PACKAGE_ID = '0.9.73'
 ADDON_NAME = 'dg39_candidate.zip'
-ADDON_SHA256 = '8fd5b00592718b36c0b3acf70a8126d16a38dab5c5f7d62db3286cfce7885408'
+ADDON_SHA256 = 'bf9f437404010e2b45dbbadbdda32e517d1a4f9028536fa52a8155e1db44390b'
 
 
 @st.cache_resource(show_spinner=False)

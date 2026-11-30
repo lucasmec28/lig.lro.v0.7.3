@@ -47,6 +47,15 @@ def test_web_counts_and_user_example_are_editable_and_invalidate_exports():
     a.selectbox(key='_wsnmv_example').select('W 200 × 52 · convencional · JSON do usuário')
     a.button(key='_wsnmv_load_example').click().run()
     assert not a.exception
+    # A server-side default alone does not reset keyed widgets in the browser.
+    # Streamlit must send the explicit value update for every loaded field.
+    c=a.session_state['wsnmv_project_object']
+    assert a.selectbox(key='wsnmv_profile').value=='W 200 x 52,0 (H)'
+    assert a.selectbox(key='wsnmv_profile').proto.set_value
+    assert a.text_input(key='wsnmv_project').value==c.project
+    assert a.text_input(key='wsnmv_project').proto.set_value
+    assert not a.toggle(key='wsnmv_include_inner_flange_plates').value
+    assert a.toggle(key='wsnmv_include_inner_flange_plates').proto.set_value
     assert a.number_input(key='wsnmv_web_rows').value==2
     assert a.number_input(key='wsnmv_web_levels').value==2
     assert a.session_state['wsnmv_result']['status']=='LOCAL_CHECKS_PASS_WITHIN_SCOPE'

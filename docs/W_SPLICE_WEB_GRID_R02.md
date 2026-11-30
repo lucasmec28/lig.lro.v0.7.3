@@ -92,3 +92,18 @@ JSON antigo recebido e contratos R01 importados sem perda dos esforços;
 round-trip do exemplo R02 idêntico. Word resumido com duas tabelas; completo
 mantém as três tabelas do relatório existente. Desenho do exemplo inspecionado
 visualmente. Hash do pacote local e arquivos de origem verificados pelo loader.
+
+## Correção da sincronização dos controles após o reboot
+
+Na conferência do app publicado em 30/11/2026, o exemplo calculava com W 200,
+mas o navegador mantinha W 310 no seletor e o estado anterior de outros
+controles. Alterar apenas os valores padrão de widgets com chave não enviava
+uma atualização explícita ao cliente Streamlit 1.65.0.
+
+Perfil, identificação, alternância das talas internas e caixas de seleção
+passam a inicializar seu estado explicitamente, como já faziam os campos
+numéricos. Isso se aplica tanto aos exemplos quanto aos projetos importados.
+O teste de regressão reproduziu a ausência de `set_value` antes da correção;
+os testes de interface e de integração do pacote exigem agora o envio dos
+novos valores ao navegador, além da coerência dos resultados do cálculo.
+Os dados técnicos do exemplo e o motor de cálculo permanecem iguais.

@@ -60,9 +60,16 @@ def render():
     st.html(STICKY_CSS)
     c=st.session_state[PREFIX+'project_object'];values={}
 
+    def widget_key(field,initial):
+        # Explicit session-state updates also reset existing browser widgets.
+        # Changing only value/index defaults leaves keyed frontend values stale.
+        key=PREFIX+field
+        if key not in st.session_state:st.session_state[key]=initial
+        return key
+
     def num(field,label,factor=1.,integer=False,help=None):
-        raw=getattr(c,field);display=raw/factor;key=PREFIX+field
-        if key not in st.session_state:st.session_state[key]=int(raw) if integer else float(display)
+        raw=getattr(c,field);display=raw/factor
+        key=widget_key(field,int(raw) if integer else float(display))
         val=st.number_input(label,key=key,step=1 if integer else 1.,format='%d' if integer else '%.3f',help=help)
         values[field]=raw if val==display else int(val) if integer else val*factor
         return values[field]
@@ -70,19 +77,18 @@ def render():
     def select(field,label,options,format_func=str):
         options=list(options);old=getattr(c,field)
         if old not in options:options.insert(0,old)
-        key=PREFIX+field
-        if key not in st.session_state:st.session_state[key]=old
+        key=widget_key(field,old)
         values[field]=st.selectbox(label,options,key=key,format_func=format_func)
         return values[field]
 
     with st.container(key=PREFIX+'layout'):
         left,right=st.columns([1,1],gap='large')
         with left:
-            values['project']=st.text_input('Identificação do projeto',value=c.project,key=PREFIX+'project')
+            values['project']=st.text_input('Identificação do projeto',key=widget_key('project',c.project))
             st.subheader('1 · Perfil e esforços')
             names=list(P)
             if c.profile.name not in names:names.insert(0,c.profile.name)
-            name=st.selectbox('Perfil W dos dois membros',names,index=names.index(c.profile.name),key=PREFIX+'profile')
+            name=st.selectbox('Perfil W dos dois membros',names,key=widget_key('profile',c.profile.name))
             values['profile']=P[name] if name!=c.profile.name else c.profile
             if values['profile']!=c.profile:
                 values['root_radius']=max(0.,(values['profile'].d-2*values['profile'].tf-values['profile'].clear)/2)
@@ -96,7 +102,7 @@ def render():
                 st.write('Na face direita do croqui, N+ traciona, M+ comprime a mesa superior e V+ aponta para cima. Confira os eixos locais do Robot antes de transcrever os valores. Use zero no esforço inexistente; não reúna máximos de combinações diferentes.')
                 st.write('N e M são transferidos pelas mesas. Cada tala de alma recebe V/2, com a excentricidade real do grupo de parafusos. A análise global permanece no Robot. Momento no eixo fraco, cortante paralelo às mesas e torção estão fora desta versão.')
             st.subheader('2 · Talas das mesas')
-            values['include_inner_flange_plates']=st.toggle('Usar talas internas nas mesas',value=c.include_inner_flange_plates,key=PREFIX+'include_inner_flange_plates')
+            values['include_inner_flange_plates']=st.toggle('Usar talas internas nas mesas',key=widget_key('include_inner_flange_plates',c.include_inner_flange_plates))
             a,b=st.columns(2)
             with a:num('flange_outer_width','Largura da tala externa (mm)')
             with b:num('flange_t','Espessura das talas de mesa (mm)')
@@ -144,8 +150,8 @@ def render():
                 select('web_steel','Aço das talas de alma',(k for k,v in STEELS.items() if v.plate_allowed))
                 select('bolt','Classe dos parafusos',('ASTM F3125 A325','ASTM F3125 A490'))
                 num('hole_diameter','Diâmetro físico dos furos (mm)')
-                values['threads_excluded_verified']=st.checkbox('Rosca fora dos planos de corte — detalhe verificado',value=c.threads_excluded_verified,key=PREFIX+'threads_excluded_verified')
-                values['drilled']=st.checkbox('Furos broqueados documentados',value=c.drilled,key=PREFIX+'drilled')
+                values['threads_excluded_verified']=st.checkbox('Rosca fora dos planos de corte — detalhe verificado',key=widget_key('threads_excluded_verified',c.threads_excluded_verified))
+                values['drilled']=st.checkbox('Furos broqueados documentados',key=widget_key('drilled',c.drilled))
                 a,b=st.columns(2)
                 with a:num('root_radius','Raio de concordância do perfil (mm)')
                 with b:num('tool_radius','Raio necessário para ferramenta (mm)')
@@ -153,19 +159,19 @@ def render():
                 select('exposure','Proteção superficial',('painted','weathering'),{'painted':'Aço protegido / pintado','weathering':'Aço patinável exposto'}.get)
             with st.expander('Condições e combinação adicional'):
                 st.caption('O cálculo usa os esforços N/M/V informados pelo usuário. Não exige capacidades globais do membro para definir essas ações.')
-                extra=st.checkbox('Conferir também uma combinação adicional informada',value=c.minimum_action_policy=='provided_envelope',key=PREFIX+'extra_combination')
+                extra=st.checkbox('Conferir também uma combinação adicional informada',key=widget_key('extra_combination',c.minimum_action_policy=='provided_envelope'))
                 values['minimum_action_policy']='provided_envelope' if extra else 'actual_actions_engineer_choice'
                 values['minimum_reference']=c.minimum_reference.strip() or USER_ACTION_REFERENCE
                 st.caption('O piso de 45 kN é tratado em um caso adicional, na direção e no sentido de N/V. O momento independente é preservado. A recomendação de 6.1.5.3 é uma escolha do responsável.')
                 if values['minimum_action_policy']=='provided_envelope':
-                    values['minimum_reference']=st.text_input('Referência da combinação adicional',value=c.minimum_reference,key=PREFIX+'minimum_reference')
+                    values['minimum_reference']=st.text_input('Referência da combinação adicional',key=widget_key('minimum_reference',c.minimum_reference))
                     for field,label,factor in [('minimum_N','N mínimo (kgf)',KGF),('minimum_M','M mínimo (kgf·m)',KGF*1000),('minimum_V','V mínimo (kgf)',KGF)]:num(field,label,factor)
-                values['integrity_included']=st.checkbox('As ações incluem os requisitos de integridade aplicáveis',value=c.integrity_included,key=PREFIX+'integrity_included')
-                supported=st.checkbox('Montagem completa e contato firme nas sobreposições',value=c.assembly_detail=='complete_row_supported_detail_v1',key=PREFIX+'supported')
+                values['integrity_included']=st.checkbox('As ações incluem os requisitos de integridade aplicáveis',key=widget_key('integrity_included',c.integrity_included))
+                supported=st.checkbox('Montagem completa e contato firme nas sobreposições',key=widget_key('supported',c.assembly_detail=='complete_row_supported_detail_v1'))
                 values['assembly_detail']='complete_row_supported_detail_v1' if supported else 'unsupported_detail'
                 st.caption(' '.join(DETAIL_CONDITIONS))
             with st.expander('Deslizamento em serviço · quando exigido'):
-                values['no_slip_required']=st.checkbox('Exigir verificação contra deslizamento',value=c.no_slip_required,key=PREFIX+'no_slip_required')
+                values['no_slip_required']=st.checkbox('Exigir verificação contra deslizamento',key=widget_key('no_slip_required',c.no_slip_required))
                 if values['no_slip_required']:
                     select('slip_action_basis','Base de ações',('pending','rare_service','normal_uls_70'),{'pending':'Selecionar','rare_service':'Combinação rara de serviço','normal_uls_70':'70% da combinação última normal'}.get)
                     select('slip_surface_class','Classe de superfície',('pending','A','B','C','galvanized'),{'pending':'Selecionar','A':'A','B':'B','C':'C','galvanized':'Galvanizada'}.get)
