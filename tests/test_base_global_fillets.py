@@ -51,3 +51,23 @@ def test_linear_gauss_stress_reconstructed_in_rotated_basis():
     reconstructed=gauss_vertices((q@components)[None,:,:],rotation)
     for n,(xx,yy,zz,xy,xz,yz) in enumerate(components):
         np.testing.assert_allclose(reconstructed[0,n],[[yy,-xy,yz],[-xy,xx,-xz],[yz,-xz,zz]],atol=1e-13)
+
+
+def test_curved_window_uses_true_strains_and_the_entire_plate_depth():
+    from test_base_cfe_plane_cuts import cube
+    from tools.base_cfe.curved_plate_window import checked_window
+    from tools.base_cfe.plane_cuts import SectionField
+    xyz=cube()
+    xyz[:,:,1]+=.08*xyz[:,:,1]*(1-xyz[:,:,1])
+    u=.0001*xyz
+    u[:,:,1]+=.001*xyz[:,:,0]*xyz[:,:,2]
+    material=(200000.,.3)
+    shear=material[0]/(2*(1+material[1]))
+    field=SectionField(xyz,u,*material)
+    result=checked_window(field,u,material,1,.37,0.,1.,1.)
+    assert result['curved_integration']['subdivision_depth']>=3
+    for v in result['limits'].values():
+        assert v['area_mm2']==pytest.approx(1.)
+        np.testing.assert_allclose(v['force_N'],[.0005*shear,50.,.0005*shear],atol=1e-8)
+        assert v['Mnt_Nmm_per_mm']==pytest.approx(.001*shear/12)
+        assert abs(v['Mnn_Nmm_per_mm'])<1e-8

@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
+from .anchor_equilibrium import study as anchor_study
 from .contact_actions import read_pairs
+from .curved_plate_window import checked_window
 from .forces import POINTS, read_stresses
 from .inspect_current import verified_run
 from .plane_cuts import SectionField
@@ -100,7 +102,9 @@ def torsion_layers(field, edge, low, high, top, leg, reference):
 def review(directory):
     run, model = verified_run(directory)
     u = frd_nodal(directory/'base.frd','DISP')
-    return integrate(model, run, u, directory)
+    result = integrate(model, run, u, directory)
+    result['a4_plate_lower_face'] = anchor_study(directory)['anchors']['A4']['plate_lower_face']
+    return result
 
 
 def integrate(model, run, displacements, directory):
@@ -117,7 +121,8 @@ def integrate(model, run, displacements, directory):
     def coordinates(name):
         conn = np.array([model['elements'][str(e)] for e in model['sets'][name]])
         return nodes[conn],u[conn]
-    plate = SectionField(*coordinates('PLATE'),*material)
+    plate_xyz, plate_u = coordinates('PLATE')
+    plate = SectionField(plate_xyz,plate_u,*material)
     windows = {key:plate_window(plate,axis,level,low,high,c['tp'])
                for key,axis,level,low,high in plate_windows(c,local)}
     leg = controls['leg_mm']
@@ -130,7 +135,7 @@ def integrate(model, run, displacements, directory):
     for offset in (-2.,-1.,1.,2.,leg):
         for sign in (-1,1):
             low, high = sorted([sign*c['column']['d']/2,sign*local['plate_length']/2])
-            offsets[f'{sign:+d}/{offset:+g}'] = plate_window(plate,1,edge+offset,low,high,c['tp'])
+            offsets[f'{sign:+d}/{offset:+g}'] = checked_window(plate,plate_u,material,1,edge+offset,low,high,c['tp'])
     stresses = read_stresses(directory/'base.dat')
     def gauss_for(name):
         return np.array([stresses[e] for e in model['sets'][name]])

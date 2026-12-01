@@ -16,9 +16,62 @@ A integração das tensões de cada tetraedro quadrático fornece o vetor de for
 
 Os cortes da placa mantêm as 11 posições da R04. Em cada uma são avaliados o momento fletor por unidade de largura e o momento torsor por unidade de largura, pelos dois lados do plano. Os cortes adicionais a 1 e 2 mm de cada lado da borda da nervura central e no pé do filete complementam a leitura. O critério numérico permanece em 5% para cada grandeza e cada limite do corte, usando 100 |b − a| / máx(|a|, |b|). Verificar a convergência da tensão média e verificar a resistência de cálculo da solda são etapas distintas.
 
-## Andamento do estudo de malha
+## Resultados do modelo global
 
-As malhas com alvos de 2,0 e 1,5 mm nos filetes usam, respectivamente, 126.187 e 149.683 nós. O tamanho de referência na zona da ligação permanece em 3,5 mm. A terceira malha preparada usa alvo de 1,2 mm e tem 185.596 nós. Os três modelos passam pelo controle de jacobiano positivo. A integração da placa e das gargantas é conferida também com as tensões dos quatro pontos de integração, além do campo de deslocamentos. Este registro inicial documenta a geometria e o procedimento, enquanto as soluções com contato estão em execução.
+| Malha | Alvo local (mm) | Nós | Elementos C3D10 | Carga atingida | Resíduo normalizado de equilíbrio |
+|---|---:|---:|---:|---:|---:|
+| A | 2,0 | 126.187 | 73.599 | 100% | 6.33e-07 |
+| B | 1,5 | 149.683 | 88.809 | 100% | 6.78e-07 |
+
+A zona da ligação tem tamanho de referência de 3,5 mm em todos os casos. O alvo junto ao filete diminui entre malhas, com transição gradual para a malha circundante. A tabela seguinte mostra a tensão média resultante da garganta de cada cordão do semimodelo. As duas leituras do plano de corte são verificadas. A variação tabulada é a maior entre elas no último refinamento.
+
+| Cordão | Malha A (MPa) | Malha B (MPa) | Variação |
+|---|---:|---:|---:|
+| NA1 – placa | 7,18 | 7,25 | 0,93% |
+| NA2 – placa | 23,85 | 24,28 | 1,75% |
+| NA1 – mesa | 8,74 | 8,88 | 1,59% |
+| NA2 – mesa | 29,41 | 30,07 | 2,21% |
+| NM2 – placa, lado +x | 10,27 | 10,31 | 0,35% |
+| NM2 – placa, lado −x | 8,84 | 8,97 | 1,44% |
+| NM4 – placa, lado +x | 24,48 | 24,65 | 0,68% |
+| NM4 – placa, lado −x | 20,41 | 20,59 | 0,86% |
+
+### Flexão e torção junto às nervuras centrais
+
+O plano y = 6,25 mm coincide com a borda da nervura. Cada balanço contribui com 50 mm de largura e a seção atravessa os 25 mm da placa. Os valores abaixo usam o limite do lado y decrescente. As variações consideram os dois lados.
+
+| Balanço | Grandeza | Malha A (N·mm/mm) | Malha B (N·mm/mm) | Variação |
+|---|---|---:|---:|---:|
+| x negativo | Flexão | 158,61 | 156,36 | 1,42% |
+| x negativo | Torção | 19,92 | 23,28 | 14,42% |
+| x positivo | Flexão | -922,18 | -917,91 | 0,46% |
+| x positivo | Torção | 150,83 | 166,84 | 9,59% |
+
+### Critério de 5%
+
+| Refinamento | Gargantas dentro do limite | Maior variação na garganta | Momentos da placa dentro do limite | Maior variação nos 22 momentos |
+|---|---:|---:|---:|---:|
+| A → B | 8/8 | 2,21% | 15/22 | 47,85% |
+
+Cortes físicos que excedem 5% no último refinamento.
+
+| Seção | Grandeza | Variação |
+|---|---|---:|
+| x=40, y=[30,70] mm | Torção | 47,85% |
+| x=-40, y=[0,6,25] mm | Torção | 19,61% |
+| x=40, y=[0,6,25] mm | Torção | 17,20% |
+| y=30, x=[30,40] mm | Flexão | 16,88% |
+| y=6,25, x=[-90,-40] mm | Torção | 14,42% |
+| y=6,25, x=[40,90] mm | Torção | 9,59% |
+| y=30, x=[-40,-30] mm | Flexão | 8,85% |
+
+A recuperação a partir dos deslocamentos e a recuperação a partir das tensões dos pontos de integração diferiram no máximo 0,0009 MPa nas gargantas e 0,0009 N·mm/mm na torção dos dois cortes de borda. A soma das parcelas de torção por camada recupera o momento do corte completo. O arquivo numérico inclui essas parcelas, os cortes vizinhos e as 19 resultantes de contato de cada malha. No corte do pé do filete em y = 12,25 mm, a integração foi subdividida nas células curvas junto à impressão da porca de nivelamento na face inferior da placa. Os resultados incluem a diferença entre subdivisões sucessivas.
+
+No chumbador A4, junto à face inferior da placa, o módulo do momento fletor na malha B foi 10.013,2 N·mm pelo equilíbrio dos contatos e 10.776,9 N·mm pela integração das tensões. A diferença é 763,7 N·mm. O eixo para a redução dos esforços de contato passa pelo centro deslocado da haste.
+
+[Dados e comparações em JSON](BASE_FILETES_GLOBAIS_R06.json)
+
+A comparação A → B satisfaz o critério de variação da tensão média nas oito gargantas. Sete dos 22 momentos de placa excedem 5%. Na torção dos dois balanços centrais, a maior parcela da mudança entre malhas vem do milímetro superior da placa, junto à raiz do filete. A malha C, com alvo de 1,2 mm e 185.596 nós, está em cálculo para verificar a tendência. O critério resistente do conjunto continua em aberto. A diferença em relação aos submodelos R05 inclui o efeito da mudança da arruela e da representação global das soldas.
 
 ## Reprodução
 
