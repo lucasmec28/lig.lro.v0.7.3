@@ -522,6 +522,8 @@ def create_report(c,r,detailed=False):
     if c.migration_message:doc.add_paragraph(c.migration_message)
     doc.add_paragraph(c.project)
     p=doc.add_paragraph();p.add_run(r.component_status).bold=True
+    if c.model_type == 1 and (caption := r.governing_caption(c)):
+        doc.add_paragraph(caption)
     doc.add_paragraph(r.calculation_note)
     intro='Esta memória verifica a chapa sem enrijecedores, a pressão de contato no concreto e a ruptura à tração do aço dos chumbadores sob '+('N e V de cálculo, sem momento aplicado. ' if c.model_type==2 else 'N, M e V de cálculo. ')+'A resistência ao deslizamento segue o caminho selecionado. '
     if c.shear_path=='plate':

@@ -29,13 +29,7 @@ def add_fillets(occ, groups, rib, top, leg):
 
 
 def washer_gap(c, rib, leg):
-    """Signed transverse clearance to a square upper washer overlapping the run."""
-    gaps = []
-    for x, y in c.anchor_coordinates:
-        dx, dy = x-rib.x, y-rib.y
-        u = dx*rib.ux+dy*rib.uy
-        half = c.anchor_washer_side/2
-        if max(0., u-half) < min(rib.length, u+half):
-            v = abs(-dx*rib.uy+dy*rib.ux)
-            gaps.append(v-half-rib.thickness/2-leg)
-    return min(gaps, default=math.inf)
+    """Minimum signed plan clearance, including separation past either end."""
+    from base_plate_overlay.lro.rib_washer_gap import clearance
+    return min((clearance(rib, leg, c.anchor_washer_side, x, y)
+                for x, y in c.anchor_coordinates), default=math.inf)

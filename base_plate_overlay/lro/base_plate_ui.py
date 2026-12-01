@@ -67,6 +67,15 @@ def _drawing_panel(c,r,can_draw,detail_png,detail_error):
                     f'**Chumbadores:** {c.count} barras · Ø{number(c.db,2)} mm')
         writer={'pass':st.success,'pending':st.warning,'fail':st.error,'invalid':st.error,'neutral':st.caption}[r.component_outcome]
         writer(r.component_status)
+        if c.model_type == 1 and (caption := r.governing_caption(c)):
+            st.caption(caption)
+        if c.model_type == 1:
+            from .base_stiffeners import closest_washer_to_weld
+            nearest = closest_washer_to_weld(c) if can_draw else None
+            if nearest is not None:
+                gap, rib, anchor = nearest
+                st.caption(f'Menor folga em planta entre nervura com filetes e arruela: '
+                           f'{number(gap)} mm ({rib} / A{anchor}).')
         if c.stiffener_detail in ('web_pair_visual','web','flange','both'):
             st.caption('Nervuras representadas. A resistência e a distribuição do conjunto enrijecido ainda não estão calculadas nesta revisão.')
         st.caption('Cotas em mm. Clique na imagem para ampliar.')
@@ -200,7 +209,7 @@ def rib_layout_changed():
 
 
 def detail_widgets(column):
-    from .base_stiffeners import LAYOUTS,FAMILY_FIELDS,suggested_thickness
+    from .base_stiffeners import LAYOUTS,FAMILY_FIELDS,LATERAL_JOINT,suggested_thickness
     with st.expander('Enrijecedores da base',expanded=st.session_state.bp_stiffener_detail!='none'):
         options=list(LAYOUTS)
         legacy=st.session_state.bp_stiffener_detail in ('web_pair','web_pair_visual')
@@ -229,11 +238,13 @@ def detail_widgets(column):
                 count=st.session_state.get('bp_external_anchor_count',4)
                 width=2*st.session_state.bp_a1 if family=='web' else ((count/2-1)*st.session_state.bp_a2+2*st.session_state.bp_a1-column.bf)/2
                 st.caption(f'Largura automática até a borda: {width:g} mm.')
+        if layout in ('flange','both'):
+            st.caption(LATERAL_JOINT)
         if layout in ('web','flange','both'):
             leg = st.number_input('Perna dos dois filetes contínuos das nervuras (mm)',
                                   min_value=0.01, value=None, step=0.5, format="%.2f",
                                   placeholder="Informe a perna", key='bp_rib_fillet_leg',
-                                  help='Um cordão de cada lado, nas juntas em T. O encontro coplanar da nervura lateral com a mesa é de topo.')
+                                  help='Um cordão de cada lado, nas juntas em T. A perna se aplica aos cordões em T.')
             if leg is not None:
                 throat = fillet_dimensions(leg, 'leg')['throat']
                 st.caption(f'Garganta geométrica de cada filete a = {display_format(throat, ".2f")} mm.')

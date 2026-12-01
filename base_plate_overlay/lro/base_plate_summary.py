@@ -79,6 +79,8 @@ def create_report(c):
     table(doc,('Parâmetro','Valor'),input_rows(c,r),(1.75,5.3))
     doc.add_page_break()
     doc.add_paragraph('Resultados das verificações','Heading 1')
+    if caption := r.governing_caption(c):
+        doc.add_paragraph(caption)
     rows=[]
     for q in r.checks:
         sd,unit=display(q.demand,q.unit);rd,_=display(q.resistance,q.unit)

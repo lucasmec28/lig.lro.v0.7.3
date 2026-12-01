@@ -88,3 +88,45 @@ def test_global_comparison_requires_matching_area_and_physical_fixture():
     b['throats']['w']['minus']['area_mm2']=169.
     with pytest.raises(ValueError,match='throat areas'):
         compare(a,b)
+
+
+def test_washer_gap_at_the_rib_end_and_diagonal():
+    c = SimpleNamespace(anchor_coordinates=[(24.,7.)],anchor_washer_side=4.)
+    r = SimpleNamespace(x=0.,y=0.,ux=1.,uy=0.,length=20.,thickness=4.)
+    # Beyond the end by 2 and outside the toe by 1 after deducting washer half-side.
+    assert washer_gap(c,r,2.) == pytest.approx(np.sqrt(5))
+    c.anchor_coordinates = [(22.,0.)]
+    assert washer_gap(c,r,2.) == pytest.approx(0.)
+
+
+def test_fixed_weld_target_accepts_only_finer_section_bands():
+    from tools.base_cfe.global_weld_review import compare
+    base = dict(fixture_sha256='case',model_sha256='C',mesh_mm=1.2,nodes=100,
+                convergence_percent=5.,plate_cuts={},neighboring_cuts={},throats={})
+    band = dict(target_mm=.85,plate_depth_mm=1.,shank_half_depth_mm=.5,growth=.45)
+    fine = dict(base, model_sha256='D',nodes=120,section_refinement=band)
+    assert 'plate_cuts' in compare(base,fine)
+    for modified in (dict(target_mm=.9),dict(plate_depth_mm=2.,target_mm=.65)):
+        with pytest.raises(ValueError):
+            compare(fine,dict(fine,model_sha256='E',nodes=150,section_refinement=band|modified))
+
+
+def test_lateral_cjp_unit_lengths_preserve_a_uniform_traction():
+    from tools.base_cfe.lateral_cjp import section
+    from tools.base_cfe.plane_cuts import SectionField
+    corners=[]
+    for order in itertools.permutations(range(3)):
+        v=np.vstack([np.zeros(3),np.cumsum(np.eye(3)[list(order)],axis=0)])
+        if np.linalg.det(v[1:]-v[0])<0:
+            v[[1,2]]=v[[2,1]]
+        corners.append(4*v)
+    xyz=np.array([np.vstack([v,[(v[a]+v[b])/2 for a,b in EDGES]]) for v in corners])
+    field=SectionField(xyz,.0001*xyz,200000.,.3)
+    for face in ('minus','plus'):
+        out=section(field,face,2.,2.,.5,2.5,2.)
+        assert out['area_mm2']==pytest.approx(5.)
+        assert out['force_N']==pytest.approx([0.,250.,0.])
+        assert len(out['unit_lengths'])==3
+        for row in out['unit_lengths']:
+            assert row['normal_N_per_mm']==pytest.approx(100.)
+            assert row['shear_N_per_mm']==pytest.approx(0.,abs=1e-12)

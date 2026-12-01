@@ -41,7 +41,7 @@ def _draw_visual_ribs(plan,section,c):
         patch.set_gid('visual_rib_section_'+str(sign));section.add_patch(patch)
 
 
-def _export_figure(fig,fmt,view,plan,section):
+def _export_figure(fig,fmt,view,plan,section,caption):
     """An enlarged orthographic view for the half-screen editor."""
     if view in ('plan','section'):
         ax=plan if view=='plan' else section
@@ -59,6 +59,17 @@ def _export_figure(fig,fmt,view,plan,section):
     if view in ('plan','section'):
         fig.canvas.draw()
         export['bbox_inches']=ax.get_tightbbox(fig.canvas.get_renderer()).transformed(fig.dpi_scale_trans.inverted()).padded(.12)
+    if caption:
+        from matplotlib.transforms import Bbox
+        from textwrap import fill
+        crop = export.get('bbox_inches', fig.bbox_inches)
+        width, height = fig.get_size_inches()
+        lines = fill(caption, width=max(35, int(crop.width*13)))
+        footer = fig.text((crop.x0+crop.width/2)/width, (crop.y0-.04)/height,
+                          lines, ha='center', va='top', color=INK, fontsize=9)
+        fig.canvas.draw()
+        extent = footer.get_window_extent(fig.canvas.get_renderer()).transformed(fig.dpi_scale_trans.inverted())
+        export['bbox_inches'] = Bbox.union([crop, extent.padded(.08)])
     out=BytesIO()
     fig.savefig(out,format=fmt,dpi=160,facecolor='white',**export)
     plt.close(fig)
@@ -171,7 +182,7 @@ def image_bytes(c,r=None,fmt='png',view='all'):
         sec.set_ylim(ydiagram-qh*3.6,c.tp+height+margin*1.9)
         fig.supxlabel(('CONTATO DIRETO · d0='+display_format(c.direct_shear.hole_diameter,'g')+' mm; arruela axial sem resistência lateral. Estados alternativos, não somados.\n' if c.direct_anchor_shear else '')+'Cotas em mm. Perfil e placa proporcionais. Modelo sem ganho de enrijecedores; graute a 45° (tracejado em planta).\n'
                       'O desenho não substitui o detalhamento de fabricação, das soldas ou do bloco.',fontsize=9,color=INK)
-        return _export_figure(fig,fmt,view,plan,sec)
+        return _export_figure(fig,fmt,view,plan,sec,r.governing_caption(c))
 
 
 def _anchor_washer_image_bytes(c,r,fmt='png',view='all'):
@@ -315,7 +326,7 @@ def _anchor_washer_image_bytes(c,r,fmt='png',view='all'):
         eq.set_xlim(-L/2-margin*.7,L/2+margin*.7);eq.set_ylim(-qh*5.5,qh*2.2)
         fig.supxlabel('Cotas em mm. Modelo local NBR 6.7.2.5 com barras ASTM A36 e arruelas soldadas. '
                       'O resultado não aprova a base completa.',fontsize=8,color=INK)
-        return _export_figure(fig,fmt,view,plan,sec)
+        return _export_figure(fig,fmt,view,plan,sec,r.governing_caption(c))
 
 
 def _shear_plate_image_bytes(c,r,fmt='png',view='all'):
@@ -456,4 +467,4 @@ def _shear_plate_image_bytes(c,r,fmt='png',view='all'):
         eq.set_xlim(-L/2-margin*.7,L/2+margin*.7);eq.set_ylim(-qh*4.1,qh*2.4)
         fig.supxlabel('Cotas em mm. Chapa única retangular, sem furos e sem enrijecedores. '
                       'O desenho não substitui o detalhamento de fabricação, soldas e bloco.',fontsize=8,color=INK)
-        return _export_figure(fig,fmt,view,plan,sec)
+        return _export_figure(fig,fmt,view,plan,sec,r.governing_caption(c))

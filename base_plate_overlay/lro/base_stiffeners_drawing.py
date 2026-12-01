@@ -4,7 +4,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon,Rectangle,Circle
-from .base_stiffeners import ribs,families,projection,outline,FAMILY_FIELDS,LAYOUTS
+from .base_stiffeners import ribs,families,projection,outline,FAMILY_FIELDS,LAYOUTS,LATERAL_JOINT
 from .drawing_annotations import dimension
 
 INK='#20354a'
@@ -20,6 +20,13 @@ def draw_plan(ax,c,rotated=False,labels=False):
         patch=Rectangle((y0,x0) if rotated else (x0,y0),y1-y0 if rotated else x1-x0,
                         x1-x0 if rotated else y1-y0,facecolor=COLORS[r.family],edgecolor=INK,lw=.8)
         patch.set_gid('rib_plan_'+r.id);ax.add_patch(patch)
+        if r.family == 'flange':
+            half = min(r.thickness,c.column.tf)/2
+            x,y = [r.x-half,r.x+half], [r.y,r.y]
+            if rotated:
+                x,y = y,x
+            joint, = ax.plot(x,y,color='#673e1b',linewidth=2.2)
+            joint.set_gid('rib_cjp_'+r.id)
         if labels:
             x,y=r.tip
             if rotated:x,y=y,x
@@ -80,5 +87,7 @@ def image_bytes(c,fmt='png'):
         caption = 'Larguras até a borda da placa. O mesmo p define os dois patamares de cada família. Cotas em mm.'
         if families(c) and c.rib_fillet_leg is not None:
             caption += f'\nJuntas em T das nervuras · dois filetes contínuos de perna {c.rib_fillet_leg:g} mm.'
+        if 'flange' in families(c):
+            caption += '\n' + LATERAL_JOINT
         fig.supxlabel(caption,fontsize=9,color=INK)
         out=BytesIO();fig.savefig(out,format=fmt,dpi=130,facecolor='white');plt.close(fig);return out.getvalue()

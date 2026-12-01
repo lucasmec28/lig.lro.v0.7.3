@@ -104,7 +104,8 @@ class ContactAssembly(Assembly):
                     raise ValueError('Barra intercepta haste ou porca de nivelamento.')
 
 
-def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1., fillet_size=None):
+def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1., fillet_size=None,
+             root_size=None):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -118,6 +119,9 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             (joint_size is None and far_scale != 1) or
             (joint_size is not None and (not math.isfinite(joint_size) or joint_size <= 0))):
         raise ValueError('Invalid local or far-field mesh controls.')
+    if root_size is not None and (fillet_size is None or not math.isfinite(root_size)
+                                  or not 0 < root_size < fillet_size):
+        raise ValueError('Root target must be positive and smaller than the surrounding weld target.')
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
@@ -467,6 +471,32 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                 expr=f'{joint_size}+0.28*Sqrt(({dx})^2+({dy})^2+({dz})^2)'
                 gmsh.model.mesh.field.setString(ff,'F',expr)
                 field_ids.append(ff)
+        if root_size is not None:
+            # Resolve the first millimetre under both longitudinal toes of the rib
+            # body, where the fixed physical cuts meet the plate. Intersecting
+            # flange edges and the shank at the lower plate face have separate cuts.
+            def add_band(dx, dy, dz):
+                tag = gmsh.model.mesh.field.add('MathEval')
+                expr = f'{root_size}+0.45*Sqrt(({dx})^2+({dy})^2+({dz})^2)'
+                gmsh.model.mesh.field.setString(tag, 'F', expr)
+                field_ids.append(tag)
+
+            def outside(axis, low, high):
+                return f'Max(0,Max({low}-({axis}),({axis})-({high})))'
+
+            depth = outside('z', c.tp-1, c.tp)
+            for rib in stiffeners:
+                x0,x1,y0,y1 = rib.plan_box
+                if rib.family == 'web':
+                    for y in (y0,y1):
+                        add_band(outside('x',x0,x1), f'y-({y})', depth)
+                else:
+                    for x in (x0,x1,rib.x + p.tf/2,rib.x - p.tf/2):
+                        add_band(f'x-({x})', outside('y',y0,y1), depth)
+                    add_band(outside('x',x0,x1), f'y-({rib.y})', depth)
+            for x,y in c.anchor_coordinates:
+                radial = f'Sqrt((x-({x}))^2+(y-({y}))^2)'
+                add_band(f'Max(0,{radial}-{c.rod_pitch_diameter/2})','0',outside('z',-.5,.5))
         field=gmsh.model.mesh.field.add('Min')
         gmsh.model.mesh.field.setNumbers(field,'FieldsList',field_ids)
         gmsh.model.mesh.field.setAsBackgroundMesh(field)
@@ -563,6 +593,12 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             model['solid_rib_fillets'] = dict(leg_mm=leg, target_mm=fillet_size,
                 root_growth=0.30, released_nodes={name:len(ids) for name,ids in released_nodes.items()},
                 upper_washer_gap_mm=min(washer_gap(c, r, leg) for r in stiffeners))
+        from lro.base_stiffeners import lateral_joint
+        if lateral_joint(c) is not None:
+            model['lateral_rib_joint'] = lateral_joint(c)
+        if root_size is not None:
+            model['section_refinement'] = dict(target_mm=root_size, plate_depth_mm=1.,
+                shank_half_depth_mm=.5, growth=.45)
         if joint_size is not None:
             model['local_mesh_control'] = dict(target_mm=joint_size, far_scale=far_scale,
                 growth_slope=.28, through_plate=True, reference_mesh_factor=mesh_factor,

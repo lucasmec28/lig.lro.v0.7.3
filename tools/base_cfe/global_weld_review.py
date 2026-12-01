@@ -192,6 +192,7 @@ def integrate(model, run, displacements, directory):
     return dict(qualified_for_design=False,fixture_sha256=hashlib.sha256(json.dumps(fixture,sort_keys=True).encode()).hexdigest(),
                 input_sha256=run['input_sha256'],output_sha256=run['output_sha256'],model_sha256=run['model_sha256'],
                 nodes=len(nodes)-1,elements=len(model['elements']),mesh_mm=controls['target_mm'],
+                section_refinement=model.get('section_refinement'),
                 upper_washer_gap_mm=controls['upper_washer_gap_mm'],minimum_jacobian=model['minimum_jacobian'],
                 global_equilibrium_error=run['normalized_equilibrium_error'],convergence_percent=local['convergence_percent'],
                 plate_cuts=windows,neighboring_cuts=offsets,flange_junction_neighbors=neighbors,
@@ -204,9 +205,18 @@ def integrate(model, run, displacements, directory):
 
 
 def compare(a,b):
+    first, second = a.get('section_refinement'), b.get('section_refinement')
+    if second:
+        # During targeted refinement the background weld field stays fixed.
+        base_h = first['target_mm'] if first else a['mesh_mm']
+        same_bands = not first or ({k:v for k,v in first.items() if k != 'target_mm'} ==
+                                   {k:v for k,v in second.items() if k != 'target_mm'})
+        finer = same_bands and a['mesh_mm'] == b['mesh_mm'] and 0 < second['target_mm'] < base_h
+    else:
+        finer = not first and a['mesh_mm'] > b['mesh_mm']
     if (not a.get('fixture_sha256') or not 0<a['convergence_percent']<100
             or a['fixture_sha256']!=b['fixture_sha256'] or a['model_sha256']==b['model_sha256']
-            or a['mesh_mm']<=b['mesh_mm'] or a['nodes']>=b['nodes'] or a['convergence_percent']!=b['convergence_percent']):
+            or not finer or a['nodes']>=b['nodes'] or a['convergence_percent']!=b['convergence_percent']):
         raise ValueError('Expected ordered refinements of the same global welded fixture')
     out = {}
     groups=['plate_cuts','neighboring_cuts','throats']

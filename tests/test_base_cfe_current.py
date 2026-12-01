@@ -120,3 +120,19 @@ def test_global_solid_ribs_release_seats_and_preserve_real_hole(tmp_path):
             assert [model['nodes'][n] for n in left]==[model['nodes'][n] for n in right]
     assert sum(n.startswith('W_') for n in model['sets'])==6
     write(model,tmp_path/'clear',contact_method='penalty',normal_penalty=1e6)
+
+
+def test_explicit_project_uses_actual_layout_hardware_and_shear_path():
+    from dataclasses import asdict
+    from tools.base_cfe.current import read_project
+    c,a=fixture('nmv','anchor_bearing')
+    packet=dict(input=c.to_dict(),assembly=asdict(a))
+    actual,hardware=read_project(packet)
+    assert actual.anchor_coordinates==c.anchor_coordinates
+    assert actual.base.N==c.base.N and hardware==a
+    with pytest.raises(ValueError,match='shear path'):
+        read_project(dict(packet,assembly=asdict(replace(a,shear_path='shear_lug'))))
+    with pytest.raises(ValueError,match='incomplete'):
+        read_project(dict(packet,assembly={k:v for k,v in asdict(a).items() if k!='lower_nut_height'}))
+    with pytest.raises(ValueError):
+        read_project(dict(packet,nodes={}))

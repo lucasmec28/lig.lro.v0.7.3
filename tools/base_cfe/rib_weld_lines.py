@@ -70,12 +70,12 @@ def line_demands(model, actions, details=None):
             centroid=root+run*length/2
             if family=='NM_column':
                 # Coplanar extension. The receiving flange is narrower than the
-                # rib in the fixture. Its weld preparation is a distinct detail.
+                # rib in the fixture. The single fused section has full penetration.
                 translated={}
                 for method,w in action[surface].items():
                     f,m=np.asarray(w[:3]),np.asarray(w[3:])
                     translated[method]=dict(force_N=f.tolist(),moment_Nmm=(m-np.cross(centroid-origin,f)).tolist())
-                result[name][surface]=dict(joint='coplanar',centroid_mm=centroid.tolist(),
+                result[name][surface]=dict(joint='coplanar', penetration='CJP',centroid_mm=centroid.tolist(),
                                           actions_about_joint=translated)
                 continue
             d = details.get(family,{})

@@ -351,6 +351,19 @@ class BasePlateResult(Result):
     concrete_components: dict = field(default_factory=dict)
     local_column_weld: dict = field(default_factory=dict)
 
+    def governing_caption(self, connection):
+        row = self.governing
+        if row is None or not self.geometry or any(i.severity=='error' for i in self.issues):
+            return ''
+        if connection.stiffener_detail != 'none':
+            scope = 'Maior índice de referência da base sem o efeito das nervuras'
+        else:
+            scope = 'Maior índice das verificações calculadas'
+        if not math.isfinite(row.ratio):
+            return f'{scope} · {row.name} · capacidade inválida'
+        ratio = f'{row.ratio:.3f}'.replace('.', ',')
+        return f'{scope} · {ratio} · {row.name}'
+
     @property
     def component_outcome(self):
         """Presentation category; uncalculated/unsupported does not mean failed."""

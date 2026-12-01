@@ -6,12 +6,14 @@ Canonical dimensions are mm. x follows the web, y follows the flanges.
 """
 from dataclasses import dataclass
 import math
+from .rib_washer_gap import clearance
 from .models import Issue,finite_real
 from .display_precision import display_format
 
 LAYOUTS={'none':'Sem enrijecedores','web':'Enrijecedores de alma',
          'flange':'Enrijecedores de mesa','both':'Enrijecedores de alma e mesa'}
 NEW_LAYOUTS=('web','flange','both')
+LATERAL_JOINT = 'Solda de topo de penetração total entre a nervura lateral e a mesa do pilar.'
 FAMILY_FIELDS={
     'web':('stiffener_t','stiffener_height','stiffener_flat'),
     'flange':('flange_stiffener_t','flange_stiffener_height','flange_stiffener_flat'),
@@ -30,6 +32,17 @@ def signature(c):
     if c.rib_fillet_leg is not None:
         data['rib_fillet_leg'] = c.rib_fillet_leg
     return data
+
+def lateral_joint(c):
+    """Centered coplanar plates share one rectangular fused section per rib."""
+    if 'flange' not in families(c):
+        return None
+    t = min(c.flange_stiffener_t, c.column.tf)
+    h = c.flange_stiffener_height
+    if not all(finite_real(v) and v > 0 for v in (t,h)):
+        return None
+    return dict(type='CJP', length_mm=h, thickness_mm=t, section_area_mm2=h*t)
+
 
 def suggested_thickness(member_thickness):
     from .base_plate import STOCK
@@ -88,6 +101,16 @@ def ribs(c):
                 result.append(Rib('NM'+str(i),family,sx*(p.d-p.tf)/2,sy*p.bf/2,0.,sy,b,h,t,f))
     return result
 
+def closest_washer_to_weld(c):
+    from .base_plate_details import fixed_base_washer_geometry
+    if not families(c) or not finite_real(c.rib_fillet_leg) or c.rib_fillet_leg <= 0:
+        return None
+    side = fixed_base_washer_geometry(c)['side']
+    return min(((clearance(rib, c.rib_fillet_leg, side, x, y), rib.id, i)
+                for rib in ribs(c) if rib.valid_outline
+                for i, (x, y) in enumerate(c.anchor_coordinates, 1)), default=None)
+
+
 def geometry_issues(c):
     """Do not block independent unreinforced reference checks or erase inputs."""
     if c.stiffener_detail not in NEW_LAYOUTS:return []
@@ -120,6 +143,13 @@ def geometry_issues(c):
             half=washer['side']/2
             if hit is None and min(box[1],x+half)>=max(box[0],x-half)-1e-9 and min(box[3],y+half)>=max(box[2],y-half)-1e-9:
                 hit='arruela superior'
+            if hit is None and finite_real(c.rib_fillet_leg) and c.rib_fillet_leg > 0:
+                gap = clearance(rib, c.rib_fillet_leg, washer['side'], x, y)
+                if gap <= 1e-9:
+                    out.append(Issue('interference',
+                                     f'Filete da nervura {rib.id} toca ou intercepta a arruela superior A{i}. '
+                                     f'Folga em planta: {display_format(gap,".2f")} mm.',
+                                     'Contorno da arruela e pé dos cordões',origin='stiffener_geometry'))
             if hit:
                 out.append(Issue('interference',f'Nervura {rib.id} toca ou intercepta {hit} A{i}. As dimensões e posições foram preservadas; reveja o arranjo.',
                                  'Interseção dos contornos reais em planta',origin='stiffener_geometry'))
@@ -141,9 +171,19 @@ def input_rows(c):
         note = "Um cordão de cada lado da nervura nas juntas em T com a placa"
         if "web" in families(c):
             note += " e entre a nervura central e a mesa da coluna"
-        if "flange" in families(c):
-            note += ". O encontro coplanar entre nervura lateral e mesa é de topo"
         rows.append(("Filetes das nervuras", "Dois filetes contínuos, " + (dims or "perna a definir"), note + "."))
+        if "flange" in families(c):
+            joint = lateral_joint(c)
+            section = "" if joint is None else (
+                f" Seção geométrica por junta: {display_format(joint['length_mm'],'g')} × "
+                f"{display_format(joint['thickness_mm'],'g')} mm.")
+            rows.append(("Nervuras laterais · junta com a mesa", LATERAL_JOINT, "Uma seção por nervura."+section))
+        nearest = closest_washer_to_weld(c)
+        if nearest is not None:
+            gap, rib, anchor = nearest
+            rows.append(("Menor folga em planta · nervura com filetes e arruela",
+                         f"{display_format(gap,'.2f')} mm ({rib} / A{anchor})",
+                         "Valor negativo indica sobreposição. Conferir a folga de montagem do projeto."))
     return rows
 
 def description(c):

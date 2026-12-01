@@ -52,3 +52,18 @@ def test_shear_path_toggle_keeps_each_geometry_and_actual_grout():
     assert not a.exception
     c=a.session_state['_base_plate_project']['connection']
     assert c['grout_t']==52. and c['anchor_washer_side']==50.
+
+
+def test_drawing_panel_governing_reference_and_washer_clearance_follow_inputs():
+    a=launch()
+    a.selectbox(key='bp_stiffener_detail').set_value('both').run()
+    a.number_input(key='bp_rib_fillet_leg').set_value(6.).run()
+    assert not a.exception
+    captions = [item.value for item in a.caption]
+    assert any('Maior índice de referência' in item for item in captions)
+    assert any('Menor folga em planta entre nervura com filetes e arruela' in item for item in captions)
+    a.selectbox(key='bp_stiffener_detail').set_value('none').run()
+    assert not a.exception
+    captions = [item.value for item in a.caption]
+    assert any('Maior índice das verificações calculadas' in item for item in captions)
+    assert not any('Menor folga em planta entre nervura com filetes e arruela' in item for item in captions)

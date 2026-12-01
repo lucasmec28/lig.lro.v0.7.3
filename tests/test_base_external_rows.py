@@ -201,3 +201,40 @@ def test_optional_rib_fillet_leg_round_trip_and_active_signatures():
     for invalid in (0., -4., float('nan'), True):
         with pytest.raises(ValueError, match='perna de filete'):
             BasePlate.from_dict(replace(c,rib_fillet_leg=invalid).to_dict())
+
+
+def test_reference_index_agrees_with_both_documents_and_a_weld_only_clash_is_detected():
+    from lro.base_stiffeners import geometry_issues, closest_washer_to_weld
+    c = replace(CASES[0], stiffener_detail='both', rib_fillet_leg=6.,
+                stiffener_t=12.5, stiffener_height=65.,stiffener_flat=10.,
+                flange_stiffener_t=12.5, flange_stiffener_height=65.,flange_stiffener_flat=10.)
+    r = evaluate(c)
+    caption = r.governing_caption(c)
+    assert 'referência' in caption and r.governing.name in caption
+    for detailed in (False, True):
+        doc = Document(BytesIO(create_report(c,r,detailed=detailed)))
+        assert caption in [p.text for p in doc.paragraphs]
+    # Set the transverse row pitch to locate a washer outside the body but over its weld.
+    from lro.base_plate_details import fixed_base_washer_geometry
+    half = fixed_base_washer_geometry(c)['side']/2
+    c = replace(c,a2=2*(half+c.stiffener_t/2+4.))
+    assert closest_washer_to_weld(c)[0] <= -2.
+    assert any('Filete da nervura NA' in i.text and i.severity=='interference' for i in geometry_issues(c))
+    assert not any('Filete da nervura' in i.text for i in geometry_issues(replace(c,rib_fillet_leg=None)))
+
+
+def test_four_lateral_full_penetration_joints_have_one_section_each():
+    from lro.base_stiffeners import lateral_joint, LATERAL_JOINT
+    from lro.base_stiffeners_drawing import image_bytes as rib_detail
+    c = replace(CASES[0], stiffener_detail='flange',flange_stiffener_height=55.,
+                flange_stiffener_t=CASES[0].column.tf+3.)
+    joint=lateral_joint(c)
+    assert joint['type']=='CJP' and joint['section_area_mm2']==55*c.column.tf
+    assert lateral_joint(replace(c,stiffener_detail='web')) is None
+    assert lateral_joint(replace(c,rib_fillet_leg=12.))==joint
+    image=rib_detail(c,fmt='svg').decode()
+    for i in range(1,5):
+        assert f'rib_cjp_NM{i}' in image
+    for detail in (False,True):
+        doc=Document(BytesIO(create_report(c,evaluate(c),detailed=detail)))
+        assert LATERAL_JOINT in '\n'.join(doc.element.itertext())
