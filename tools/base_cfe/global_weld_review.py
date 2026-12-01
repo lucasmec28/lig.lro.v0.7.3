@@ -9,7 +9,7 @@ import numpy as np
 from .anchor_equilibrium import study as anchor_study
 from .contact_actions import read_pairs
 from .curved_plate_window import checked_window
-from .forces import POINTS, read_stresses
+from .forces import EDGES, POINTS, read_stresses
 from .inspect_current import verified_run
 from .plane_cuts import SectionField
 from .results import frd_nodal
@@ -99,6 +99,28 @@ def torsion_layers(field, edge, low, high, top, leg, reference):
     return result
 
 
+def mesh_samples(model,nodes):
+    """Median of the mean six vertex-edge lengths in fixed physical regions."""
+    c=model['input']['base']['connection']
+    samples={}
+    for group,label in (('W_NA2_P','positive_central_fillet'),('PLATE','plate_near_central_roots'),
+                        ('FLANGE2','upper_column'),('FOOTING','deep_footing')):
+        conn=np.array([model['elements'][str(e)][:4] for e in model['sets'][group]])
+        xyz=nodes[conn]
+        x,y,z=xyz.mean(axis=1).T
+        if group=='PLATE':
+            xyz=xyz[(abs(x)>c['column']['d']/2)&(abs(y-c['stiffener_t']/2)<2)&(z>=c['tp']-3)]
+        elif group=='FLANGE2':
+            xyz=xyz[z>c['tp']+2.5*c['column']['d']]
+        elif group=='FOOTING':
+            xyz=xyz[z<-(c['grout_t']+(c['hef']+c['block_h'])/2)]
+        if len(xyz)==0:
+            raise ValueError('Empty mesh sampling region '+label)
+        h=np.mean([np.linalg.norm(xyz[:,i]-xyz[:,j],axis=1) for i,j in EDGES],axis=0)
+        samples[label]=dict(cells=len(h),median_mean_edge_mm=float(np.median(h)))
+    return samples
+
+
 def review(directory):
     run, model = verified_run(directory)
     u = frd_nodal(directory/'base.frd','DISP')
@@ -136,6 +158,18 @@ def integrate(model, run, displacements, directory):
         for sign in (-1,1):
             low, high = sorted([sign*c['column']['d']/2,sign*local['plate_length']/2])
             offsets[f'{sign:+d}/{offset:+g}'] = checked_window(plate,plate_u,material,1,edge+offset,low,high,c['tp'])
+    # Trace the flange-tip bending windows and the near-zero twisting window
+    # at the positive flange, without moving any of the acceptance sections.
+    neighbors = {}
+    flange, flange_tip = c['column']['d']/2,c['column']['bf']/2
+    for offset in (-2.,-1.,1.,2.):
+        for sign in (-1,1):
+            low,high=sorted((sign*(flange-c['column']['tf']),sign*flange))
+            key=f'flange_tip/{sign:+d}/{offset:+g}'
+            neighbors[key]=checked_window(plate,plate_u,material,1,flange_tip+offset,low,high,c['tp'])
+        key=f'positive_flange/{offset:+g}'
+        neighbors[key]=checked_window(plate,plate_u,material,0,flange+offset,flange_tip,
+                                      local['plate_width']/2,c['tp'])
     stresses = read_stresses(directory/'base.dat')
     def gauss_for(name):
         return np.array([stresses[e] for e in model['sets'][name]])
@@ -160,28 +194,40 @@ def integrate(model, run, displacements, directory):
                 nodes=len(nodes)-1,elements=len(model['elements']),mesh_mm=controls['target_mm'],
                 upper_washer_gap_mm=controls['upper_washer_gap_mm'],minimum_jacobian=model['minimum_jacobian'],
                 global_equilibrium_error=run['normalized_equilibrium_error'],convergence_percent=local['convergence_percent'],
-                plate_cuts=windows,neighboring_cuts=offsets,throats=welds,torsion_layers=layers,
+                plate_cuts=windows,neighboring_cuts=offsets,flange_junction_neighbors=neighbors,
+                throats=welds,torsion_layers=layers,
                 half_model_contact_N_Nmm={s+'/'+m:v.tolist() for (s,m),v in contact.items()},
                 support=diagnostics['support'], anchor_tip_actions=diagnostics['anchor_end_actions'],
                 gauss_point_check=dict(throats=gauss_welds,plate_edges=gauss_edges),
-                support_stress_recovery_error=recovery['normalized_difference'],
+                observed_mesh_sizes=mesh_samples(model,nodes), support_stress_recovery_error=recovery['normalized_difference'],
                 solver_seconds=run['elapsed_seconds'])
 
 
 def compare(a,b):
-    if (a['fixture_sha256']!=b['fixture_sha256'] or a['model_sha256']==b['model_sha256']
+    if (not a.get('fixture_sha256') or not 0<a['convergence_percent']<100
+            or a['fixture_sha256']!=b['fixture_sha256'] or a['model_sha256']==b['model_sha256']
             or a['mesh_mm']<=b['mesh_mm'] or a['nodes']>=b['nodes'] or a['convergence_percent']!=b['convergence_percent']):
         raise ValueError('Expected ordered refinements of the same global welded fixture')
     out = {}
-    for group in ('plate_cuts','neighboring_cuts','throats'):
+    groups=['plate_cuts','neighboring_cuts','throats']
+    if 'flange_junction_neighbors' in a or 'flange_junction_neighbors' in b:
+        if not all('flange_junction_neighbors' in case for case in (a,b)):
+            raise ValueError('Flange-tip window studies differ')
+        groups.append('flange_junction_neighbors')
+    for group in groups:
         if a[group].keys()!=b[group].keys():
             raise ValueError('Compared physical sections differ')
         rows = {}
         for key,left in a[group].items():
             right=b[group][key]
             if group=='throats':
+                if any(not np.isclose(left[f]['area_mm2'],right[f]['area_mm2'],rtol=1e-7)
+                       for f in ('minus','plus')):
+                    raise ValueError('Compared throat areas differ')
                 metrics=('mean_MPa',)
             else:
+                if any(left[k]!=right[k] for k in ('origin_mm','normal_axis','width_mm')):
+                    raise ValueError('Compared plate section geometry differs')
                 left,right=left['limits'],right['limits']
                 metrics=('Mnn_Nmm_per_mm','Mnt_Nmm_per_mm')
             for metric in metrics:

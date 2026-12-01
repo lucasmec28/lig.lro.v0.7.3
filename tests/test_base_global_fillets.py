@@ -71,3 +71,20 @@ def test_curved_window_uses_true_strains_and_the_entire_plate_depth():
         np.testing.assert_allclose(v['force_N'],[.0005*shear,50.,.0005*shear],atol=1e-8)
         assert v['Mnt_Nmm_per_mm']==pytest.approx(.001*shear/12)
         assert abs(v['Mnn_Nmm_per_mm'])<1e-8
+
+
+def test_global_comparison_requires_matching_area_and_physical_fixture():
+    from copy import deepcopy
+    from tools.base_cfe.global_weld_review import compare
+    a=dict(fixture_sha256='washer35-leg6',model_sha256='meshA',mesh_mm=2.,nodes=100,
+           convergence_percent=5.,plate_cuts={},neighboring_cuts={},
+           throats={'w':{s:dict(mean_MPa=19.,area_mm2=212.) for s in ('minus','plus')}})
+    b=deepcopy(a)
+    b.update(model_sha256='meshB',mesh_mm=1.5,nodes=150)
+    b['throats']['w']['plus']['mean_MPa']=20.
+    assert compare(a,b)['throats']['w/mean_MPa']['plus']['percent']==pytest.approx(5.)
+    with pytest.raises(ValueError,match='same global welded fixture'):
+        compare(a,dict(b,fixture_sha256='washer40-leg6'))
+    b['throats']['w']['minus']['area_mm2']=169.
+    with pytest.raises(ValueError,match='throat areas'):
+        compare(a,b)
