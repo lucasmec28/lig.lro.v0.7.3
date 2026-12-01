@@ -104,7 +104,7 @@ class ContactAssembly(Assembly):
                     raise ValueError('Barra intercepta haste ou porca de nivelamento.')
 
 
-def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1.):
+def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1., fillet_size=None):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -172,6 +172,16 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
         box('WEB',-p.d/2+p.tf,-p.tw/2,c.tp,p.d-2*p.tf,p.tw,c.column_height)
         from lro.base_stiffeners import ribs
         stiffeners = ribs(c)
+        solid_fillets = fillet_size is not None
+        if solid_fillets:
+            from .global_fillets import add_fillets, washer_gap, weld_name
+            leg = c.base.rib_fillet_leg
+            if (not current or not stiffeners or leg is None or not math.isfinite(leg) or leg <= 0
+                    or not math.isfinite(fillet_size) or fillet_size <= 0):
+                raise ValueError('Explicit fillets require a contact assembly, ribs, leg and positive mesh target')
+            for rib in stiffeners:
+                if washer_gap(c, rib, leg) <= 0:
+                    raise ValueError('Upper washer intersects the fillet footprint of '+rib.id)
         for rib in stiffeners:
             # Extrude the confirmed five-sided outline through its thickness.
             vx,vy=-rib.uy,rib.ux
@@ -182,6 +192,8 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             face=occ.addPlaneSurface([occ.addCurveLoop(lines)])
             ext=occ.extrude([(2,face)],vx*rib.thickness,vy*rib.thickness,0)
             groups[rib.id]=[(dim,tag) for dim,tag in ext if dim==3]
+            if solid_fillets:
+                add_fillets(occ, groups, rib, c.tp, leg)
         if current and assembly.shear_path=='shear_lug':
             box('LUG',-c.lug_t/2,-c.lug_bh/2,-c.lug_bv,c.lug_t,c.lug_bh,c.lug_bv)
         steel_names=list(groups)
@@ -255,6 +267,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             groups={name:list(dict.fromkeys(t for old in items for t in mapped[old] if t[0]==3))
                     for name,items in groups.items()}
             groups={name:items for name,items in groups.items() if items}
+        if solid_fillets:
+            volumes = [v for values in groups.values() for v in values]
+            if len(volumes) != len(set(volumes)):
+                raise ValueError("Intersecting component volumes in the solid fillet assembly")
         occ.synchronize()
 
         def surfaces(name):
@@ -286,6 +302,31 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                               for n in ('FLANGE1','FLANGE2','WEB')],[]),
         }
         pairs=[]
+        # Matched CAD faces have distinct displacement nodes on the rib seat.
+        # Fillet roots and the coplanar lateral butt remain connected.
+        face_owner = {}
+        seats = {}
+        for rib in stiffeners if solid_fillets else ():
+            if rib.id not in groups:
+                continue
+            flange = 'FLANGE1' if rib.x < 0 else 'FLANGE2'
+            receivers = ['PLATE', flange] if rib.family == 'web' else ['PLATE']
+            preserve = set()
+            if rib.family == 'flange':
+                preserve.update(surfaces(rib.id) & surfaces(flange))
+            for side in (-1, 1):
+                name = weld_name(rib, side)
+                if name in groups:
+                    preserve.update(surfaces(rib.id) & surfaces(name))
+            released = set()
+            for receiver in receivers:
+                joint = sorted(surfaces(rib.id) & surfaces(receiver))
+                slave, master = rib.id+'_'+receiver, receiver+'_'+rib.id
+                surf[slave] = surf[master] = joint
+                face_owner[slave] = rib.id
+                released.update(joint)
+                pairs.append((slave, master, None))
+            seats[rib.id] = released, preserve
         if current:
             # Intersect CAD face identities: no grout below the nut footprint.
             common=set(surf['PLATE_BOTTOM'])&set(surf['GROUT_TOP'])
@@ -353,7 +394,11 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
         if symmetry_y:
             for name in groups:
                 values=plane_surfaces(name,1,0)
-                if values:surf.setdefault('SYMMETRY_'+body(name),[]).extend(values)
+                if values:
+                    label = 'SYMMETRY_'+(name if name in seats else body(name))
+                    surf.setdefault(label,[]).extend(values)
+                    if name in seats:
+                        face_owner[label] = name
             surf={name:sorted(set(values)) for name,values in surf.items()}
         if any(not tags for tags in surf.values()):
             raise RuntimeError('Interface vazia: '+', '.join(n for n,v in surf.items() if not v))
@@ -395,6 +440,18 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             gmsh.model.mesh.field.setNumbers(rr,'VolumesList',[t for d,t in entities])
             gmsh.model.mesh.field.setNumbers(rr,'SurfacesList',list(surfaces(name)))
             field_ids.append(rr)
+        if solid_fillets:
+            # The weld and the adjoining root/toe have the same local size target.
+            for name, entities in groups.items():
+                if not name.startswith('W_'):
+                    continue
+                boundary = sorted(surfaces(name))
+                dist = gmsh.model.mesh.field.add('Distance')
+                gmsh.model.mesh.field.setNumbers(dist, 'FacesList', boundary)
+                gmsh.model.mesh.field.setNumber(dist, 'Sampling', 30)
+                size = gmsh.model.mesh.field.add('MathEval')
+                gmsh.model.mesh.field.setString(size, 'F', f'{fillet_size}+0.30*F{dist}')
+                field_ids.append(size)
         if joint_size is not None:
             # Through-thickness influence regions at the flange and rib roots.
             # A bounded region and a continuous ramp avoid refining entire bodies.
@@ -439,8 +496,17 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
 
         node_tags,coords,_=gmsh.model.mesh.getNodes()
         raw_nodes={int(n):xyz.tolist() for n,xyz in zip(node_tags,np.asarray(coords).reshape(-1,3))}
+        def surface_nodes(tags):
+            return {int(n) for tag in tags
+                    for n in gmsh.model.mesh.getNodes(2,tag,includeBoundary=True)[0]}
+        released_nodes = {name:surface_nodes(release)-surface_nodes(keep)
+                          for name,(release,keep) in seats.items()}
+        if any(not ids for ids in released_nodes.values()):
+            raise ValueError("Rib seat did not release any nodes")
         nodes={};node_map={}
         def split_node(n,part):
+            if part in released_nodes and int(n) not in released_nodes[part]:
+                part = 'STEEL'
             key=(int(n),part)
             if key not in node_map:
                 tag=len(node_map)+1;node_map[key]=tag;nodes[tag]=raw_nodes[int(n)]
@@ -454,7 +520,7 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                     if et!=11:raise RuntimeError('A malha deve conter somente tetraedros quadráticos.')
                     for eid,en in zip(ee,np.asarray(nn).reshape(-1,10)):
                         # Gmsh edges 8,9 are (3,2),(1,3); CalculiX expects the reverse.
-                        elems[int(eid)]=[split_node(en[j],body(name)) for j in (0,1,2,3,4,5,6,7,9,8)]
+                        elems[int(eid)]=[split_node(en[j],name if name in seats else body(name)) for j in (0,1,2,3,4,5,6,7,9,8)]
                         ids.append(int(eid))
             sets[name]=sorted(set(ids))
         steel_ids=set().union(*(set(v) for n,v in sets.items() if n not in ('FOOTING','GROUT')))
@@ -463,7 +529,8 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             raise RuntimeError('Volume atribuído a materiais diferentes; não enviar ao cálculo.')
         faces={}
         for name,tags in surf.items():
-            if name.startswith('SYMMETRY_'):part=name.removeprefix('SYMMETRY_')
+            if name in face_owner:part=face_owner[name]
+            elif name.startswith('SYMMETRY_'):part=name.removeprefix('SYMMETRY_')
             elif name.startswith(('GROUT_','FOOTING_')) or name=='FIXED' or name.endswith('_CONCRETE'):part='CEMENT'
             elif name.startswith('A') and not assembly.washer_welded:part=name.split('_')[0]
             else:part='STEEL'
@@ -474,6 +541,12 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                     if et!=9:raise RuntimeError('A interface deve conter triângulos quadráticos.')
                     ff.extend([[split_node(n,part) for n in face] for face in np.asarray(nn).reshape(-1,6)])
             faces[name]=ff
+        for slave, master, _ in pairs:
+            if slave in face_owner:
+                if len(faces[slave]) != len(faces[master]) or any(
+                    set(a)==set(b) for a,b in zip(faces[slave],faces[master])
+                ):
+                    raise ValueError('Bonded or unmatched contact facet on '+slave)
         if {n for f in faces['PLATE_BOTTOM'] for n in f}&{n for f in faces['GROUT_TOP'] for n in f}:
             raise RuntimeError('Contato placa–graute indevidamente colado por nós compartilhados.')
         model={'nodes':nodes,'elements':elems,'sets':sets,'faces':faces,
@@ -486,6 +559,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                'coarse_diagnostic_mesh':mesh_factor>1.,
                'gmsh_file_is_geometry_preview_only':True,
                'group_mesh_sizes':group_size}
+        if solid_fillets:
+            model['solid_rib_fillets'] = dict(leg_mm=leg, target_mm=fillet_size,
+                root_growth=0.30, released_nodes={name:len(ids) for name,ids in released_nodes.items()},
+                upper_washer_gap_mm=min(washer_gap(c, r, leg) for r in stiffeners))
         if joint_size is not None:
             model['local_mesh_control'] = dict(target_mm=joint_size, far_scale=far_scale,
                 growth_slope=.28, through_plate=True, reference_mesh_factor=mesh_factor,

@@ -94,6 +94,13 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
         for side,ii in enumerate(TET_FACES,1):
             key=tuple(sorted(nn[j] for j in ii))
             face_map.setdefault(key,[]).append((eid,side))
+    owners = {}
+    if model.get('solid_rib_fillets'):
+        for pair in model['contact_pairs']:
+            if pair['slave'].startswith(('NA','NM')):
+                for surface in (pair['slave'],pair['master']):
+                    group=surface.split('_')[0]
+                    owners[surface]=set(model['sets'][group])
     def surface_entries(name):
         rows=[]
         for nn in model['faces'][name]:
@@ -101,6 +108,10 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
             if name=='PLATE_TOP' and len(refs)==2:
                 # Footprint of the welded column/ribs is not exposed contact.
                 continue
+            if len(refs)>1 and name in owners:
+                # A seat triangle at a bonded perimeter can share the three
+                # corner IDs while having separate quadratic midside nodes.
+                refs=[r for r in refs if r[0] in owners[name]]
             if len(refs)!=1:raise ValueError(name+': interface deve ser uma face externa única.')
             rows.append(refs[0])
         return rows

@@ -62,6 +62,21 @@ def plate_window(field, axis, level, low, high, thickness):
     return dict(origin_mm=origin, normal_axis=axis, width_mm=width, limits=limits)
 
 
+def plate_windows(c, local):
+    p = c['column']
+    flange, inside = p['d']/2, p['d']/2-p['tf']
+    rib_edge, flange_tip = c['stiffener_t']/2, p['bf']/2
+    half_width, half_length = local['plate_width']/2, local['plate_length']/2
+    segments = (0., rib_edge, flange_tip, half_width)
+    for x in (-flange, flange):
+        for low, high in zip(segments, segments[1:]):
+            yield f'x={x:g}, y=[{low:g},{high:g}]', 0, x, low, high
+    for low, high in ((-flange,-inside), (-inside,inside), (inside,flange)):
+        yield f'y={flange_tip:g}, x=[{low:g},{high:g}]', 1, flange_tip, low, high
+    for low, high in ((-half_length,-flange),(flange,half_length)):
+        yield f'y={rib_edge:g}, x=[{low:g},{high:g}]', 1, rib_edge, low, high
+
+
 def study(directory, *, rib_offsets=()):
     directory = Path(directory)
     run, model = verified_run(directory)
@@ -101,26 +116,12 @@ def study(directory, *, rib_offsets=()):
     result['convergence_percent'] = local['convergence_percent']
     if 'local_mesh_control' in model:
         result['local_mesh_control'] = model['local_mesh_control']
-    for sign in (-1, 1):
-        x = sign * p['d'] / 2
-        segments = (0., c['stiffener_t'] / 2, p['bf'] / 2, half_width)
-        for y0, y1 in zip(segments, segments[1:]):
-            key = f'x={x:g}, y=[{y0:g},{y1:g}]'
-            result['plate_cuts'][key] = plate_window(plate, 0, x, y0, y1, thickness)
-        # Same physical band in all meshes; its mean cannot qualify a narrower peak.
+    for key, axis, level, low, high in plate_windows(c, local):
+        result['plate_cuts'][key] = plate_window(plate, axis, level, low, high, thickness)
+    x_flange = p['d']/2
+    for x in (-x_flange, x_flange):
         result['band_equilibrium'][f'x={x:g}'] = band_comparison(
             plate, xyz, forces, x, p['tf']/4, thickness, half_width)
-
-    x_flange = p['d']/2
-    x_inside = x_flange - p['tf']
-    for x0, x1 in ((-x_flange, -x_inside), (-x_inside, x_inside), (x_inside, x_flange)):
-        y = p['bf']/2
-        key = f'y={y:g}, x=[{x0:g},{x1:g}]'
-        result['plate_cuts'][key] = plate_window(plate, 1, y, x0, x1, thickness)
-    for x0, x1 in ((-local['plate_length']/2, -x_flange), (x_flange, local['plate_length']/2)):
-        y = c['stiffener_t']/2
-        key = f'y={y:g}, x=[{x0:g},{x1:g}]'
-        result['plate_cuts'][key] = plate_window(plate, 1, y, x0, x1, thickness)
 
     if rib_offsets:
         # Trace the physical variation across the two web-rib edges. These

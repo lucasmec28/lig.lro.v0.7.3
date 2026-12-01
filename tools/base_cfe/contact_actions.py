@@ -62,6 +62,8 @@ def summarize(directory):
         # Translate CalculiX moments from the global origin to the plate top.
         moved=np.r_[cf[:3],cf[3:]-np.cross(origin,cf[:3])]
         plate_sign=int(slave.startswith(('PLATE_','LUG_')))-int(master.startswith(('PLATE_','LUG_')))
+        if model.get('solid_rib_fillets') and (slave.startswith(('NA','NM')) and master.startswith(('PLATE_','FLANGE'))):
+            plate_sign=0  # Internal rib seat in the same welded assembly.
         residual+=plate_sign*moved
         for name,balance in anchors.items():
             sign=int(slave.startswith(name+'_'))-int(master.startswith(name+'_'))

@@ -1,0 +1,195 @@
+"""Integrate plate-strip moments and mean traction on solid weld throats in a global run."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .contact_actions import read_pairs
+from .forces import POINTS, read_stresses
+from .inspect_current import verified_run
+from .plane_cuts import SectionField
+from .results import frd_nodal
+from .section_review import change
+from .section_study import plate_window, plate_windows
+
+
+def throats(model, name):
+    """Yield physical rectangular throats of the fused horizontal/vertical solid."""
+    _, rib, suffix = name.split('_')
+    c = model['input']['base']['connection']
+    local = model['input']['local']
+    p = c['column']
+    side = {'P':1, 'M':-1}[suffix]
+    vertical = np.array([0.,0.,1.])
+    if rib.startswith('NA'):
+        sign = {'NA1':-1,'NA2':1}[rib]
+        axis = np.array([sign,0.,0.])
+        center = np.array([sign*p['d']/2,0.,c['tp']])
+        length = (local['plate_length']-p['d'])/2
+        thick = c['stiffener_t']
+    else:
+        sx, sy = {'NM1':(-1,-1),'NM2':(-1,1),'NM3':(1,-1),'NM4':(1,1)}[rib]
+        axis = np.array([0.,sy,0.])
+        center = np.array([sx*(p['d']-p['tf'])/2,sy*p['bf']/2,c['tp']])
+        length = (local['plate_width']-p['bf'])/2
+        thick = c['flange_stiffener_t']
+    outward = side*np.cross(vertical,axis)
+    root = center + outward*thick/2
+    yield 'placa',root,axis*length,outward,vertical
+    if rib.startswith('NA'):
+        yield 'mesa',root,vertical*c['stiffener_height'],outward,axis
+
+
+def gauss_vertices(gauss, rotation):
+    """Linear stress field of each affine C3D10, from the four solver integration points."""
+    gauss = np.asarray(gauss)
+    if gauss.ndim!=3 or gauss.shape[1:]!=(4,6) or not np.isfinite(gauss).all():
+        raise ValueError('Four finite solver stress tensors per cell are required')
+    barycentric = np.column_stack((1-POINTS.sum(axis=1),POINTS))
+    vertices = np.einsum('ij,ejk->eik',np.linalg.inv(barycentric),gauss)
+    tensor = vertices[:,:,np.array([[0,3,4],[3,1,5],[4,5,2]])]
+    return rotation@tensor@rotation.T
+
+
+def throat_cut(xyz, u, material, leg, root, span, outward, receiver_normal, *, gauss=None):
+    # Proper orthonormal basis. The clipping window restricts a joined corner
+    # to the nominal throat of the particular weld being measured.
+    n = (outward-receiver_normal)/np.sqrt(2)
+    d = (outward+receiver_normal)/np.sqrt(2)
+    rotation = np.array([np.cross(n,d), n, d])
+    field = SectionField(xyz@rotation.T, u@rotation.T, *material)
+    if gauss is not None:
+        field.stress = gauss_vertices(gauss,rotation)
+    start, end = rotation@root, rotation@(root+span)
+    depth = leg/np.sqrt(2)
+    bounds = [(0,min(start[0],end[0]),max(start[0],end[0])),(2,start[2],start[2]+depth)]
+    expected = np.linalg.norm(span)*depth
+    result = {}
+    for side in ('minus','plus'):
+        cut = field.cut(1,start[1],start,bounds=bounds,side=side)
+        area = cut['area_mm2']
+        if not np.isclose(area,expected,rtol=1e-7):
+            raise ValueError(f'Incomplete weld throat: {area} / {expected}')
+        force = rotation.T@cut['force_N']
+        result[side] = dict(area_mm2=area,force_N=force.tolist(),mean_MPa=float(np.linalg.norm(force)/area))
+    return result
+
+
+def torsion_layers(field, edge, low, high, top, leg, reference):
+    """Partition the original twisting moment, keeping its full-width midplane origin."""
+    levels = sorted({0.,top/2,top-leg,top-leg/2,top-1.,top})
+    if levels[0] < 0:
+        raise ValueError('Layer study requires a plate thicker than the fillet leg')
+    result = {}
+    for side in ('minus','plus'):
+        rows=[]
+        for z0,z1 in zip(levels,levels[1:]):
+            cut=field.cut(1,edge,reference['origin_mm'],bounds=[(0,low,high),(2,z0,z1)],side=side)
+            if not np.isclose(cut['area_mm2'],(high-low)*(z1-z0),rtol=1e-7):
+                raise ValueError('Incomplete plate layer')
+            rows.append(dict(z_mm=[z0,z1],Mnt_Nmm_per_mm=cut['z_first_traction_Nmm'][0]/(high-low)))
+        total=sum(row['Mnt_Nmm_per_mm'] for row in rows)
+        if not np.isclose(total,reference['limits'][side]['Mnt_Nmm_per_mm'],atol=1e-7):
+            raise ValueError('Layer integrals do not recover the complete twisting moment')
+        result[side]=rows
+    return result
+
+
+def review(directory):
+    run, model = verified_run(directory)
+    u = frd_nodal(directory/'base.frd','DISP')
+    return integrate(model, run, u, directory)
+
+
+def integrate(model, run, displacements, directory):
+    controls = model['solid_rib_fillets']
+    local = model['input']['local']
+    c = model['input']['base']['connection']
+    material = (local['steel_E'],local['steel_nu'])
+    # The FE export numbers nodes consecutively from 1.
+    nodes = np.zeros((len(model['nodes'])+1,3))
+    u = np.zeros_like(nodes)
+    for key, point in model['nodes'].items():
+        nodes[int(key)] = point
+        u[int(key)] = displacements[int(key)]
+    def coordinates(name):
+        conn = np.array([model['elements'][str(e)] for e in model['sets'][name]])
+        return nodes[conn],u[conn]
+    plate = SectionField(*coordinates('PLATE'),*material)
+    windows = {key:plate_window(plate,axis,level,low,high,c['tp'])
+               for key,axis,level,low,high in plate_windows(c,local)}
+    leg = controls['leg_mm']
+    edge = c['stiffener_t']/2
+    layers = {}
+    for key,axis,level,low,high in plate_windows(c,local):
+        if axis==1 and level==edge:
+            layers[key]=torsion_layers(plate,edge,low,high,c['tp'],leg,windows[key])
+    offsets = {}
+    for offset in (-2.,-1.,1.,2.,leg):
+        for sign in (-1,1):
+            low, high = sorted([sign*c['column']['d']/2,sign*local['plate_length']/2])
+            offsets[f'{sign:+d}/{offset:+g}'] = plate_window(plate,1,edge+offset,low,high,c['tp'])
+    stresses = read_stresses(directory/'base.dat')
+    def gauss_for(name):
+        return np.array([stresses[e] for e in model['sets'][name]])
+    plate.stress = gauss_vertices(gauss_for('PLATE'),np.eye(3))
+    gauss_edges = {key:plate_window(plate,axis,level,low,high,c['tp'])
+                   for key,axis,level,low,high in plate_windows(c,local) if axis==1 and level==edge}
+    welds, gauss_welds = {}, {}
+    for name in sorted(model['sets']):
+        if name.startswith('W_'):
+            xyz, values = coordinates(name)
+            for joint, *geometry in throats(model,name):
+                welds[name+'/'+joint] = throat_cut(xyz,values,material,leg,*geometry)
+                gauss_welds[name+'/'+joint] = throat_cut(xyz,values,material,leg,*geometry,gauss=gauss_for(name))
+    contact = read_pairs(directory/'base.dat',[(p['slave'],p['master']) for p in model['contact_pairs']])
+    diagnostics = json.loads((directory/'diagnostics.json').read_text())
+    recovery = json.loads((directory/'interface_forces.json').read_text())
+    fixture = [model[k] for k in ('input','assembly','symmetry_y','formulation','local_mesh_control','mesh_factor')]
+    fixture.extend([leg,controls['root_growth'],run['executable_sha256'],run['normal_penalty_N_per_mm3'],
+                    run['contact_method'],run['linear_solver'],run['kinematics']])
+    return dict(qualified_for_design=False,fixture_sha256=hashlib.sha256(json.dumps(fixture,sort_keys=True).encode()).hexdigest(),
+                input_sha256=run['input_sha256'],output_sha256=run['output_sha256'],model_sha256=run['model_sha256'],
+                nodes=len(nodes)-1,elements=len(model['elements']),mesh_mm=controls['target_mm'],
+                upper_washer_gap_mm=controls['upper_washer_gap_mm'],minimum_jacobian=model['minimum_jacobian'],
+                global_equilibrium_error=run['normalized_equilibrium_error'],convergence_percent=local['convergence_percent'],
+                plate_cuts=windows,neighboring_cuts=offsets,throats=welds,torsion_layers=layers,
+                half_model_contact_N_Nmm={s+'/'+m:v.tolist() for (s,m),v in contact.items()},
+                support=diagnostics['support'], anchor_tip_actions=diagnostics['anchor_end_actions'],
+                gauss_point_check=dict(throats=gauss_welds,plate_edges=gauss_edges),
+                support_stress_recovery_error=recovery['normalized_difference'],
+                solver_seconds=run['elapsed_seconds'])
+
+
+def compare(a,b):
+    if (a['fixture_sha256']!=b['fixture_sha256'] or a['model_sha256']==b['model_sha256']
+            or a['mesh_mm']<=b['mesh_mm'] or a['nodes']>=b['nodes'] or a['convergence_percent']!=b['convergence_percent']):
+        raise ValueError('Expected ordered refinements of the same global welded fixture')
+    out = {}
+    for group in ('plate_cuts','neighboring_cuts','throats'):
+        if a[group].keys()!=b[group].keys():
+            raise ValueError('Compared physical sections differ')
+        rows = {}
+        for key,left in a[group].items():
+            right=b[group][key]
+            if group=='throats':
+                metrics=('mean_MPa',)
+            else:
+                left,right=left['limits'],right['limits']
+                metrics=('Mnn_Nmm_per_mm','Mnt_Nmm_per_mm')
+            for metric in metrics:
+                rows[key+'/'+metric]={face:change(left[face][metric],right[face][metric]) for face in ('minus','plus')}
+        out[group]=rows
+    return out
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('cases',nargs='+',type=Path)
+    parser.add_argument('--output',required=True,type=Path)
+    args=parser.parse_args()
+    cases=[review(path) for path in args.cases]
+    result=dict(cases=cases,comparisons=[compare(a,b) for a,b in zip(cases,cases[1:])],qualified_for_design=False)
+    args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')

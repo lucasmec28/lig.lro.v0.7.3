@@ -40,6 +40,9 @@ def main():
     p.add_argument('--normal-penalty',type=float,help='Numerical normal stiffness, N/mm³; requires a sensitivity study.')
     p.add_argument('--joint-size',type=float,help='Local root region target, mm.')
     p.add_argument('--far-scale',type=float,default=1.,help='Upper column and deep footing coarsening.')
+    p.add_argument('--solid-fillet-leg',type=float,help='Explicit equal-leg fillets for the synthetic welded case, mm')
+    p.add_argument('--fillet-size',type=float,help='Mesh target in and around explicit fillets, mm')
+    p.add_argument('--washer-side',type=float,help='Upper square washer side for the synthetic case, mm')
     p.add_argument('--executable')
     p.add_argument('--library-dir')
     p.add_argument('--timeout',type=int,default=300)
@@ -52,8 +55,14 @@ def main():
         import lro
         lro.__path__.insert(0,str(root/'base_plate_overlay/lro'))
         c,a=fixture(args.case,args.shear_path)
+        if (args.solid_fillet_leg is None) != (args.fillet_size is None):
+            p.error('Specify both --solid-fillet-leg and --fillet-size')
+        if args.solid_fillet_leg is not None:
+            c=replace(c,base=replace(c.base,rib_fillet_leg=args.solid_fillet_leg))
+        if args.washer_side is not None:
+            c=replace(c,base=replace(c.base,anchor_washer_side=args.washer_side))
         model=generate(c,a,args.output_dir,symmetry_y=True,mesh_factor=args.mesh_factor,
-                       joint_size=args.joint_size,far_scale=args.far_scale)
+                       joint_size=args.joint_size,far_scale=args.far_scale,fillet_size=args.fillet_size)
         from .deck import write
         write(model,args.output_dir,contact_method=args.contact_method,normal_penalty=args.normal_penalty)
         print(json.dumps({'stage':'mesh','nodes':len(model['nodes']),

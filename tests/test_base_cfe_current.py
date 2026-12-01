@@ -95,3 +95,28 @@ def test_pair_reader_requires_all_finite_final_pairs_once(tmp_path):
         p.write_text(malformed)
         with pytest.raises(ValueError):
             read_pairs(p,[pair])
+
+
+def test_global_solid_ribs_release_seats_and_preserve_real_hole(tmp_path):
+    pytest.importorskip('gmsh')
+    c,a=fixture('nmv','anchor_bearing')
+    welded=replace(c,base=replace(c.base,rib_fillet_leg=6.))
+    controls=dict(symmetry_y=True,mesh_factor=1.,joint_size=3.5,fillet_size=2.)
+    with pytest.raises(ValueError,match='washer intersects'):
+        generate(welded,a,tmp_path/'interference',**controls)
+    clear=replace(welded,base=replace(welded.base,anchor_washer_side=35.))
+    model=generate(clear,a,tmp_path/'clear',**controls)
+    assert c.base.anchor_washer_side==40.
+    assert model['solid_rib_fillets']['upper_washer_gap_mm']==pytest.approx(.25)
+    assert model['assembly']['plate_hole']==22.
+    seats=[p for p in model['contact_pairs'] if p['slave'].startswith(('NA','NM'))]
+    assert len(model['contact_pairs'])==19
+    assert {p['slave'] for p in seats}=={'NA1_PLATE','NA1_FLANGE1','NA2_PLATE','NA2_FLANGE2','NM2_PLATE','NM4_PLATE'}
+    for pair in seats:
+        slave,master=[model['faces'][pair[name]] for name in ('slave','master')]
+        assert len(slave)==len(master)>0
+        for left,right in zip(slave,master):
+            assert left!=right
+            assert [model['nodes'][n] for n in left]==[model['nodes'][n] for n in right]
+    assert sum(n.startswith('W_') for n in model['sets'])==6
+    write(model,tmp_path/'clear',contact_method='penalty',normal_penalty=1e6)
