@@ -74,6 +74,54 @@ class SectionField:
         self.stress = mu * (du + du.swapaxes(2, 3)) + lame * np.trace(
             du, axis1=2, axis2=3)[:, :, None, None] * np.eye(3)
 
+    def full_cut(self, axis, level, origin):
+        """Integrate an unbounded interior cut through many elements at once.
+
+        The sorted vertex levels determine the cyclic order of the intersection
+        polygon. A plane passing through any vertex uses the one-sided algorithm.
+        """
+        elements = np.flatnonzero((self.lo[:, axis] <= level + self.tol)
+                                  & (self.hi[:, axis] >= level - self.tol))
+        if not self.straight[elements].all():
+            return self.cut(axis, level, origin)
+        xyz = self.xyz[elements, :4]
+        coordinate = xyz[:, :, axis]
+        if np.any(np.abs(coordinate - level) <= self.tol[elements, None]):
+            return self.cut(axis, level, origin)
+        order = np.argsort(coordinate, axis=1)
+        row = np.arange(len(elements))[:, None]
+        xyz = xyz[row, order]
+        traction = self.stress[elements, :, :, axis][row, order]
+        count = (coordinate < level).sum(axis=1)
+        area, force, moment = 0., np.zeros(3), np.zeros(3)
+        # Edges of each polygon in perimeter order for sorted tetrahedron vertices.
+        rings = {1: ((0,1),(0,2),(0,3)), 2: ((0,2),(0,3),(1,3),(1,2)),
+                 3: ((0,3),(1,3),(2,3))}
+        for number, edges in rings.items():
+            selected = count == number
+            if not selected.any():
+                continue
+            corners, stress = xyz[selected], traction[selected]
+            start, end = np.array(edges).T
+            delta = corners[:,end] - corners[:,start]
+            ratio = ((level - corners[:,start,axis]) / delta[:,:,axis])[:,:,None]
+            polygon = corners[:,start] + ratio * delta
+            values = stress[:,start] + ratio * (stress[:,end] - stress[:,start])
+            for i in range(1, len(edges)-1):
+                positions = polygon[:,[0,i,i+1]] - origin
+                loads = values[:,[0,i,i+1]]
+                size = np.linalg.norm(np.cross(positions[:,1]-positions[:,0],
+                                               positions[:,2]-positions[:,0]), axis=1) / 2
+                load_sum = loads.sum(axis=1)
+                area += size.sum()
+                force += (size[:,None] * load_sum).sum(axis=0) / 3
+                # Exact integral of two linear fields using triangle barycentrics:
+                # mean(L_i L_j) is 1/6 on the diagonal and 1/12 off the diagonal.
+                product = (np.cross(positions.sum(axis=1), load_sum)
+                           + np.cross(positions, loads).sum(axis=1))
+                moment += (size[:,None] * product).sum(axis=0) / 12
+        return dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist())
+
     def cut(self, axis, level, origin, *, bounds=(), side='minus'):
         """Positive coordinate normal. bounds contains (axis, lower, upper)."""
         origin = np.asarray(origin, float)

@@ -38,7 +38,7 @@ def band_comparison(field, boundary_xyz, boundary_f, center, half_span, thicknes
     average = np.zeros(6)
     for a, b in zip(levels, levels[1:]):
         for q, w in zip(gauss, weights):
-            section = field.cut(0, (a + b + q * (b - a)) / 2, origin)
+            section = field.full_cut(0, (a + b + q * (b - a)) / 2, origin)
             if not np.isclose(section['area_mm2'], thickness * width, rtol=1e-7):
                 raise ValueError('The reference band must cross the full unperforated half plate')
             average += _vector(section) * w * (b - a) / (2 * (high - low))
@@ -62,7 +62,7 @@ def plate_window(field, axis, level, low, high, thickness):
     return dict(origin_mm=origin, normal_axis=axis, width_mm=width, limits=limits)
 
 
-def study(directory):
+def study(directory, *, rib_offsets=()):
     directory = Path(directory)
     run, model = verified_run(directory)
     c = model['input']['base']['connection']
@@ -99,6 +99,8 @@ def study(directory):
     result['fixture_sha256'] = sha256(json.dumps(physical_inputs,sort_keys=True,
         separators=(',',':'),allow_nan=False).encode()).hexdigest()
     result['convergence_percent'] = local['convergence_percent']
+    if 'local_mesh_control' in model:
+        result['local_mesh_control'] = model['local_mesh_control']
     for sign in (-1, 1):
         x = sign * p['d'] / 2
         segments = (0., c['stiffener_t'] / 2, p['bf'] / 2, half_width)
@@ -119,6 +121,21 @@ def study(directory):
         y = c['stiffener_t']/2
         key = f'y={y:g}, x=[{x0:g},{x1:g}]'
         result['plate_cuts'][key] = plate_window(plate, 1, y, x0, x1, thickness)
+
+    if rib_offsets:
+        # Trace the physical variation across the two web-rib edges. These
+        # neighboring cuts supplement the original 22 convergence quantities.
+        edge = c['stiffener_t'] / 2
+        result['rib_edge_offsets'] = {}
+        for offset in rib_offsets:
+            level = edge + offset
+            if not 0 < level < half_width:
+                raise ValueError('Offset outside the half plate')
+            wings = {}
+            for name, low, high in (('negative_x', -local['plate_length']/2, -x_flange),
+                                    ('positive_x', x_flange, local['plate_length']/2)):
+                wings[name] = plate_window(plate, 1, level, low, high, thickness)
+            result['rib_edge_offsets'][f'{offset:g}'] = wings
 
     # Cut the whole steel assembly just above the plate and again farther up.
     # Reassemble the geometry by component without double-counting their volumes.

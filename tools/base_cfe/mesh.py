@@ -104,7 +104,7 @@ class ContactAssembly(Assembly):
                     raise ValueError('Barra intercepta haste ou porca de nivelamento.')
 
 
-def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
+def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1.):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -114,6 +114,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
     import gmsh
     if isinstance(mesh_factor,bool) or not isinstance(mesh_factor,(int,float)) or not math.isfinite(mesh_factor) or mesh_factor<=0:
         raise ValueError('Fator de malha deve ser positivo e finito.')
+    if (not math.isfinite(far_scale) or far_scale < 1 or
+            (joint_size is None and far_scale != 1) or
+            (joint_size is not None and (not math.isfinite(joint_size) or joint_size <= 0))):
+        raise ValueError('Invalid local or far-field mesh controls.')
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
@@ -167,7 +171,8 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         box('FLANGE2',p.d/2-p.tf,-p.bf/2,c.tp,p.tf,p.bf,c.column_height)
         box('WEB',-p.d/2+p.tf,-p.tw/2,c.tp,p.d-2*p.tf,p.tw,c.column_height)
         from lro.base_stiffeners import ribs
-        for rib in ribs(c):
+        stiffeners = ribs(c)
+        for rib in stiffeners:
             # Extrude the confirmed five-sided outline through its thickness.
             vx,vy=-rib.uy,rib.ux
             points=[occ.addPoint(rib.x+u*rib.ux-vx*rib.thickness/2,
@@ -376,19 +381,42 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
         field_ids=[]
         for name,entities in groups.items():
             ff=gmsh.model.mesh.field.add('MathEval')
-            gmsh.model.mesh.field.setString(ff,'F',str(group_size[name]))
+            h = group_size[name]
+            expr = str(h)
+            if far_scale > 1 and name in ('FLANGE1','FLANGE2','WEB','FOOTING'):
+                # Preserve the original targets up to one section depth above
+                # the joint or to the elevation of the embedded anchor tips.
+                distance = (f'z-({c.tp+p.d})' if name != 'FOOTING' else
+                            f'({c.anchor_bottom_z})-z')
+                expr = f'Min({h*far_scale}, {h}+0.25*Max(0,{distance}))'
+            gmsh.model.mesh.field.setString(ff,'F',expr)
             rr=gmsh.model.mesh.field.add('Restrict')
             gmsh.model.mesh.field.setNumber(rr,'InField',ff)
             gmsh.model.mesh.field.setNumbers(rr,'VolumesList',[t for d,t in entities])
             gmsh.model.mesh.field.setNumbers(rr,'SurfacesList',list(surfaces(name)))
             field_ids.append(rr)
+        if joint_size is not None:
+            # Through-thickness influence regions at the flange and rib roots.
+            # A bounded region and a continuous ramp avoid refining entire bodies.
+            boxes = [(abs(p.d/2), c.B/2, p.tf/2, c.B/2)]
+            for rib in stiffeners:
+                x0,x1,y0,y1=rib.plan_box
+                boxes.append((abs((x0+x1)/2), abs((y0+y1)/2), (x1-x0)/2, (y1-y0)/2))
+            for x,y,hx,hy in sorted(set(boxes)):
+                ff=gmsh.model.mesh.field.add('MathEval')
+                dx=f'Max(0,Abs(Abs(x)-{x})-{hx})'
+                dy=f'Max(0,Abs(Abs(y)-{y})-{hy})'
+                dz=f'Max(0,Max(-z,z-{c.tp+c.tp/2}))'
+                expr=f'{joint_size}+0.28*Sqrt(({dx})^2+({dy})^2+({dz})^2)'
+                gmsh.model.mesh.field.setString(ff,'F',expr)
+                field_ids.append(ff)
         field=gmsh.model.mesh.field.add('Min')
         gmsh.model.mesh.field.setNumbers(field,'FieldsList',field_ids)
         gmsh.model.mesh.field.setAsBackgroundMesh(field)
         gmsh.option.setNumber('Mesh.MeshSizeFromPoints',0)
         gmsh.option.setNumber('Mesh.MeshSizeFromCurvature',12 if current else 0)
         gmsh.option.setNumber('Mesh.MeshSizeExtendFromBoundary',0)
-        gmsh.option.setNumber('Mesh.MeshSizeMax',max(group_size.values()))
+        gmsh.option.setNumber('Mesh.MeshSizeMax',max(group_size.values())*far_scale)
         if current:
             # Resolve concentric contact boundaries even in coarse diagnostics;
             # a coarse polygon must not intersect a neighbouring cylindrical face.
@@ -458,6 +486,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1.):
                'coarse_diagnostic_mesh':mesh_factor>1.,
                'gmsh_file_is_geometry_preview_only':True,
                'group_mesh_sizes':group_size}
+        if joint_size is not None:
+            model['local_mesh_control'] = dict(target_mm=joint_size, far_scale=far_scale,
+                growth_slope=.28, through_plate=True, reference_mesh_factor=mesh_factor,
+                far_growth_slope=.25, upper_limit_z_mm=c.tp+p.d, deep_limit_z_mm=c.anchor_bottom_z)
         if current:
             model['formulation']='frictionless_leveling_nut_contact_v1'
             model['contact_pairs']=[{'slave':s,'master':m,'initial_clearance':gap} for s,m,gap in pairs]

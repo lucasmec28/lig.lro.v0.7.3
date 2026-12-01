@@ -136,3 +136,17 @@ def test_partial_grout_contact_uses_reported_area_and_final_load(tmp_path):
     assert grout_contact(path)['mean_compression_MPa'] == 5.
     path.write_text(record(1,0,0))
     assert grout_contact(path)['mean_compression_MPa'] is None
+
+
+def test_batch_full_cut_matches_independent_triangle_quadrature():
+    # Skew the cells to exercise triangular and quadrilateral slices and the
+    # one-sided branch at a vertex. The quadratic field yields linear tractions.
+    xyz = cube() @ np.array([[1., .3, .1], [.4, 1., .2], [.15, -.15, 1.1]])
+    field = SectionField(xyz, patch(xyz), 100., .24)
+    origin = np.array([1., -.3, 1.3])
+    for axis in range(3):
+        for level in (.05, .37, .94, xyz[0, 2, axis]):
+            reference = field.cut(axis, level, origin)
+            batched = field.full_cut(axis, level, origin)
+            for name in ('area_mm2', 'force_N', 'moment_Nmm'):
+                assert batched[name] == pytest.approx(reference[name], abs=1e-10)

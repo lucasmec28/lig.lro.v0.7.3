@@ -38,6 +38,8 @@ def main():
     p.add_argument('--mesh-factor',type=float,required=True)
     p.add_argument('--contact-method',choices=['mortar','penalty'],required=True)
     p.add_argument('--normal-penalty',type=float,help='Numerical normal stiffness, N/mm³; requires a sensitivity study.')
+    p.add_argument('--joint-size',type=float,help='Local root region target, mm.')
+    p.add_argument('--far-scale',type=float,default=1.,help='Upper column and deep footing coarsening.')
     p.add_argument('--executable')
     p.add_argument('--library-dir')
     p.add_argument('--timeout',type=int,default=300)
@@ -50,7 +52,8 @@ def main():
         import lro
         lro.__path__.insert(0,str(root/'base_plate_overlay/lro'))
         c,a=fixture(args.case,args.shear_path)
-        model=generate(c,a,args.output_dir,symmetry_y=True,mesh_factor=args.mesh_factor)
+        model=generate(c,a,args.output_dir,symmetry_y=True,mesh_factor=args.mesh_factor,
+                       joint_size=args.joint_size,far_scale=args.far_scale)
         from .deck import write
         write(model,args.output_dir,contact_method=args.contact_method,normal_penalty=args.normal_penalty)
         print(json.dumps({'stage':'mesh','nodes':len(model['nodes']),
