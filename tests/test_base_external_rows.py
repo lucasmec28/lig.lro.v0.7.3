@@ -232,9 +232,12 @@ def test_four_lateral_full_penetration_joints_have_one_section_each():
     assert joint['type']=='CJP' and joint['section_area_mm2']==55*c.column.tf
     assert lateral_joint(replace(c,stiffener_detail='web')) is None
     assert lateral_joint(replace(c,rib_fillet_leg=12.))==joint
-    image=rib_detail(c,fmt='svg').decode()
+    image=rib_detail(replace(c,rib_fillet_leg=6.),fmt='svg').decode()
     for i in range(1,5):
         assert f'rib_cjp_NM{i}' in image
+        assert f'rib_detail_washer_A{i}' in image
+        for side in (-1,1):
+            assert f'rib_toe_NM{i}_{side}' in image
     for detail in (False,True):
         doc=Document(BytesIO(create_report(c,evaluate(c),detailed=detail)))
         assert LATERAL_JOINT in '\n'.join(doc.element.itertext())

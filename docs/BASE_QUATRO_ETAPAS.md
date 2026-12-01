@@ -4,9 +4,9 @@
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
-| 1. Esforços na placa e no chumbador | Em verificação | R06 terminou com oito gargantas estáveis e 15 de 22 momentos da placa dentro de 5% no último refinamento. A conferência independente do A4 e o refinamento localizado estão descritos abaixo. |
-| 2. Detalhamento construtivo | Definido para desenvolvimento | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
-| 3. Dimensionamento do conjunto | Em desenvolvimento | Há esforços nas seções de penetração total e por unidade de comprimento. A aprovação depende de esforços validados, da resistência dos componentes e da faixa de configurações coberta. |
+| 1. Esforços na placa e no chumbador | Em verificação | Oito gargantas em T estáveis. No primeiro refinamento local das onze faixas da placa, 11/11 momentos fletores e 5/11 torsores atenderam a 5%. O A4 tem conferências por integração de tensões e equilíbrio dos próprios recortes. |
+| 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
+| 3. Dimensionamento do conjunto | Em desenvolvimento | As juntas de penetração total têm esforços por milímetro e comparação com o equilíbrio da extremidade livre. A aprovação depende de esforços validados, da resistência dos componentes e da faixa de configurações coberta. |
 | 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê geometria e montagem de projeto. A publicação da ligação enrijecida depende das etapas resistentes. |
 
 ### 1 · Placa e A4
@@ -21,7 +21,36 @@ O equilíbrio do corpo superior do A4 usa os contatos da arruela superior e da h
 | B | 10.013,2 | 10.015,4 | 10.748,5 a 10.786,2 |
 | C | 9.997,4 | 9.999,9 | 10.827,5 a 10.847,9 |
 
-Na C, os módulos obtidos por equilíbrio diferem 0,026%. O maior resíduo de componente de momento é 3,84 N·mm. A quadratura varia menos de 0,2% no módulo da flexão. A diferença da ordem de 8% com a tensão local persiste. Ver [forças e momentos com sinal](BASE_A4_R07.json) e [R06](BASE_FILETES_GLOBAIS_R06.md).
+Na C, os módulos obtidos por equilíbrio diferem 0,026%. O maior resíduo de componente de momento é 3,84 N·mm. A quadratura varia menos de 0,2% no módulo da flexão. Na malha global C, a diferença com a integração direta da tensão é da ordem de 8%. Ver [forças e momentos com sinal](BASE_A4_R07.json) e [R06](BASE_FILETES_GLOBAIS_R06.md).
+
+#### Refinamento local da haste e da placa
+
+Os recortes recebem os deslocamentos quadráticos da malha global nas superfícies de corte. As faces livres, os contatos que abrem ou fecham e a simetria conservam suas condições físicas. O nível H0 utiliza os elementos do modelo original. H1 divide cada tetraedro em oito. No segundo nível focalizado, a faixa de interesse recebe nova subdivisão e as interfaces entre níveis transmitem deslocamentos quadráticos. A conferência das reações transfere as forças nodais dependentes para os respectivos nós independentes pelo princípio dos trabalhos virtuais.
+
+| Raio do recorte A4 (mm) | Refinamento | Momento pela tensão (kN·mm) | Pelo equilíbrio do próprio recorte (kN·mm) | Diferença |
+|---:|---|---:|---:|---:|
+| 17 | H0 | 10,849 | 9,998 | 7,84% |
+| 13 | H1 | 9,872 | 9,454 | 4,23% |
+| 17 | H1 | 9,939 | 9,514 | 4,27% |
+| 20 | H1 | 9,940 | 9,513 | 4,30% |
+| 13 | Segundo nível focalizado | 9,541 | 9,193 | 3,64% |
+
+Para o A4, o equilíbrio do próprio recorte inclui as reações da porção superior da haste no contorno artificial e o contato local com a placa. O refinamento altera a distribuição desse contato. No raio de 13 mm, a tensão integrada varia 3,35% entre H1 e o segundo nível focalizado. A diferença de 4,57% entre 9,541 e 9,997 kN·mm usa o equilíbrio **global** da malha C como referência. Esses controles descrevem o caso de ensaio.
+
+Os onze recortes H0 da placa reproduzem os dois limites das 22 grandezas globais com diferença máxima de 0,060%. Com margem de 5 mm, as seis variações de torção acima de 5% entre H0 e H1 foram:
+
+| Plano e trecho físico (mm) | Variação de Mnt |
+|---|---:|
+| x = −40, y de 0 a 6,25 | 13,81% |
+| x = +40, y de 0 a 6,25 | 17,94% |
+| x = +40, y de 6,25 a 30 | 5,65% |
+| x = +40, y de 30 a 70 | 75,30% |
+| y = 6,25, x de −90 a −40 | 20,16% |
+| y = 6,25, x de +40 a +90 | 20,48% |
+
+No primeiro trecho, a variação de Mnt cai para 6,61% no nível seguinte. No trecho x = +40 e y de 30 a 70 mm, a torção vai de 8,986 para 2,220 N·mm/mm, com flexão de aproximadamente −1.478 N·mm/mm. No mesmo H1, aproximar o contorno de 5 para 3 mm altera a torção para 1,333 N·mm/mm (39,97%). A comparação conserva o critério relativo também nas grandezas pequenas. Também repeti H1 com as condições de contorno da malha global B. Na faixa x = +40 e y de 30 a 70 mm, Mnt ficou em 1,732 N·mm/mm pela B e 2,220 N·mm/mm pela C, diferença de 21,99%. Na faixa x = −40 e y de 0 a 6,25 mm, a diferença foi 11,91%. Esses controles mostram que o refinamento apenas dentro do recorte não resolve a influência da solução global.
+
+O refinamento global a 0,85 mm foi interrompido pelo sistema antes de concluir um incremento aceito. Também foram interrompidos o H2 uniforme da haste de raio 13 mm e o segundo nível focalizado da faixa x = +40, y de 30 a 70, margem 3 mm. Nenhuma dessas três tentativas fornece esforços finais. Os valores acima provêm de soluções concluídas, com 100% do carregamento representado pelos deslocamentos de contorno. [Resultados dos submodelos, equilíbrio e identificação das malhas](BASE_SUBMODELOS_R07.json).
 
 ### 2 · Juntas e montagem
 
@@ -29,9 +58,32 @@ A decisão de projeto é penetração total na ligação coplanar de cada nervur
 
 O exemplo usa placa de 200 × 140 × 25 mm, quatro arruelas superiores de 40 × 40 × 8 mm e eixos em x = ±75 mm, y = ±40 mm. A folga mínima até o contorno da nervura com os filetes de 6 mm é 7,75 mm. Até as bordas da placa as folgas são 5 mm em x e 10 mm em y. A montagem foi malhada por inteiro com 193.901 nós, 115.603 elementos e 33 pares de contato. É um ensaio de geometria, distinto das malhas de comparação resistente da R06. Folgas de montagem e tolerâncias de fabricação são próprias de cada projeto. O aplicativo sinaliza sobreposição e permite ajustar as dimensões.
 
+![Planta e perfis da montagem de 200 × 140 mm, com arruelas, filetes e juntas de penetração total.](BASE_MONTAGEM_CJP_R07.svg)
+
 ### 3 · Esforços nas juntas de penetração total
 
 O ensaio R06 tem área geométrica de 400 mm² por junta, com 40 mm de altura e 10 mm de espessura comum. Foram integradas as trações dos elementos da mesa e da nervura com a mesma normal +y. As faixas físicas de 1 mm de altura recompõem as forças e os momentos do corte inteiro. Na NM4 da malha C, o último milímetro superior apresenta força normal de −1.183,8 N/mm pelo lado da nervura e −602,1 N/mm pelo lado da mesa. Há uma diferença local de recuperação na extremidade que impede usar essas leituras para aprovar a junta. A Tabela 9, nota d, da ABNT NBR 8800:2024 orienta a verificação por comprimento efetivo unitário quando as tensões são não uniformes. A análise em faixas oferece um diagnóstico da distribuição. [Resultados por lado e por faixa](BASE_CJP_R07.json).
+
+#### Equilíbrio do último milímetro superior
+
+Para conferir o esforço no trecho de 39 a 40 mm, isola-se a extremidade livre da nervura. Acima desse corte, as únicas faces que transmitem esforço são a seção horizontal da nervura e a junta com a mesa. As forças e os momentos são transportados ao mesmo ponto. Nos dois limites da seção horizontal, a área coberta no corpo da nervura é de 262,5 mm². A área correspondente na junta é de 10 mm².
+
+A discretização independente usa a geometria real do ensaio, inclusive a diferença de espessura entre nervura de 12,5 mm e mesa de 10 mm. A malha cresce até 2,5 mm longe da junta. No ensaio com alvo de 0,10 mm na faixa terminal, afastar o contorno de 10 para 14 mm altera o esforço normal por equilíbrio da NM4 de 1,395 para 1,415 kN/mm em compressão (1,39%). Os cortantes correspondentes são 1,139 e 1,145 kN/mm.
+
+Na tabela, o primeiro alvo é o da faixa superior de 1 mm. Quando há um segundo valor, ele se aplica às arestas livres da seção efetiva. Os esforços são por milímetro de solda, com a mesma convenção de sinais para os dois materiais e para o corpo livre.
+
+| Alvos de malha da NM4 (mm) | Normal, nervura (N/mm) | Normal, mesa (N/mm) | Normal, equilíbrio (N/mm) | Cisalhamento, nervura (N/mm) | Cisalhamento, mesa (N/mm) | Cisalhamento, equilíbrio (N/mm) |
+|---|---:|---:|---:|---:|---:|---:|
+| 0,200 | -1448,5 | -1117,9 | -1399,9 | 1171,6 | 802,3 | 1159,0 |
+| 0,100 | -1422,2 | -1196,5 | -1395,1 | 1142,5 | 891,5 | 1139,4 |
+| 0,065 | -1406,2 | -1230,9 | -1393,4 | 1129,1 | 933,2 | 1127,5 |
+| 0,200 / 0,040 | -1382,8 | -1231,5 | -1395,3 | 1170,1 | 957,4 | 1132,1 |
+| 0,200 / 0,025 | -1372,5 | -1250,9 | -1396,3 | 1162,7 | 990,9 | 1122,7 |
+| 0,200 / 0,012 | -1358,1 | -1275,4 | -1394,3 | 1152,9 | 1026,6 | 1122,2 |
+
+Na malha mais fina, a diferença entre nervura e mesa é 6,09% na força normal e 10,96% na cortante. A tentativa com 0,008 mm nas arestas e 0,10 mm na faixa foi interrompida pelo sistema antes do resultado final e foi excluída da série.
+
+A força normal tem sinal positivo à tração. O cisalhamento é a resultante das duas componentes tangentes à junta. A distribuição pela espessura e pelo comprimento permanece disponível para a verificação dos componentes. Estes resultados referem-se à faixa superior do ensaio sintético e mantêm a verificação resistente da ligação em aberto.
 
 ### 4 · Aplicativo e reprodução
 
@@ -44,3 +96,11 @@ python -m tools.base_cfe.current --project examples/base_W_CJP_montagem_R07.json
 ```
 
 Para uma saída global concluída da R06, as ferramentas `tools.base_cfe.anchor_free_body` e `tools.base_cfe.lateral_cjp` recebem o diretório da malha e `--output arquivo.json`.
+
+Para repetir os recortes a partir do diretório da malha global concluída C, indicar o mesmo executável CalculiX 2.24 e, se necessário, o diretório das bibliotecas com `--library-dir`. Os números de janela 0 a 10 seguem a ordem de `plate_windows` em `tools/base_cfe/section_study.py`.
+
+```sh
+python -m tools.base_cfe.section_patch C placa_faixa --window 5 --radius 5 --height 5 --level 1 --executable /caminho/ccx
+python -m tools.base_cfe.section_patch C haste_a4 --radius 13 --height 9 --level 2 --focused --executable /caminho/ccx
+python -m tools.base_cfe.cjp_tip C topo_nm4 --joint NM4 --margin 10 --target 0.2 --edge-target 0.012 --executable /caminho/ccx
+```

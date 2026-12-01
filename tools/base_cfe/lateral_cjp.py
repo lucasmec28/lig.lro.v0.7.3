@@ -11,6 +11,34 @@ from .plane_cuts import SectionField
 from .results import frd_nodal
 
 
+def upper_end(rib_field, flange_field, x, y, ztop, thickness, outward, band=1.0):
+    """Two direct traces and a free-body check of the complete unloaded rib tip.
+
+    All wrenches use the +y normal and the same reference point. The horizontal
+    cut carries traction on the lower face of the cap, whose outward normal is -z.
+    The joint face, as seen by the isolated rib, has outward normal -outward*y.
+    """
+    if outward not in (-1, 1) or min(band, thickness) <= 0:
+        raise ValueError("Invalid CJP cap orientation or size")
+    origin = [x, y, ztop-band/2]
+    bounds = [(0, x-thickness/2, x+thickness/2), (2, ztop-band, ztop)]
+    traces = {}
+    for name, field, side in (("rib", rib_field, outward), ("flange", flange_field, -outward)):
+        a = field.cut(1, y, origin, bounds=bounds, side="plus" if side > 0 else "minus")
+        if not math.isclose(a["area_mm2"], thickness*band, rel_tol=1e-7):
+            raise ValueError("Incomplete effective CJP tip")
+        traces[name] = {k: a[k] for k in ("force_N", "moment_Nmm", "area_mm2")}
+    cap = {}
+    for side in ("plus", "minus"):
+        a = rib_field.cut(2, ztop-band, origin, side=side)
+        if a["area_mm2"] <= 0 or (side == "minus" and not math.isclose(
+                a["area_mm2"], cap["plus"]["area_mm2"], rel_tol=1e-7)):
+            raise ValueError("Incomplete horizontal tip cut")
+        cap[side] = {k: (-outward*np.array(a[k])).tolist() for k in ("force_N", "moment_Nmm")}
+        cap[side]["area_mm2"] = a["area_mm2"]
+    return dict(origin_mm=origin, length_mm=band, traces=traces, horizontal_cut=cap)
+
+
 def section(field, side, x, y, bottom, height, thickness):
     """Integrate both the full interface and fixed 1 mm lengths in the +y convention."""
     origin = np.array([x, y, bottom+height/2])

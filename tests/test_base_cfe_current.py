@@ -136,3 +136,15 @@ def test_explicit_project_uses_actual_layout_hardware_and_shear_path():
         read_project(dict(packet,assembly={k:v for k,v in asdict(a).items() if k!='lower_nut_height'}))
     with pytest.raises(ValueError):
         read_project(dict(packet,nodes={}))
+
+def test_explicit_project_drawing_uses_the_same_dimensions_as_the_mesh():
+    import json
+    from pathlib import Path
+    from lro.base_stiffeners import closest_washer_to_weld
+    from lro.base_stiffeners_drawing import image_bytes
+    from tools.base_cfe.current import read_project
+    packet = Path(__file__).resolve().parents[1] / "examples/base_W_CJP_montagem_R07.json"
+    c, _ = read_project(json.loads(packet.read_text()))
+    assert closest_washer_to_weld(c)[0] == pytest.approx(7.75)
+    svg = image_bytes(c, "svg").decode()
+    assert all(label in svg for label in ("L = 200", "B = 140", "7,75 mm", "penetração total"))

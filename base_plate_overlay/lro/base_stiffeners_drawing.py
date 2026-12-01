@@ -4,7 +4,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon,Rectangle,Circle
-from .base_stiffeners import ribs,families,projection,outline,FAMILY_FIELDS,LAYOUTS,LATERAL_JOINT
+from .base_stiffeners import ribs,families,projection,outline,FAMILY_FIELDS,LAYOUTS,LATERAL_JOINT,closest_washer_to_weld
 from .drawing_annotations import dimension
 
 INK='#20354a'
@@ -20,6 +20,17 @@ def draw_plan(ax,c,rotated=False,labels=False):
         patch=Rectangle((y0,x0) if rotated else (x0,y0),y1-y0 if rotated else x1-x0,
                         x1-x0 if rotated else y1-y0,facecolor=COLORS[r.family],edgecolor=INK,lw=.8)
         patch.set_gid('rib_plan_'+r.id);ax.add_patch(patch)
+        if labels and c.rib_fillet_leg is not None and c.rib_fillet_leg > 0:
+            for side in (-1,1):
+                nx,ny=-r.uy*side,r.ux*side
+                a=(r.x+nx*r.thickness/2,r.y+ny*r.thickness/2)
+                b=(a[0]+r.ux*r.length,a[1]+r.uy*r.length)
+                leg=c.rib_fillet_leg
+                points=[a,b,(b[0]+nx*leg,b[1]+ny*leg),(a[0]+nx*leg,a[1]+ny*leg)]
+                if rotated:
+                    points=[(y,x) for x,y in points]
+                ax.add_patch(Polygon(points,closed=True,facecolor='#e3bd70',edgecolor='#81652f',
+                             linewidth=.6,gid=f'rib_toe_{r.id}_{side}'))
         if r.family == 'flange':
             half = min(r.thickness,c.column.tf)/2
             x,y = [r.x-half,r.x+half], [r.y,r.y]
@@ -29,10 +40,15 @@ def draw_plan(ax,c,rotated=False,labels=False):
             joint.set_gid('rib_cjp_'+r.id)
         if labels:
             x,y=r.tip
-            if rotated:x,y=y,x
-            ax.annotate(r.id,(x,y),xytext=(10*r.ux,10*r.uy),textcoords='offset points',
-                        fontsize=9,color=INK,ha='right' if r.ux<0 else 'left' if r.ux>0 else 'center',
-                        va='top' if r.uy<0 else 'bottom' if r.uy>0 else 'center')
+            if r.family == 'web' and not rotated:
+                y += r.thickness/2 + max(0.,c.rib_fillet_leg or 0.)
+                ax.annotate(r.id,(x,y),xytext=(-5*r.ux,3),textcoords='offset points',
+                            fontsize=9,color=INK,ha='left' if r.ux<0 else 'right',va='bottom')
+            else:
+                if rotated:x,y=y,x
+                ax.annotate(r.id,(x,y),xytext=(10*r.ux,10*r.uy),textcoords='offset points',
+                            fontsize=9,color=INK,ha='right' if r.ux<0 else 'left' if r.ux>0 else 'center',
+                            va='top' if r.uy<0 else 'bottom' if r.uy>0 else 'center')
 
 def draw_section(ax,c):
     seen=set()
@@ -56,7 +72,11 @@ def image_bytes(c,fmt='png'):
         plan.add_patch(Rectangle((-c.L/2,-c.B/2),c.L,c.B,fc='#eef3f6',ec=INK,lw=1.))
         for x in (-p.d/2,p.d/2-p.tf):plan.add_patch(Rectangle((x,-p.bf/2),p.tf,p.bf,fc='#b5c3cb',ec=INK,lw=.8))
         plan.add_patch(Rectangle((-p.d/2+p.tf,-p.tw/2),p.d-2*p.tf,p.tw,fc='#b5c3cb',ec=INK,lw=.8))
+        from .base_plate_details import fixed_base_washer_geometry
+        side=fixed_base_washer_geometry(c)['side']
         for i,(x,y) in enumerate(c.anchor_coordinates,1):
+            plan.add_patch(Rectangle((x-side/2,y-side/2),side,side,fc='white',ec='#536372',
+                                     lw=.85,ls='--',gid=f'rib_detail_washer_A{i}'))
             plan.add_patch(Circle((x,y),c.db/2,fc='white',ec=INK,lw=.9,gid=f'rib_detail_anchor_A{i}'))
         draw_plan(plan,c,labels=True)
         m=max(c.L,c.B)*.17
@@ -89,5 +109,11 @@ def image_bytes(c,fmt='png'):
             caption += f'\nJuntas em T das nervuras · dois filetes contínuos de perna {c.rib_fillet_leg:g} mm.'
         if 'flange' in families(c):
             caption += '\n' + LATERAL_JOINT
+        nearest = closest_washer_to_weld(c)
+        if nearest is not None:
+            gap,rib,anchor=nearest
+            caption += (
+                '\nArruelas tracejadas e filetes em ocre. Menor folga '
+                + f'{gap:.2f}'.replace('.',',') + f' mm ({rib} / A{anchor}).')
         fig.supxlabel(caption,fontsize=9,color=INK)
         out=BytesIO();fig.savefig(out,format=fmt,dpi=130,facecolor='white');plt.close(fig);return out.getvalue()

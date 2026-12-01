@@ -59,6 +59,11 @@ def fixed_base_washer_geometry(c):
     dormant native-washer inputs must not change that physical depiction.
     """
     from .base_plate import ANCHORS, DETAIL
+    from .base_local_geometry import LocalBase
+    if isinstance(c, LocalBase):
+        return dict(side=c.anchor_washer_side, thickness=c.anchor_washer_t,
+                    plate_hole=c.plate_hole, native=c.base.native_anchor_shear,
+                    direct=c.base.direct_anchor_shear)
     if not finite_real(c.db):
         raise ValueError('Diâmetro inválido para o detalhe da arruela.')
     if getattr(c,'direct_anchor_shear',False):

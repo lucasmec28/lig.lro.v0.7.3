@@ -1,0 +1,638 @@
+"""Nested C3D10 submodels of physical R06 sections, retaining physical contact pairs."""
+
+import argparse
+from collections import defaultdict
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+
+import numpy as np
+
+from .anchor_equilibrium import at_origin
+from .contact_actions import read_pairs
+from .deck import TET_FACES
+from .section_study import plate_windows, plate_window
+from .plane_cuts import SectionField
+from .forces import EDGES
+from .inspect_current import verified_run
+from .lateral_cjp import upper_end
+from .results import frd_nodal
+from .rod_cut import RodCut, shape
+
+CORNERS = np.eye(4)
+TETRA = np.vstack([CORNERS, [(CORNERS[a] + CORNERS[b]) / 2 for a, b in EDGES]])
+OCTANTS = (
+    (0, 4, 6, 7),
+    (4, 1, 5, 8),
+    (6, 5, 2, 9),
+    (7, 8, 9, 3),
+    (4, 9, 6, 7),
+    (4, 9, 7, 8),
+    (4, 9, 8, 5),
+    (4, 9, 5, 6),
+)
+FACE6 = [
+    (
+        *f,
+        *(
+            4 + next(i for i, e in enumerate(EDGES) if set(e) == {a, b})
+            for a, b in zip(f, (f[1], f[2], f[0]))
+        ),
+    )
+    for f in TET_FACES
+]
+GROUPS = ("A4", "A4_LOWER_NUT", "PLATE", "GROUT")
+
+
+def reference_children(level):
+    children = [CORNERS]
+    for _ in range(level):
+        finer = []
+        for verts in children:
+            for pattern in OCTANTS:
+                v = (TETRA @ verts)[list(pattern)]
+                if np.linalg.det(v[1:, 1:] - v[:1, 1:]) < 0:
+                    v = v[[0, 2, 1, 3]]
+                finer.append(v)
+        children = finer
+    return children
+
+
+def template(level, denom):
+    children = reference_children(level)
+    # Integer coefficients give identical keys from neighbouring curved C3D10
+    # elements. They also preserve distinct coincident nodes across contact.
+    points, locations, templates = {}, [], []
+    for v in children:
+        local = []
+        for bary in TETRA @ v:
+            key = tuple(bary)
+            if key not in points:
+                points[key] = len(locations)
+                locations.append(bary)
+            local.append(points[key])
+        faces = []
+        for cf, face in enumerate(TET_FACES):
+            missing = np.where(np.all(v[list(face)] == 0, axis=0))[0]
+            if len(missing):
+                pf = next(i for i, f in enumerate(TET_FACES) if missing[0] not in f)
+                faces.append((pf, cf))
+        templates.append((local, faces))
+    weights = shape(np.array(locations)[:, 1:])[0]
+    return weights, np.rint(denom * weights).astype(int), templates, np.array(locations)
+
+
+def transition_equations(transitions):
+    """Quadratic continuity on coarse/fine triangle interfaces in reference coordinates."""
+    equations = {}
+    for faces in transitions.values():
+        low, high = sorted(faces, key=lambda f: f[0])
+        coarse = low[1]
+        coarse_nodes = {n for tri, bary in coarse for n in tri}
+        fine = {
+            n: pt
+            for tri, bary in high[1]
+            for n, pt in zip(tri, bary)
+            if n not in coarse_nodes
+        }
+        for tri, bary in coarse:
+            c = bary[:3, :2]
+            for node, pos in list(fine.items()):
+                b1, b2 = np.linalg.solve((c[1:] - c[0]).T, pos[:2] - c[0])
+                b = np.array([1 - b1 - b2, b1, b2])
+                if b.min() < -1e-9:
+                    continue
+                weights = np.r_[b * (2 * b - 1), 4 * b * np.roll(b, -1)]
+                coeff = {n: float(w) for n, w in zip(tri, weights) if abs(w) > 1e-12}
+                if node in equations and equations[node] != coeff:
+                    raise ValueError(
+                        "Inconsistent constraint on a shared transition edge"
+                    )
+                equations[node] = coeff
+                del fine[node]
+        if fine:
+            raise ValueError("Hanging nodes outside the coarse trace")
+    if set(equations) & {q for masters in equations.values() for q in masters}:
+        raise ValueError("Chained hanging-node constraints")
+    return equations
+
+
+def patch_mesh(
+    model, disp, radius, height, level, window=None, focused=False, tip=None
+):
+    xyz = np.zeros((len(model["nodes"]) + 1, 3))
+    u = np.zeros_like(xyz)
+    for n, pt in model["nodes"].items():
+        xyz[int(n)] = pt
+        u[int(n)] = disp[int(n)]
+    anchor = next(a for a in model["preparation"]["anchors"] if a["id"] == "A4")
+    x, y = anchor["x"], anchor["y"]
+    names = GROUPS if window is None and tip is None else model["sets"]
+    groups = {
+        g: np.array([model["elements"][str(e)] for e in model["sets"][g]])
+        for g in names
+    }
+    tp = model["input"]["base"]["connection"]["tp"]
+    rows = []
+    selected_groups = []
+    outside = []
+    for group, conn in groups.items():
+        centers = xyz[conn[:, :4]].mean(axis=1)
+        if tip is not None:
+            x_tip, y_tip, top, extent = tip
+            # Both mating parts, including the complete free rib cap on the +y side.
+            use = (
+                (abs(centers[:, 0] - x_tip) < extent + radius)
+                & (centers[:, 1] > y_tip - radius)
+                & (abs(centers[:, 2] - top) < height)
+            )
+        elif window is None:
+            use = (np.hypot(centers[:, 0] - x, centers[:, 1] - y) < radius) & (
+                abs(centers[:, 2]) < height
+            )
+        else:
+            _, axis, level_mm, lo, hi = window
+            along = centers[:, 1 - axis]
+            use = (
+                (abs(centers[:, axis] - level_mm) < radius)
+                & (along > lo - radius)
+                & (along < hi + radius)
+                & (centers[:, 2] > -height)
+                & (centers[:, 2] < tp + height)
+            )
+        rows.extend(conn[use])
+        selected_groups.extend([group] * sum(use))
+        outside.append(conn[~use, :4])
+    cell_levels = [level] * len(rows)
+    if focused:
+        if level < 1:
+            raise ValueError("Focused subdivision needs at least one level")
+        for i, row in enumerate(rows):
+            vertices = xyz[row[:4]]
+            if tip is not None:
+                _, plane, top, _ = tip
+                near = (
+                    vertices[:, 1].min() <= plane + 2
+                    and vertices[:, 1].max() >= plane - 2
+                    and vertices[:, 2].min() <= top + 2
+                    and vertices[:, 2].max() >= top - 3
+                )
+            elif window is None:
+                near = (
+                    vertices[:, 2].min() <= 1.0
+                    and vertices[:, 2].max() >= -1.0
+                    and np.min(np.hypot(vertices[:, 0] - x, vertices[:, 1] - y))
+                    <= anchor["pitch_diameter"] / 2 + 2.0
+                )
+            else:
+                _, axis, cut, lo, hi = window
+                near = (
+                    vertices[:, axis].min() <= cut + 2.0
+                    and vertices[:, axis].max() >= cut - 2.0
+                    and vertices[:, 2].min() <= tp + 2.0
+                    and vertices[:, 2].max() >= tp - 2.0
+                )
+            if not near:
+                cell_levels[i] = level - 1
+    boundary = {}
+    transitions = {}
+    for i, row in enumerate(rows):
+        for face, ids in enumerate(TET_FACES):
+            key = tuple(sorted(row[list(ids)]))
+            if key in boundary:
+                other, of = boundary.pop(key)
+                if cell_levels[other] != cell_levels[i]:
+                    transitions[other, of] = key
+                    transitions[i, face] = key
+            else:
+                boundary[key] = (i, face)
+    outer_verts = {n for key in boundary for n in key}
+    artificial = set()
+    for conn in outside:
+        near = np.isin(conn, list(outer_verts)).sum(axis=1) >= 3
+        for row in conn[near]:
+            for f in TET_FACES:
+                key = tuple(sorted(row[list(f)]))
+                if key in boundary:
+                    artificial.add(boundary[key])
+    # Face geometry was imprinted onto both contact bodies before the parent
+    # nodes were separated. Pair the complete original triangle, never its centroid.
+    tagged = {}
+    active = []
+    for pair in model["contact_pairs"]:
+        names = (pair["slave"], pair["master"])
+        surfaces = []
+        for name in names:
+            face_map = {}
+            for tri in model["faces"][name]:
+                key = tuple(sorted(tri[:3]))
+                if key in boundary:
+                    coords = tuple(sorted(tuple(np.round(xyz[n], 8)) for n in tri[:3]))
+                    face_map[coords] = boundary[key]
+            surfaces.append(face_map)
+        common = surfaces[0].keys() & surfaces[1].keys()
+        if common:
+            active.append(names)
+        for name, side_map in zip(names, surfaces):
+            for geom, face in side_map.items():
+                if geom in common:
+                    tagged[face] = name
+                else:
+                    artificial.add(face)
+    # The patch must enclose the complete shank circumference in the cut plane.
+    # All exterior nodes of this buried region are contacts or artificial cuts.
+    if (
+        window is None
+        and tip is None
+        and set(boundary.values()) != artificial | tagged.keys()
+    ) or artificial & tagged.keys():
+        raise ValueError(
+            "Unclassified or ambiguous free surface in the interior A4 patch"
+        )
+    # Remaining original free surfaces carry no traction. Reflection is handled
+    # separately below. No global load, fixed support or bottom tie may be truncated.
+    for name in ("FIXED", "COLUMN_TOP", "A2_BOTTOM", "A4_BOTTOM"):
+        if any(
+            tuple(sorted(tri[:3])) in boundary for tri in model["faces"].get(name, [])
+        ):
+            raise ValueError(
+                "Loaded or supported parent boundary in the patch: " + name
+            )
+    denom = 2 ** (2 * (level + 1))
+    templates_by_level = {k: template(k, denom) for k in set(cell_levels)}
+    transition_geometry = defaultdict(list)
+    cache, coordinates, parent_u = {}, [np.zeros(3)], [np.zeros(3)]
+    cells, sets, facets, spc = [], defaultdict(list), defaultdict(list), set()
+    for i, (row, group) in enumerate(zip(rows, selected_groups)):
+        this_level = cell_levels[i]
+        weights, integers, templates, bary = templates_by_level[this_level]
+        trace = {}
+        mapped = []
+        for j, coefficients in enumerate(integers):
+            mask = coefficients != 0
+            key = tuple(sorted(zip(row[mask], coefficients[mask])))
+            if key not in cache:
+                cache[key] = len(coordinates)
+                coordinates.append(weights[j] @ xyz[row])
+                parent_u.append(weights[j] @ u[row])
+            mapped.append(cache[key])
+        for local, faces in templates:
+            ids = [mapped[j] for j in local]
+            cells.append(ids)
+            eid = len(cells)
+            sets[group].append(eid)
+            for pf, cf in faces:
+                if (i, pf) in transitions:
+                    key = transitions[i, pf]
+                    columns = [list(row[:4]).index(n) for n in key]
+                    ns = [ids[a] for a in FACE6[cf]]
+                    coords = bary[[local[a] for a in FACE6[cf]]][:, columns]
+                    trace.setdefault(key, []).append((ns, coords))
+                if (i, pf) in artificial:
+                    spc.update(ids[a] for a in FACE6[cf])
+                elif (i, pf) in tagged:
+                    facets[tagged[i, pf]].append((eid, cf + 1))
+        for key, data in trace.items():
+            transition_geometry[key].append((this_level, data))
+    equations = transition_equations(transition_geometry)
+    coordinates, parent_u = np.array(coordinates), np.array(parent_u)
+    for n, masters in equations.items():
+        ids = list(masters)
+        w = np.array(list(masters.values()))
+        if not np.allclose(
+            w @ coordinates[ids], coordinates[n], rtol=0, atol=1e-9
+        ) or not np.allclose(w @ parent_u[ids], parent_u[n], rtol=0, atol=1e-9):
+            raise ValueError(
+                "Incorrect quadratic geometry or displacement on a transition"
+            )
+    return (
+        coordinates,
+        parent_u,
+        np.array(cells),
+        sets,
+        facets,
+        sorted(spc),
+        active,
+        anchor,
+        equations,
+    )
+
+
+def condensed_reactions(nodal, equations, prescribed, symmetry):
+    """Transpose of the displacement interpolation, i.e. virtual-work transfer.
+
+    CCX writes element nodal forces before condensation. Hanging nodes whose
+    DOF already has a prescribed value have no equation for that DOF in the deck.
+    The other hanging DOFs contribute to their masters, including supported ones.
+    """
+    values = np.array(nodal, dtype=float, copy=True)
+    fixed = np.zeros_like(values, dtype=bool)
+    fixed[list(prescribed), :] = True
+    fixed[list(symmetry), 1] = True
+    for slave, masters in equations.items():
+        active = ~fixed[slave]
+        for master, weight in masters.items():
+            values[master, active] += weight * values[slave, active]
+        values[slave, active] = 0
+    return np.where(fixed, values, 0.0)
+
+
+def solve(
+    parent,
+    directory,
+    exe,
+    library,
+    radius,
+    height,
+    level,
+    window_id=None,
+    focused=False,
+    joint=None,
+    reuse=False,
+):
+    if (
+        level not in (range(4) if joint else range(3))
+        or (
+            joint is not None
+            and (
+                joint not in ("NM2", "NM4")
+                or window_id is not None
+                or not (4 <= radius <= 16 and 4 <= height <= 16)
+            )
+        )
+        or not np.isfinite([radius, height]).all()
+        or (
+            joint is None
+            and window_id is None
+            and not (12 <= radius <= 20 and 8 <= height <= 16)
+        )
+        or (
+            window_id is not None
+            and not (0 <= window_id < 11 and 2 <= radius <= 9 and 2 <= height <= 9)
+        )
+    ):
+        raise ValueError("Section or mesh parameters outside the R06 benchmark range")
+    run, m = verified_run(parent)
+    if (
+        m["assembly"]["shear_path"] != "anchor_bearing"
+        or not m.get("solid_rib_fillets")
+        or m["input"]["base"]["connection"]["tp"] != 25.0
+        or m["assembly"]["lower_nut_diameter"] != 30.0
+    ):
+        raise ValueError("This patch requires the R06 synthetic fixture")
+    c, local = m["input"]["base"]["connection"], m["input"]["local"]
+    window = None if window_id is None else list(plate_windows(c, local))[window_id]
+    tip = None
+    if joint:
+        column = c["column"]
+        flange = "FLANGE1" if joint == "NM2" else "FLANGE2"
+        x = (-1 if joint == "NM2" else 1) * (column["d"] - column["tf"]) / 2
+        y = column["bf"] / 2
+        tip = (
+            x,
+            y,
+            c["tp"] + c["flange_stiffener_height"],
+            max(column["tf"], c["flange_stiffener_t"]) / 2,
+        )
+    xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = patch_mesh(
+        m,
+        frd_nodal(parent / "base.frd", "DISP"),
+        radius,
+        height,
+        level,
+        window,
+        focused,
+        tip,
+    )
+    symmetry = (
+        set(np.flatnonzero(abs(xyz[:, 1]) < 1e-8)) - {0} - set(spc)
+        if m["symmetry_y"]
+        else set()
+    )
+    local = m["input"]["local"]
+    lines = ["*HEADING", "R06 physical section submodel", "*NODE"]
+    lines.extend(
+        f"{i},{p[0]:.14g},{p[1]:.14g},{p[2]:.14g}" for i, p in enumerate(xyz) if i
+    )
+    for group, ids in sets.items():
+        lines.append("*ELEMENT,TYPE=C3D10,ELSET=" + group)
+        lines.extend(str(i) + "," + ",".join(map(str, cells[i - 1])) for i in ids)
+        material = "grout" if group == "GROUT" else "steel"
+        lines.extend(
+            [
+                "*MATERIAL,NAME=M_" + group,
+                "*ELASTIC",
+                f"{local[material + '_E']},{local[material + '_nu']}",
+                "*SOLID SECTION,ELSET=" + group + ",MATERIAL=M_" + group,
+            ]
+        )
+    for name, faces in facets.items():
+        lines.append("*SURFACE,NAME=" + name)
+        lines.extend(f"{eid},S{f}" for eid, f in faces)
+    for i, (slave, master) in enumerate(pairs):
+        lines.extend(
+            [
+                f"*CONTACT PAIR,INTERACTION=PAIR{i},TYPE=SURFACE TO SURFACE",
+                slave + "," + master,
+                f"*SURFACE INTERACTION,NAME=PAIR{i}",
+                "*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR",
+                str(run["normal_penalty_N_per_mm3"]),
+            ]
+        )
+    prescribed = set(spc)
+    for node, masters in equations.items():
+        for dof in (1, 2, 3):
+            fixed = prescribed | symmetry if dof == 2 else prescribed
+            if node in fixed:
+                if not set(masters) <= fixed:
+                    raise ValueError(
+                        "Hanging boundary node has an unconstrained coarse trace"
+                    )
+                continue
+            data = [(node, dof, 1.0)] + [(n, dof, -w) for n, w in masters.items()]
+            lines.extend(["*EQUATION", str(len(data))])
+            for k in range(0, len(data), 4):
+                lines.append(
+                    ",".join(f"{n},{j},{w:.14g}" for n, j, w in data[k : k + 4])
+                )
+    lines.extend(["*STEP,NLGEOM=NO,INC=100", "*STATIC", "1.,1.,1e-6,1.", "*BOUNDARY"])
+    lines.extend(f"{n},2,2,0." for n in sorted(symmetry))
+    for n in spc:
+        lines.extend(
+            f"{n},{j},{j},{value:.13g}" for j, value in enumerate(global_u[n], 1)
+        )
+    lines.extend(["*NODE FILE,FREQUENCY=999", "U,RF"])
+    for slave, master in pairs:
+        lines.extend(
+            [f"*CONTACT PRINT,SLAVE={slave},MASTER={master},FREQUENCY=999", "CF"]
+        )
+    lines.append("*END STEP")
+    deck = directory / "patch.inp"
+    content = ("\n".join(lines) + "\n").encode()
+    if sha256(exe.read_bytes()).hexdigest() != run["executable_sha256"]:
+        raise ValueError("Use the parent solver executable")
+    if reuse:
+        saved = deck.read_bytes()
+        if (
+            window is None
+            and tip is None
+            and saved.startswith(b"*HEADING\nA4 local refinement\n")
+        ):
+            saved = saved.replace(
+                b"*HEADING\nA4 local refinement\n",
+                b"*HEADING\nR06 physical section submodel\n",
+                1,
+            )
+        if saved != content:
+            raise ValueError("Existing submodel has a different input deck")
+    else:
+        directory.mkdir(parents=True, exist_ok=False)
+        deck.write_bytes(content)
+        env = dict(os.environ, OMP_NUM_THREADS="2", CCX_NPROC_RESULTS="2")
+        if library:
+            env["LD_LIBRARY_PATH"] = str(library)
+        with (directory / "solver.log").open("w") as log:
+            subprocess.run(
+                [str(exe), "-i", "patch"],
+                cwd=directory,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
+                timeout=5400,
+                env=env,
+            )
+    solver_log = (directory / "solver.log").read_text()
+    if (
+        float((directory / "patch.sta").read_text().splitlines()[-1].split()[4]) != 1.0
+        or "*ERROR" in solver_log
+        or "Job finished" not in solver_log
+    ):
+        raise ValueError("Incomplete submodel solution")
+    nodal = frd_nodal(directory / "patch.frd", "DISP")
+    u = np.array([[0.0, 0.0, 0.0]] + [nodal[i] for i in range(1, len(xyz))])
+    if np.max(abs(u[spc] - global_u[spc])) > 2e-6:
+        raise ValueError("Mapped boundary values not recovered")
+    rf = frd_nodal(directory / "patch.frd", "FORC")
+    reactions = condensed_reactions(
+        [[0.0, 0.0, 0.0]] + [rf[i] for i in range(1, len(xyz))],
+        equations,
+        spc,
+        symmetry,
+    )
+    origin = (
+        [anchor["x"], anchor["y"], 1e-4] if window is None else [0.0, 0.0, c["tp"] / 2]
+    )
+    if tip is not None:
+        origin = [tip[0], tip[1], tip[2] - 0.5]
+    moments = np.cross(xyz - origin, reactions)
+    residuals = [
+        float(np.linalg.norm(v.sum(axis=0)) / np.linalg.norm(v, axis=1).sum())
+        for v in (reactions, moments)
+    ]
+    if not np.isfinite(residuals).all() or max(residuals) > 1e-4:
+        raise ValueError("Patch reactions do not equilibrate: " + str(residuals))
+    contacts = read_pairs(directory / "patch.dat", pairs)
+    rod_upper = None
+    if tip is not None:
+        fields = []
+        for group in (joint, flange):
+            ids = cells[np.array(sets[group]) - 1]
+            fields.append(
+                SectionField(xyz[ids], u[ids], local["steel_E"], local["steel_nu"])
+            )
+        cut = upper_end(
+            *fields, *tip[:3], min(column["tf"], c["flange_stiffener_t"]), 1
+        )
+    elif window is None:
+        ids = cells[np.array(sets["A4"]) - 1]
+        field = RodCut(xyz[ids], u[ids], origin, local["steel_E"], local["steel_nu"])
+        cut = field.integrate(anchor["pitch_diameter"] / 2, 48, 0.5)
+        # For the upper part of this truncated shank the only loads are the
+        # artificial boundary actions and the local shank/plate contact.
+        supports = np.intersect1d(np.unique(ids), spc)
+        if np.any(abs(xyz[supports, 2]) < 1e-4):
+            raise ValueError("A prescribed boundary intersects the A4 section")
+        supports = supports[xyz[supports, 2] > 0]
+        located, natural = field.locate(np.array([origin]))
+        if located[0] < 0:
+            raise ValueError("Missing A4 centre")
+        moved = (
+            np.array([*origin[:2], 0.0]) + shape(natural)[0][0] @ field.u[located[0]]
+        )
+        f = reactions[supports]
+        moments = np.cross((xyz + u)[supports] - moved, f).sum(axis=0)
+        wrench = np.r_[f.sum(axis=0), moments] + at_origin(
+            contacts["A4_PLATE_SHAFT", "PLATE_A4_HOLE"], moved
+        )
+        rod_upper = dict(
+            origin_mm=moved.tolist(),
+            force_N=wrench[:3].tolist(),
+            moment_Nmm=wrench[3:].tolist(),
+        )
+
+    else:
+        ids = cells[np.array(sets["PLATE"]) - 1]
+        field = SectionField(xyz[ids], u[ids], local["steel_E"], local["steel_nu"])
+        cut = plate_window(field, *window[1:], c["tp"])
+    return dict(
+        parent_mesh=run["model_sha256"],
+        parent_frd=run["output_sha256"]["frd"],
+        deck_sha256=sha256(deck.read_bytes()).hexdigest(),
+        solver_sha256=run["executable_sha256"],
+        frd_sha256=sha256((directory / "patch.frd").read_bytes()).hexdigest(),
+        cells=len(cells),
+        nodes=len(xyz) - 1,
+        boundary_nodes=len(spc),
+        radius_mm=radius,
+        vertical_margin_mm=height,
+        subdivisions=level,
+        focused=focused,
+        transition_nodes=len(equations),
+        window=window,
+        joint=joint,
+        reaction_residuals=residuals,
+        max_displacement_change_mm=float(np.max(np.linalg.norm(u - global_u, axis=1))),
+        contacts=[list(p) for p in pairs],
+        contact_forces={s + "/" + q: v.tolist() for (s, q), v in contacts.items()},
+        rod_upper_free_body=rod_upper,
+        cut=cut,
+        qualified_for_design=False,
+    )
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("parent", type=Path)
+    p.add_argument("directory", type=Path)
+    p.add_argument("--executable", type=Path, required=True)
+    p.add_argument("--library-dir", type=Path)
+    p.add_argument("--radius", type=float, required=True)
+    p.add_argument("--height", type=float, required=True)
+    p.add_argument("--level", type=int, required=True)
+    p.add_argument("--window", type=int)
+    p.add_argument("--joint", choices=("NM2", "NM4"))
+    p.add_argument("--focused", action="store_true")
+    p.add_argument(
+        "--reuse",
+        action="store_true",
+        help="Re-read a finished solve after verifying the exact deck",
+    )
+    a = p.parse_args()
+    output = solve(
+        a.parent,
+        a.directory,
+        a.executable,
+        a.library_dir,
+        a.radius,
+        a.height,
+        a.level,
+        a.window,
+        a.focused,
+        a.joint,
+        a.reuse,
+    )
+    (a.directory / "results.json").write_text(
+        json.dumps(output, indent=2, allow_nan=False) + "\n"
+    )
