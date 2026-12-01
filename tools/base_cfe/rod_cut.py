@@ -14,28 +14,20 @@ def shape(natural):
     return values, grads
 
 
-class RodCut:
-    """Horizontal cut of a solid shank, with its own analysis connectivity.
-
-    Quadratic Bernstein control points bound each physical element, including
-    curved faces. Natural coordinates are checked in the actual C3D10 map.
-    No cross-body nodal averaging or extrapolated boundary stress is used.
-    """
-    def __init__(self,coordinates,displacements,center,E,nu):
-        self.center=np.asarray(center,float)
+class SolidInterpolator:
+    """Point location in C3D10 solids using a quadratic Bernstein bounding box."""
+    def __init__(self,coordinates,displacements,low,high):
         corners=coordinates[:,:4,:]
         controls=2*coordinates[:,4:,:]-(corners[:,EDGE_I,:]+corners[:,EDGE_J,:])/2
         hull=np.concatenate((corners,controls),axis=1)
         lo=hull.min(axis=1)-1e-8
         hi=hull.max(axis=1)+1e-8
-        keep=(lo[:,2]<=self.center[2]) & (hi[:,2]>=self.center[2])
+        keep=np.all((lo<=high)&(hi>=low),axis=1)
         if not keep.any():
-            raise ValueError('No shank elements at requested elevation.')
+            raise ValueError('No solid elements in requested bounding box')
         self.lo,self.hi=lo[keep],hi[keep]
         self.xyz,self.u=coordinates[keep],displacements[keep]
         self.corner_inverse=np.linalg.inv((self.xyz[:,1:4]-self.xyz[:,:1]).transpose(0,2,1))
-        self.mu=E/(2*(1+nu))
-        self.lame=E*nu/((1+nu)*(1-2*nu))
 
     def locate(self,points):
         candidates=np.all((points[:,None,:]>=self.lo)&(points[:,None,:]<=self.hi),axis=2)
@@ -60,6 +52,15 @@ class RodCut:
         ids[idx[valid]]=el[valid]
         local[idx[valid]]=natural[valid]
         return ids,local
+
+class RodCut(SolidInterpolator):
+    """Horizontal cut of a solid shank with its own analysis connectivity."""
+    def __init__(self,coordinates,displacements,center,E,nu):
+        self.center=np.asarray(center,float)
+        z=self.center[2]
+        super().__init__(coordinates,displacements,[-np.inf,-np.inf,z],[np.inf,np.inf,z])
+        self.mu=E/(2*(1+nu))
+        self.lame=E*nu/((1+nu)*(1-2*nu))
 
     def integrate(self,radius,order,phase=.5):
         if not math.isfinite(radius) or radius<=0 or order<2 or not 0<=phase<1:

@@ -20,6 +20,8 @@ from .inspect_current import verified_run
 from .lateral_cjp import upper_end
 from .results import frd_nodal
 from .rod_cut import RodCut, shape
+from .boundary_transfer import boundary_values, cylinder_faces
+from .grade_root import grade_root
 
 CORNERS = np.eye(4)
 TETRA = np.vstack([CORNERS, [(CORNERS[a] + CORNERS[b]) / 2 for a, b in EDGES]])
@@ -84,7 +86,34 @@ def template(level, denom):
     return weights, np.rint(denom * weights).astype(int), templates, np.array(locations)
 
 
-def transition_equations(transitions):
+def flatten_constraints(equations):
+    """Substitute dependent quadratic trace DOFs into the coarsest trace."""
+    completed = {}
+
+    def expand(n, active):
+        if n in active:
+            raise ValueError("Cyclic hanging-node constraint")
+        if n in completed:
+            return completed[n]
+        coefficients = defaultdict(float)
+        for master, weight in equations[n].items():
+            if master in equations:
+                for free, factor in expand(master, active | {n}).items():
+                    coefficients[free] += weight * factor
+            else:
+                coefficients[master] += weight
+        terms = {master: w for master, w in coefficients.items() if abs(w) > 1e-14}
+        if not np.isclose(sum(terms.values()), 1.0, rtol=0, atol=1e-12):
+            raise ValueError("Hanging-node trace lost its partition of unity")
+        completed[n] = terms
+        return terms
+
+    for node in equations:
+        expand(node, set())
+    return completed
+
+
+def transition_equations(transitions, *, nested=False):
     """Quadratic continuity on coarse/fine triangle interfaces in reference coordinates."""
     equations = {}
     for faces in transitions.values():
@@ -115,12 +144,24 @@ def transition_equations(transitions):
         if fine:
             raise ValueError("Hanging nodes outside the coarse trace")
     if set(equations) & {q for masters in equations.values() for q in masters}:
+        if nested:
+            return flatten_constraints(equations)
         raise ValueError("Chained hanging-node constraints")
     return equations
 
 
 def patch_mesh(
-    model, disp, radius, height, level, window=None, focused=False, tip=None
+    model,
+    disp,
+    radius,
+    height,
+    level,
+    window=None,
+    focused=False,
+    tip=None,
+    radial_nodes=None,
+    capture_cut=False,
+    root_pass=False,
 ):
     xyz = np.zeros((len(model["nodes"]) + 1, 3))
     u = np.zeros_like(xyz)
@@ -140,7 +181,9 @@ def patch_mesh(
     outside = []
     for group, conn in groups.items():
         centers = xyz[conn[:, :4]].mean(axis=1)
-        if tip is not None:
+        if root_pass:
+            use = np.ones(len(conn), dtype=bool)
+        elif tip is not None:
             x_tip, y_tip, top, extent = tip
             # Both mating parts, including the complete free rib cap on the +y side.
             use = (
@@ -166,7 +209,23 @@ def patch_mesh(
         selected_groups.extend([group] * sum(use))
         outside.append(conn[~use, :4])
     cell_levels = [level] * len(rows)
-    if focused:
+    if root_pass:
+        # The starting mesh is uniformly subdivided once. Subdivide its cells
+        # again only in successive bands around the actual welded/contact line.
+        v = xyz[np.asarray(rows)[:, :4]]
+        lower, upper = v.min(axis=1), v.max(axis=1)
+        axis, cut = window[1:3]
+        levels = np.zeros(len(rows), dtype=int)
+        for refine, band in enumerate((2.0, 0.45)[:level], 1):
+            active = (
+                (lower[:, axis] <= cut + band)
+                & (upper[:, axis] >= cut - band)
+                & (lower[:, 2] <= tp + band)
+                & (upper[:, 2] >= tp - band)
+            )
+            levels[active] = refine
+        cell_levels = levels.tolist()
+    elif focused:
         if level < 1:
             raise ValueError("Focused subdivision needs at least one level")
         for i, row in enumerate(rows):
@@ -241,6 +300,9 @@ def patch_mesh(
                     tagged[face] = name
                 else:
                     artificial.add(face)
+    if root_pass:
+        for tri in model["faces"]["INHERITED_CUT"]:
+            artificial.add(boundary[tuple(sorted(tri[:3]))])
     # The patch must enclose the complete shank circumference in the cut plane.
     # All exterior nodes of this buried region are contacts or artificial cuts.
     if (
@@ -265,7 +327,22 @@ def patch_mesh(
     transition_geometry = defaultdict(list)
     cache, coordinates, parent_u = {}, [np.zeros(3)], [np.zeros(3)]
     cells, sets, facets, spc = [], defaultdict(list), defaultdict(list), set()
+    cylinder_lookup = {}
+    if radial_nodes is not None:
+        for group in GROUPS:
+            cylinder_lookup[group] = {
+                tuple(sorted(tri[:3])): radius
+                for radius, tris in cylinder_faces(model, group).items()
+                for tri in tris
+            }
+            radial_nodes[group] = {}
     for i, (row, group) in enumerate(zip(rows, selected_groups)):
+        cylinders = {}
+        if radial_nodes is not None:
+            for pf, face in enumerate(TET_FACES):
+                radius = cylinder_lookup[group].get(tuple(sorted(row[list(face)])))
+                if radius is not None:
+                    cylinders[pf] = radius
         this_level = cell_levels[i]
         weights, integers, templates, bary = templates_by_level[this_level]
         trace = {}
@@ -284,6 +361,9 @@ def patch_mesh(
             eid = len(cells)
             sets[group].append(eid)
             for pf, cf in faces:
+                if pf in cylinders:
+                    for n in FACE6[cf]:
+                        radial_nodes[group][ids[n]] = cylinders[pf]
                 if (i, pf) in transitions:
                     key = transitions[i, pf]
                     columns = [list(row[:4]).index(n) for n in key]
@@ -292,11 +372,13 @@ def patch_mesh(
                     trace.setdefault(key, []).append((ns, coords))
                 if (i, pf) in artificial:
                     spc.update(ids[a] for a in FACE6[cf])
+                    if capture_cut:
+                        facets["INHERITED_CUT"].append((eid, cf + 1))
                 elif (i, pf) in tagged:
                     facets[tagged[i, pf]].append((eid, cf + 1))
         for key, data in trace.items():
             transition_geometry[key].append((this_level, data))
-    equations = transition_equations(transition_geometry)
+    equations = transition_equations(transition_geometry, nested=root_pass)
     coordinates, parent_u = np.array(coordinates), np.array(parent_u)
     for n, masters in equations.items():
         ids = list(masters)
@@ -318,6 +400,25 @@ def patch_mesh(
         anchor,
         equations,
     )
+
+
+def fine_root_mesh(model, disp, radius, height, level, window):
+    """Keep the original physical domain and re-refine the uniformly divided mesh."""
+    xyz, u, cells, groups, faces, _, pairs, _, _ = patch_mesh(
+        model, disp, radius, height, 1, window, capture_cut=True
+    )
+    inherited = dict(
+        model,
+        nodes={str(i): p for i, p in enumerate(xyz) if i},
+        elements={str(i): c for i, c in enumerate(cells, 1)},
+        sets=groups,
+        contact_pairs=[dict(slave=s, master=m) for s, m in pairs],
+        faces={
+            name: [cells[e - 1, FACE6[f - 1]] for e, f in facets]
+            for name, facets in faces.items()
+        },
+    )
+    return patch_mesh(inherited, u, radius, height, level, window, root_pass=True)
 
 
 def condensed_reactions(nodal, equations, prescribed, symmetry):
@@ -351,6 +452,10 @@ def solve(
     focused=False,
     joint=None,
     reuse=False,
+    boundary_parent=None,
+    linear_solver="SPOOLES",
+    root_grading=0.0,
+    fine_root=False,
 ):
     if (
         level not in (range(4) if joint else range(3))
@@ -396,16 +501,73 @@ def solve(
             c["tp"] + c["flange_stiffener_height"],
             max(column["tf"], c["flange_stiffener_t"]) / 2,
         )
-    xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = patch_mesh(
-        m,
-        frd_nodal(parent / "base.frd", "DISP"),
-        radius,
-        height,
-        level,
-        window,
-        focused,
-        tip,
+    radial_nodes = (
+        {} if boundary_parent is not None and window is None and tip is None else None
     )
+    parent_disp = frd_nodal(parent / "base.frd", "DISP")
+    if fine_root:
+        if (
+            window_id not in (9, 10)
+            or level not in (1, 2)
+            or focused
+            or root_grading
+            or boundary_parent
+        ):
+            raise ValueError(
+                "Fine root study needs the unchanged parent C contour and a web-rib window"
+            )
+        mesh = fine_root_mesh(m, parent_disp, radius, height, level, window)
+    else:
+        mesh = patch_mesh(
+            m, parent_disp, radius, height, level, window, focused, tip, radial_nodes
+        )
+    xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = mesh
+    grading = None
+    if root_grading:
+        if window_id not in (9, 10):
+            raise ValueError("Root grading requires one of the two web-rib windows")
+        xyz, grading = grade_root(
+            xyz, cells, sets, spc, equations, window, root_grading
+        )
+    source_run = run
+    imposed = global_u.copy()
+    mapping = {}
+    if boundary_parent is not None:
+        source_run, source_model = verified_run(boundary_parent)
+        for key in ("leg_mm", "upper_washer_gap_mm"):
+            if m["solid_rib_fillets"][key] != source_model["solid_rib_fillets"][key]:
+                raise ValueError("Different physical weld or washer gap: " + key)
+        for key in (
+            "input",
+            "assembly",
+            "contact_pairs",
+            "symmetry_y",
+            "formulation",
+            "idealizations",
+        ):
+            if m[key] != source_model[key]:
+                raise ValueError(
+                    "Different physical problem in boundary parent: " + key
+                )
+        for key in ("contact_method", "normal_penalty_N_per_mm3", "executable_sha256"):
+            if run[key] != source_run[key]:
+                raise ValueError("Incompatible parent analysis: " + key)
+        other_u = frd_nodal(boundary_parent / "base.frd", "DISP")
+        imposed[spc], mapping = boundary_values(
+            source_model, other_u, xyz, cells, sets, spc, radial_nodes
+        )
+        # Trace DOFs on a coarse/fine intersection use the same quadratic
+        # interpolation as the interior MPC, also when the source mesh differs.
+        fixed_nodes = set(spc)
+        changes = []
+        for node, masters in equations.items():
+            if node in fixed_nodes:
+                if not masters.keys() <= fixed_nodes:
+                    raise ValueError("Incomplete prescribed coarse trace")
+                new_value = sum(weight * imposed[n] for n, weight in masters.items())
+                changes.append(float(np.linalg.norm(imposed[node] - new_value)))
+                imposed[node] = new_value
+        mapping["max_constraint_projection_mm"] = max(changes, default=0.0)
     symmetry = (
         set(np.flatnonzero(abs(xyz[:, 1]) < 1e-8)) - {0} - set(spc)
         if m["symmetry_y"]
@@ -457,11 +619,16 @@ def solve(
                 lines.append(
                     ",".join(f"{n},{j},{w:.14g}" for n, j, w in data[k : k + 4])
                 )
-    lines.extend(["*STEP,NLGEOM=NO,INC=100", "*STATIC", "1.,1.,1e-6,1.", "*BOUNDARY"])
+    if linear_solver not in ("SPOOLES", "ITERATIVE CHOLESKY"):
+        raise ValueError("Unknown patch solver")
+    static = (
+        "*STATIC" if linear_solver == "SPOOLES" else "*STATIC,SOLVER=" + linear_solver
+    )
+    lines.extend(["*STEP,NLGEOM=NO,INC=100", static, "1.,1.,1e-6,1.", "*BOUNDARY"])
     lines.extend(f"{n},2,2,0." for n in sorted(symmetry))
     for n in spc:
         lines.extend(
-            f"{n},{j},{j},{value:.13g}" for j, value in enumerate(global_u[n], 1)
+            f"{n},{j},{j},{value:.13g}" for j, value in enumerate(imposed[n], 1)
         )
     lines.extend(["*NODE FILE,FREQUENCY=999", "U,RF"])
     for slave, master in pairs:
@@ -512,7 +679,7 @@ def solve(
         raise ValueError("Incomplete submodel solution")
     nodal = frd_nodal(directory / "patch.frd", "DISP")
     u = np.array([[0.0, 0.0, 0.0]] + [nodal[i] for i in range(1, len(xyz))])
-    if np.max(abs(u[spc] - global_u[spc])) > 2e-6:
+    if np.max(abs(u[spc] - imposed[spc])) > 2e-6:
         raise ValueError("Mapped boundary values not recovered")
     rf = frd_nodal(directory / "patch.frd", "FORC")
     reactions = condensed_reactions(
@@ -579,7 +746,20 @@ def solve(
     return dict(
         parent_mesh=run["model_sha256"],
         parent_frd=run["output_sha256"]["frd"],
+        boundary_source_mesh=source_run["model_sha256"],
+        boundary_source_frd=source_run["output_sha256"]["frd"],
+        mapping=mapping,
+        # Only imposed DOF values can differ between runs with the same signature.
+        topology_sha256=sha256(
+            content.split(b"*BOUNDARY\n")[0]
+            + " ".join(map(str, spc)).encode()
+            + b"|"
+            + " ".join(map(str, sorted(symmetry))).encode()
+        ).hexdigest(),
         deck_sha256=sha256(deck.read_bytes()).hexdigest(),
+        linear_solver=linear_solver,
+        root_grading=grading,
+        refinement_bands_mm=[2.0, 0.45][:level] if fine_root else None,
         solver_sha256=run["executable_sha256"],
         frd_sha256=sha256((directory / "patch.frd").read_bytes()).hexdigest(),
         cells=len(cells),
@@ -611,6 +791,16 @@ if __name__ == "__main__":
     p.add_argument("--radius", type=float, required=True)
     p.add_argument("--height", type=float, required=True)
     p.add_argument("--level", type=int, required=True)
+    p.add_argument(
+        "--boundary-parent",
+        type=Path,
+        help="Independent global solution for the same physical fixture",
+    )
+    p.add_argument(
+        "--linear-solver", choices=("SPOOLES", "ITERATIVE CHOLESKY"), default="SPOOLES"
+    )
+    p.add_argument("--fine-root", action="store_true")
+    p.add_argument("--root-grading", type=float, default=0.0)
     p.add_argument("--window", type=int)
     p.add_argument("--joint", choices=("NM2", "NM4"))
     p.add_argument("--focused", action="store_true")
@@ -632,6 +822,10 @@ if __name__ == "__main__":
         a.focused,
         a.joint,
         a.reuse,
+        a.boundary_parent,
+        a.linear_solver,
+        a.root_grading,
+        a.fine_root,
     )
     (a.directory / "results.json").write_text(
         json.dumps(output, indent=2, allow_nan=False) + "\n"
