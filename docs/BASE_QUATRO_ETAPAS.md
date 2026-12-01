@@ -52,6 +52,12 @@ No primeiro trecho, a variação de Mnt cai para 6,61% no nível seguinte. No tr
 
 O refinamento global a 0,85 mm foi interrompido pelo sistema antes de concluir um incremento aceito. Também foram interrompidos o H2 uniforme da haste de raio 13 mm e o segundo nível focalizado da faixa x = +40, y de 30 a 70, margem 3 mm. Nenhuma dessas três tentativas fornece esforços finais. Os valores acima provêm de soluções concluídas, com 100% do carregamento representado pelos deslocamentos de contorno. [Resultados dos submodelos, equilíbrio e identificação das malhas](BASE_SUBMODELOS_R07.json).
 
+#### Diagnóstico dos momentos torsores e fechamento da etapa 1
+
+Reintegrei o corte x = +40, y de 30 a 70 mm em oito subfaixas de 5 mm da placa de 25 mm. A média ponderada recuperou a integral original em H0 e H1. Em H1, as médias locais de Mnt, em N·mm/mm, são −194,7, −57,2, +14,9, +44,3, +47,1, +43,0, +52,5 e +67,9. As parcelas de sinais opostos dão média de +2,220. Na faixa y = 6,25, x de +40 a +90 mm, as dez subfaixas têm sinal positivo nas duas malhas. Ali Mnt passou de +146,30 para +183,98 N·mm/mm. A variação da tensão tangencial de flexão linearizada na fibra extrema, calculada como 6 ΔMnt/t², foi de 0,362 MPa nessa faixa. A relação expressa apenas a contribuição do momento torsor daquele corte. A utilização da placa requer o estado de esforços completo e sua resistência.
+
+O próximo ensaio deve comparar as condições de contorno de duas malhas globais **na mesma malha local**, com as mesmas faixas, contatos e carregamento. Os recortes H1 herdados de B e C também mudavam a discretização interna. Conferir os perfis de tensão no contorno entre os dois modelos e a sensibilidade ao afastá-lo. Nas regiões de transferência, refinar através da espessura da placa e nas transições de contato. Usar elementos maiores nos trechos uniformes. Conferir forças de contato, reações e os balanços por corpo livre, incluindo as ações das faces laterais ao isolar uma faixa. A verificação da haste A4 usa a mesma seção e o mesmo ponto de redução de momentos em cada comparação. O critério vigente permanece 5% por grandeza e por lado nos cortes físicos. Uma tolerância absoluta para uma resultante próxima de zero exige critério prévio, justificativa resistente e concordância do projetista. [Ansys Mechanical APDL, verificação dos contornos de submodelos, item 7.2.5](https://ansyshelp.ansys.com/public/Views/Secured/corp/v252/en/ans_adv/Hlp_G_ADV4_2.html).
+
 ### 2 · Juntas e montagem
 
 A decisão de projeto é penetração total na ligação coplanar de cada nervura lateral com a mesa. A seção geométrica comum tem altura da nervura e espessura igual à menor das duas peças centradas. Cada lado da junta fornece uma leitura da mesma seção. A perna escolhida pelo usuário dimensiona geometricamente os filetes das juntas em T. A escolha de penetração total não define ângulo de chanfro, cobre-junta ou procedimento de execução.
@@ -84,6 +90,18 @@ Na tabela, o primeiro alvo é o da faixa superior de 1 mm. Quando há um segundo
 Na malha mais fina, a diferença entre nervura e mesa é 6,09% na força normal e 10,96% na cortante. A tentativa com 0,008 mm nas arestas e 0,10 mm na faixa foi interrompida pelo sistema antes do resultado final e foi excluída da série.
 
 A força normal tem sinal positivo à tração. O cisalhamento é a resultante das duas componentes tangentes à junta. A distribuição pela espessura e pelo comprimento permanece disponível para a verificação dos componentes. Estes resultados referem-se à faixa superior do ensaio sintético e mantêm a verificação resistente da ligação em aberto.
+
+#### Pico de tensão no canto superior da junta NM4
+
+Nas três malhas com alvo de 0,20 mm na faixa terminal, recuperei a tensão equivalente de von Mises a partir do campo elástico C3D10. A busca pelo máximo nos quatro pontos de Gauss de cada tetraedro usou a mesma região nas três malhas, x de 29,95 a 40,05 mm, y de 29,5 a 30,5 mm e z de 64,5 a 65,5 mm. O ponto de comparação fica a 1 mm do canto (40, 30, 65) na direção (−1, −1, −1)/√3, dentro da mesa. As coordenadas são do modelo global, em milímetros. Os arquivos de entrada e deslocamentos foram conferidos pelas assinaturas dos ensaios concluídos.
+
+| Alvo na aresta (mm) | Pico elástico de von Mises na região (MPa) | Von Mises no ponto fixo na mesa (MPa) |
+|---:|---:|---:|
+| 0,040 | 3.768 | 162,2 |
+| 0,025 | 5.342 | 165,6 |
+| 0,012 | 8.946 | 160,9 |
+
+O máximo se aproxima do mesmo canto de espessuras desiguais enquanto cresce com o refinamento. O ponto a 1 mm mantém valores próximos. Esse comportamento é compatível com singularidade do canto idealizado. A ligação transmite esforços finitos e a comparação das resultantes do último milímetro segue registrada acima. [Ansys Knowledge, singularidades de tensão e convergência](https://innovationspace.ansys.com/knowledge/forums/topic/in-a-structural-finite-element-model-why-doesnt-the-calculated-maximum-stress-always-converge-with-mesh-refinement-is-it-caused-by-a-stress-singularity-if-so-how-do-i-minimize-the-singula/).
 
 ### 4 · Aplicativo e reprodução
 
