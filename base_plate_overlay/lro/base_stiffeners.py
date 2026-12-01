@@ -26,7 +26,10 @@ def families(c):
 def signature(c):
     """Only active dimensions; no invalidation by hidden, inactive UI drafts."""
     if c.stiffener_detail not in NEW_LAYOUTS:return None
-    return {'layout':c.stiffener_detail,**{f:getattr(c,f) for k in families(c) for f in FAMILY_FIELDS[k]}}
+    data = {'layout':c.stiffener_detail,**{f:getattr(c,f) for k in families(c) for f in FAMILY_FIELDS[k]}}
+    if c.rib_fillet_leg is not None:
+        data['rib_fillet_leg'] = c.rib_fillet_leg
+    return data
 
 def suggested_thickness(member_thickness):
     from .base_plate import STOCK
@@ -129,6 +132,18 @@ def input_rows(c):
         label='alma' if family=='web' else 'mesa';n=2 if family=='web' else 4
         rows.append((f'Enrijecedores de {label}',f'{n} peças; t={display_format(t,"g")}; h={display_format(h,"g")}; b={display_format(b,"g")}; p={display_format(f,"g")} mm',
                      'b até a borda; p no topo e na ponta.'))
+    if families(c):
+        from .base_plate_details import fillet_dimensions
+        dims = ""
+        if c.rib_fillet_leg is not None and finite_real(c.rib_fillet_leg) and c.rib_fillet_leg > 0:
+            throat = fillet_dimensions(c.rib_fillet_leg, "leg")["throat"]
+            dims = f"perna z={display_format(c.rib_fillet_leg,'g')} mm, garganta a={display_format(throat,'.2f')} mm"
+        note = "Um cordão de cada lado da nervura nas juntas em T com a placa"
+        if "web" in families(c):
+            note += " e entre a nervura central e a mesa da coluna"
+        if "flange" in families(c):
+            note += ". O encontro coplanar entre nervura lateral e mesa é de topo"
+        rows.append(("Filetes das nervuras", "Dois filetes contínuos, " + (dims or "perna a definir"), note + "."))
     return rows
 
 def description(c):

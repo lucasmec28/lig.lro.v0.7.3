@@ -96,3 +96,32 @@ def test_special_routes_remain_accessible_and_menu_returns_home(route):
     if 'DG39' in route:
         app.selectbox(key='connection_family').select(route).run()
         assert app.text_input(key='dg39_N').value == '321'
+
+
+def test_fixed_base_rib_weld_leg_survives_navigation_and_reaches_word():
+    from io import BytesIO
+    from docx import Document
+    app = launch()
+    from lro.base_plate import BasePlate
+    app.button(key='nav_guide_card_base_plate_fixed').click().run()
+    layout = 'bp_stiffener_detail'
+    field = 'bp_rib_fillet_leg'
+    app.selectbox(key=layout).set_value('both').run()
+    assert app.number_input(key=field).value is None
+    app.number_input(key=field).set_value(8.).run()
+    assert not app.exception
+    saved = app.session_state['_base_plate_project']
+    assert BasePlate.from_dict(saved).rib_fillet_leg == 8.
+    app.selectbox(key=layout).set_value('none').run()
+    assert field not in {e.key for e in app.number_input}
+    app.selectbox(key=layout).set_value('both').run()
+    assert app.number_input(key=field).value == 8.
+    for version in ('Resumida · duas tabelas', 'Completa · cálculo e desenhos'):
+        app.radio(key='bp_report_variant').set_value(version).run()
+        next(b for b in app.button if b.label=='Gerar memória da placa de base').click().run()
+        assert not app.exception
+        doc = Document(BytesIO(app.session_state['bp_report'][2]))
+        words = ' '.join(c.text for t in doc.tables for row in t.rows for c in row.cells)
+        assert 'Dois filetes contínuos' in words and 'z=8' in words and 'a=5.66' in words
+    app.number_input(key=field).set_value(4.).run()
+    assert 'bp_report' not in app.session_state

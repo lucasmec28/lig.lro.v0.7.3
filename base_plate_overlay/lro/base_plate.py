@@ -146,6 +146,8 @@ class BasePlate:
     column_weld: ColumnBaseWeld = field(default_factory=ColumnBaseWeld)
     direct_shear: DirectAnchorShear = field(default_factory=DirectAnchorShear)
 
+    rib_fillet_leg: float | None = None
+
     @property
     def model_type(self): return 1
     @property
@@ -289,6 +291,8 @@ class BasePlate:
 
     def to_dict(self):
         data=asdict(self)
+        if self.rib_fillet_leg is None:
+            data.pop("rib_fillet_leg")
         data['active_key']=self.active_key.to_dict(self.shear_path)
         return {'schema_version':2,'app_version':VERSION,'connection_type':('base_plate_type1_legacy' if self.base_fixity=='pinned' else 'base_plate_fixed'),
                 'connection':data,'fixed_assumptions':self.assumptions}

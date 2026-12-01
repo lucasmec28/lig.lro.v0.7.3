@@ -77,5 +77,8 @@ def image_bytes(c,fmt='png'):
             ax.text(b*.40,h*.25,f't = {t:g} mm',fontsize=10,color=INK,ha='center')
             ax.set(xlim=(-m,b+m*1.2),ylim=(-m,h+m))
         fig.suptitle(LAYOUTS.get(c.stiffener_detail,c.stiffener_detail),fontsize=15,fontweight='bold',color=INK)
-        fig.supxlabel('Larguras até a borda da placa. O mesmo p define os dois patamares de cada família. Cotas em mm.',fontsize=9,color=INK)
+        caption = 'Larguras até a borda da placa. O mesmo p define os dois patamares de cada família. Cotas em mm.'
+        if families(c) and c.rib_fillet_leg is not None:
+            caption += f'\nJuntas em T das nervuras · dois filetes contínuos de perna {c.rib_fillet_leg:g} mm.'
+        fig.supxlabel(caption,fontsize=9,color=INK)
         out=BytesIO();fig.savefig(out,format=fmt,dpi=130,facecolor='white');plt.close(fig);return out.getvalue()

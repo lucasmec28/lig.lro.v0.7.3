@@ -21,7 +21,7 @@ ADDON_SHA256 = '8fd5b00592718b36c0b3acf70a8126d16a38dab5c5f7d62db3286cfce7885408
 
 
 @st.cache_resource(show_spinner=False)
-def prepare_code(archive_bytes, digest, addon_bytes, addon_digest):
+def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, base_sources=()):
     """Uma extração privada por processo, reaproveitada nas interações da tela."""
     if sha256(archive_bytes).hexdigest() != digest:
         raise ValueError('O arquivo de código não corresponde a esta versão do app.py.')
@@ -69,6 +69,10 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest):
             if not required_addon.issubset(seen_addon) or addon.testzip() is not None:
                 raise ValueError('Extensão DG39 incompleta ou corrompida.')
             addon.extractall(root)
+        for name, source in base_sources:
+            if Path(name).name != name or not name.endswith('.py'):
+                raise ValueError('Nome de módulo de placa de base inválido.')
+            (root / 'lro' / name).write_bytes(source)
         identity = runpy.run_path(str(root / 'lro/package_identity.py'))
         if identity.get('PACKAGE_ID') != PACKAGE_ID:
             raise ValueError('Identidade do pacote de revisao incompativel.')
@@ -89,7 +93,9 @@ def main():
         if sha256(data).hexdigest() != BUNDLE_SHA256:
             raise ValueError('app.py e codigo_lro.zip são de pacotes diferentes ou o ZIP foi alterado.')
         addon_data = Path(__file__).resolve().with_name(ADDON_NAME).read_bytes()
-        root, holder = prepare_code(data, BUNDLE_SHA256, addon_data, ADDON_SHA256)
+        base_dir = Path(__file__).resolve().parent / 'base_plate_overlay' / 'lro'
+        base_sources = tuple((p.name, p.read_bytes()) for p in sorted(base_dir.glob('*.py')))
+        root, holder = prepare_code(data, BUNDLE_SHA256, addon_data, ADDON_SHA256, base_sources)
     except (OSError, ValueError, BadZipFile) as exc:
         st.error('Não foi possível abrir o pacote LRO: ' + str(exc))
         st.info('Use os arquivos da mesma revisao e reinicie o app local.')

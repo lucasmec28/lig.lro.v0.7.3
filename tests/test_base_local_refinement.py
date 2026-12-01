@@ -39,6 +39,11 @@ def test_coplanar_interface_reports_its_wrench_at_the_face():
     actions={'NM2':{'plate':{'direct':w,'equilibrated':w},'column':{'direct':w,'equilibrated':w}}}
     load_packaged_weld_solver()
     result=line_demands(model,actions,{'NM_plate':{'effective_length_mm':32.,'leg_mm':6.}})['NM2']
+    model['input']['base']['connection']['rib_fillet_leg'] = 8.
+    saved = line_demands(model,actions)['NM2']
+    method = saved['plate']['methods']['equilibrated']
+    assert method['peak_stress_MPa'] == pytest.approx(method['peak_line_N_per_mm']*np.sqrt(2)/8)
+    assert 'methods' not in saved['column']
     assert result['plate']['effective_length_mm']==32.
     assert result['column']['joint']=='coplanar'
     assert result['column']['actions_about_joint']['direct']['moment_Nmm']==pytest.approx([-3000.,-3500.,0.])
@@ -90,3 +95,21 @@ def test_rib_actions_use_outward_normals_and_only_matching_physical_faces():
     action=rib_actions(model,stresses,u)['NM2']
     for k,force,centroid in [('plate',[-3,0,8],[.5,.5,0]),('column',[-5,0,-3],[0,.5,.5])]:
         assert action[k]['direct']==pytest.approx(np.r_[force,np.cross(centroid,force)])
+
+
+def test_weld_solid_transfers_through_both_legs_and_releases_rib_bearing():
+    pytest.importorskip('gmsh')
+    from tools.base_cfe.rib_weld_submodel import mesh
+    from tools.base_cfe.deck import TET_FACES
+    nodes, elements, groups, bearing = mesh(1, 8., 3., 5., 9., 6., 2., 2.)
+    connected = {name:{n for e in ids for n in elements[e]} for name,ids in groups.items()}
+    shared = connected['rib'] & connected['plate']
+    assert shared and all(abs(nodes[n][1]-3)<1e-8 and abs(nodes[n][2]-5)<1e-8 for n in shared)
+    assert any(nodes[n][1]>3.1 for n in connected['fillet'] & connected['plate'])
+    assert any(nodes[n][2]>5.1 for n in connected['fillet'] & connected['rib'])
+    for facets in bearing.values():
+        area = 0.
+        for eid, face in facets:
+            xyz = np.array([nodes[elements[eid][i]] for i in TET_FACES[face-1]])
+            area += np.linalg.norm(np.cross(xyz[1]-xyz[0],xyz[2]-xyz[0]))/2
+        assert area == pytest.approx(24.)

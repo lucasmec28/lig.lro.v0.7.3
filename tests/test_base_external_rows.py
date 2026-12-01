@@ -185,3 +185,19 @@ def test_invalid_chamfer_stays_visible_as_a_draft_without_resistance_credit(flat
     assert any('trecho reto' in i.text for i in issues)
     r=evaluate(c)
     assert r.geometry and r.component_outcome!='pass'
+
+
+def test_optional_rib_fillet_leg_round_trip_and_active_signatures():
+    c = rib_case()
+    legacy = c.to_dict()
+    assert 'rib_fillet_leg' not in legacy['connection']
+    assert BasePlate.from_dict(legacy).rib_fillet_leg is None
+    changed = replace(c, rib_fillet_leg=7.25)
+    assert BasePlate.from_dict(changed.to_dict()).rib_fillet_leg == 7.25
+    from lro.base_stiffeners_drawing import image_bytes as rib_image
+    assert 'dois filetes contínuos de perna 7.25 mm' in rib_image(changed, 'svg').decode()
+    assert changed.anchor_shear_signature != c.anchor_shear_signature
+    assert replace(changed,stiffener_detail='none').anchor_shear_signature == replace(c,stiffener_detail='none').anchor_shear_signature
+    for invalid in (0., -4., float('nan'), True):
+        with pytest.raises(ValueError, match='perna de filete'):
+            BasePlate.from_dict(replace(c,rib_fillet_leg=invalid).to_dict())

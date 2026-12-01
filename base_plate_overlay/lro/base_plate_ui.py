@@ -229,6 +229,14 @@ def detail_widgets(column):
                 count=st.session_state.get('bp_external_anchor_count',4)
                 width=2*st.session_state.bp_a1 if family=='web' else ((count/2-1)*st.session_state.bp_a2+2*st.session_state.bp_a1-column.bf)/2
                 st.caption(f'Largura automática até a borda: {width:g} mm.')
+        if layout in ('web','flange','both'):
+            leg = st.number_input('Perna dos dois filetes contínuos das nervuras (mm)',
+                                  min_value=0.01, value=None, step=0.5, format="%.2f",
+                                  placeholder="Informe a perna", key='bp_rib_fillet_leg',
+                                  help='Um cordão de cada lado, nas juntas em T. O encontro coplanar da nervura lateral com a mesa é de topo.')
+            if leg is not None:
+                throat = fillet_dimensions(leg, 'leg')['throat']
+                st.caption(f'Garganta geométrica de cada filete a = {display_format(throat, ".2f")} mm.')
     concrete_summary('bp')
     projection_widget('bp')
     with st.expander('Ancoragem e cone de concreto · opcional',expanded=False):

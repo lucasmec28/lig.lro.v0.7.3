@@ -21,6 +21,7 @@ DETAIL_DEFAULTS = {
     'weld_web_type':'unspecified','weld_flange_type':'unspecified',
     'weld_web_measure':'leg','weld_flange_measure':'leg','weld_web_size':6.,'weld_flange_size':6.,
     'stiffener_detail':'none','stiffener_length':60.,'stiffener_height':120.,'stiffener_t':8.,
+    'rib_fillet_leg':None,
     'stiffener_flat':20.,'flange_stiffener_t':0.,'flange_stiffener_height':0.,'flange_stiffener_flat':20.,
 }
 
@@ -144,6 +145,8 @@ def validate_details(c):
         if type(default) is float:
             val=getattr(c,key)
             if not finite_real(val):invalid(key+': informe número real finito.')
+    if c.rib_fillet_leg is not None and (not finite_real(c.rib_fillet_leg) or c.rib_fillet_leg <= 0):
+        invalid("Informe uma perna de filete positiva e finita para as nervuras.")
     if issues:return issues
     if c.anchor_projection_above_plate<0:
         invalid('Projeção acima da placa: use zero para proposta automática ou valor positivo.')

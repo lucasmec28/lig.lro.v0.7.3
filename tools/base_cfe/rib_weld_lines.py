@@ -84,7 +84,7 @@ def line_demands(model, actions, details=None):
             eff = d.get('effective_length_mm',length)
             if not math.isfinite(eff) or not 0<eff<=length:
                 raise ValueError('Effective length outside the available joint')
-            leg = d.get('leg_mm')
+            leg = d.get('leg_mm', model['input']['base']['connection'].get('rib_fillet_leg'))
             seg=[((centroid+side*thick/2*lateral-eff/2*run).tolist(),
                   (centroid+side*thick/2*lateral+eff/2*run).tolist()) for side in (-1,1)]
             methods={k:fillet_group(seg,w[:3],w[3:],origin,leg) for k,w in action[surface].items()}
