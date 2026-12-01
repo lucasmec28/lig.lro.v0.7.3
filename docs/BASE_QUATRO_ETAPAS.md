@@ -4,14 +4,14 @@
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
-| 1. Esforços na placa e no chumbador | Em verificação | Oito gargantas em T estáveis. No primeiro refinamento local das onze faixas da placa, 11/11 momentos fletores e 5/11 torsores atenderam a 5%. O A4 tem conferências por integração de tensões e equilíbrio dos próprios recortes. |
+| 1. Esforços na placa e no chumbador | Em verificação | A R08 confirmou a estabilidade das oito gargantas em T e conferiu as resultantes do A4 por dois corpos livres e por transferência do trecho livre da haste. A placa ainda excede o critério individual de 5% e o corte direto do A4 junto ao contato diverge das resultantes. |
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
 | 3. Dimensionamento do conjunto | Em desenvolvimento | As juntas de penetração total têm esforços por milímetro e comparação com o equilíbrio da extremidade livre. A aprovação depende de esforços validados, da resistência dos componentes e da faixa de configurações coberta. |
 | 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê geometria e montagem de projeto. A publicação da ligação enrijecida depende das etapas resistentes. |
 
 ### 1 · Placa e A4
 
-A [verificação R08](BASE_ETAPA1_R08.md) isolou a influência dos contornos B e C sobre a mesma malha local. Na janela de 50 mm junto à nervura, o torsor ainda variou 13,94% do H1 ao segundo refinamento focalizado. A maior parcela dessa variação se concentra no milímetro superior da placa. A R08 inclui as conferências independentes por equilíbrio e a decomposição da seção na espessura.
+A [verificação R08](BASE_ETAPA1_R08.md) aplicou a carga integral em quatro malhas globais e isolou o efeito do contorno nos mesmos recortes locais. Com a nervura completa no modelo global D, o torsor na janela 10 vale 334,75 N·mm/mm pelo assento e 321,82 a 331,01 pelo lado soldado. No recorte de raiz mais fino, com contorno C, o corte direto dá 235,51 e o controle pelo assento no mesmo recorte, 295,61 N·mm/mm. Das seis faixas críticas, somente a janela 4 atende ao critério do torsor entre H1 e F2. A comparação direta das malhas globais C e D também identifica o fletor da janela 6. No A4 global D, a força axial pelos corpos superior e inferior é de 69,2857 e 69,2858 N. A transferência das tensões do trecho livre dá 69,2855 N com peso uniforme. Esses resultados descrevem o ensaio de compressão de 40 kN, momento de 3 kN·m e cortante de 2 kN.
 
 O critério de 5% é o adotado para a verificação numérica do projeto. São preservadas as coordenadas físicas dos cortes e as duas leituras de cada seção. O novo controle de tamanho local atua no primeiro milímetro sob as raízes, nas bordas das mesas e na haste, no nível da face inferior da placa. O campo de malha dos filetes e a geometria de referência permanecem os da malha C.
 

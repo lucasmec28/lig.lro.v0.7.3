@@ -122,10 +122,10 @@ class SectionField:
                 moment += (size[:,None] * product).sum(axis=0) / 12
         return dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist())
 
-    def cut(self, axis, level, origin, *, bounds=(), side='minus'):
+    def cut(self, axis, level, origin, *, bounds=(), side='minus', first_axis=None):
         """Positive coordinate normal. bounds contains (axis, lower, upper)."""
         origin = np.asarray(origin, float)
-        if (axis not in (0, 1, 2) or side not in ('minus', 'plus') or origin.shape != (3,)
+        if (axis not in (0, 1, 2) or first_axis not in (None, 0, 1, 2) or side not in ('minus', 'plus') or origin.shape != (3,)
                 or not np.isfinite(origin).all() or not np.isfinite(level)):
             raise ValueError('Invalid cut plane')
         if side == 'minus':
@@ -140,6 +140,7 @@ class SectionField:
             use &= (self.lo[:, d] < high) & (self.hi[:, d] > low)
         area, force, moment = 0., np.zeros(3), np.zeros(3)
         z_first = np.zeros(3)
+        first = np.zeros(3)
         for i in np.flatnonzero(use):
             if not self.straight[i]:
                 raise ValueError('Curved cell in the cut window; a curved section integration is required')
@@ -158,5 +159,11 @@ class SectionField:
                 force += da * traction.mean(axis=0)
                 moment += da * np.cross(quadrature - origin, traction).mean(axis=0)
                 z_first += da * ((quadrature[:, 2:3] - origin[2]) * traction).mean(axis=0)
-        return dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist(),
-                    z_first_traction_Nmm=z_first.tolist())
+                if first_axis is not None:
+                    lever = quadrature[:,first_axis] - origin[first_axis]
+                    first += da * (lever[:,None] * traction).mean(axis=0)
+        result = dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist(),
+                      z_first_traction_Nmm=z_first.tolist())
+        if first_axis is not None:
+            result['first_traction_Nmm'] = first.tolist()
+        return result

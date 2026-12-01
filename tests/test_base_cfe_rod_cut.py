@@ -60,3 +60,32 @@ def test_quadratic_surface_area_and_invalid_radius():
     np.testing.assert_allclose(r['force_N'],[0.,0.,area],atol=5e-5)
     with pytest.raises(ValueError,match='bracketed'):
         cut.integrate(1.8,12)
+
+
+def test_current_moment_uses_position_and_displacement_at_each_quadrature_point():
+    xyz=prism(True)
+    u=np.zeros_like(xyz)
+    u[:,:,0]=.15
+    u[:,:,2]=.001*xyz[:,:,2]
+    cut=RodCut(xyz,u,[0,0,1],200.,0.)
+    result=cut.integrate(1.,12,.5,current_origin=[.05,.1,0.])
+    expected=np.cross([.1,-.1,1.001],result['force_N'])
+    np.testing.assert_allclose(result['moment_at_current_origin_Nmm'],expected,atol=1e-8)
+
+
+def test_free_cylinder_volume_recovers_the_same_force_and_moment_for_three_weights():
+    from tools.base_cfe.rod_transfer import free_span_wrenches
+
+    xyz = prism(True)
+    u = np.zeros_like(xyz)
+    u[:, :, 0] = 0.15
+    u[:, :, 2] = 0.001 * xyz[:, :, 2]
+    for order in (3, 5, 7):
+        volume, estimates = free_span_wrenches(
+            xyz, u, (200.0, 0.0), 0.0, 2.0, np.array([0.05, 0.1, 0.0]), 1.0, order
+        )
+        assert volume == pytest.approx(2 * np.pi, rel=0.002)
+        force = np.array([0.0, 0.0, 0.2 * volume / 2])
+        wrench = np.r_[force, np.cross([0.1, -0.1, 0.0], force)]
+        for estimate in estimates:
+            np.testing.assert_allclose(estimate, wrench, atol=1e-10)

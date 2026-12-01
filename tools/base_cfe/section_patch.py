@@ -13,15 +13,17 @@ import numpy as np
 from .anchor_equilibrium import at_origin
 from .contact_actions import read_pairs
 from .deck import TET_FACES
-from .section_study import plate_windows, plate_window
+from .section_study import plate_windows
+from .curved_plate_window import checked_window
 from .plane_cuts import SectionField
 from .forces import EDGES
 from .inspect_current import verified_run
 from .lateral_cjp import upper_end
 from .results import frd_nodal
 from .rod_cut import RodCut, shape
-from .boundary_transfer import boundary_values, cylinder_faces
+from .boundary_transfer import boundary_values, cylinder_edge_nodes, cylinder_faces
 from .grade_root import grade_root
+from .strip_balance import symmetry_work
 
 CORNERS = np.eye(4)
 TETRA = np.vstack([CORNERS, [(CORNERS[a] + CORNERS[b]) / 2 for a, b in EDGES]])
@@ -162,6 +164,9 @@ def patch_mesh(
     radial_nodes=None,
     capture_cut=False,
     root_pass=False,
+    full_hardware=False,
+    refine_span=False,
+    complete_web_rib=False,
 ):
     xyz = np.zeros((len(model["nodes"]) + 1, 3))
     u = np.zeros_like(xyz)
@@ -170,12 +175,19 @@ def patch_mesh(
         u[int(n)] = disp[int(n)]
     anchor = next(a for a in model["preparation"]["anchors"] if a["id"] == "A4")
     x, y = anchor["x"], anchor["y"]
-    names = GROUPS if window is None and tip is None else model["sets"]
+    names = (
+        GROUPS
+        if window is None and tip is None and not full_hardware
+        else model["sets"]
+    )
     groups = {
         g: np.array([model["elements"][str(e)] for e in model["sets"][g]])
         for g in names
     }
     tp = model["input"]["base"]["connection"]["tp"]
+    if complete_web_rib:
+        rib, weld = ("NA2", "W_NA2_P") if window[3] > 0 else ("NA1", "W_NA1_M")
+        top_of_rib = xyz[groups[rib], 2].max()
     rows = []
     selected_groups = []
     outside = []
@@ -191,20 +203,56 @@ def patch_mesh(
                 & (centers[:, 1] > y_tip - radius)
                 & (abs(centers[:, 2] - top) < height)
             )
+        elif full_hardware:
+            top = (
+                tp
+                + model["input"]["base"]["connection"]["anchor_washer_t"]
+                + model["assembly"]["nut_height"]
+            )
+            use = (
+                (abs(centers[:, 0] - x) < radius)
+                & (abs(centers[:, 1] - y) < radius)
+                & (centers[:, 2] > -height)
+                & (centers[:, 2] < top + 2.0)
+            )
+            if group in ("A4_WASHER", "A4_NUT") and not np.all(use):
+                raise ValueError("The outer cut would truncate the upper hardware")
         elif window is None:
             use = (np.hypot(centers[:, 0] - x, centers[:, 1] - y) < radius) & (
                 abs(centers[:, 2]) < height
             )
         else:
             _, axis, level_mm, lo, hi = window
-            along = centers[:, 1 - axis]
-            use = (
-                (abs(centers[:, axis] - level_mm) < radius)
-                & (along > lo - radius)
-                & (along < hi + radius)
-                & (centers[:, 2] > -height)
-                & (centers[:, 2] < tp + height)
-            )
+            if complete_web_rib:
+                # Retain every cell touching the buffered control region. A
+                # centroid cut can remove a corner of a coarse plate element
+                # intersecting the far face used to check the whole weld.
+                corners = xyz[conn[:, :4]]
+                bezier = 2 * xyz[conn[:, 4:]] - corners[:, np.asarray(EDGES)].mean(
+                    axis=2
+                )
+                lower = np.minimum(corners.min(axis=1), bezier.min(axis=1))
+                upper = np.maximum(corners.max(axis=1), bezier.max(axis=1))
+                extents = np.array(
+                    [
+                        [lo - radius, level_mm - radius, -height],
+                        [hi + radius, level_mm + radius, top_of_rib + height],
+                    ]
+                )
+                use = np.all((upper >= extents[0]) & (lower <= extents[1]), axis=1)
+                if group in (rib, weld) and not np.all(use):
+                    raise ValueError(
+                        "The patch does not include the complete rib and weld"
+                    )
+            else:
+                along = centers[:, 1 - axis]
+                use = (
+                    (abs(centers[:, axis] - level_mm) < radius)
+                    & (along > lo - radius)
+                    & (along < hi + radius)
+                    & (centers[:, 2] > -height)
+                    & (centers[:, 2] < tp + height)
+                )
         rows.extend(conn[use])
         selected_groups.extend([group] * sum(use))
         outside.append(conn[~use, :4])
@@ -252,6 +300,12 @@ def patch_mesh(
                     and vertices[:, axis].max() >= cut - 2.0
                     and vertices[:, 2].min() <= tp + 2.0
                     and vertices[:, 2].max() >= tp - 2.0
+                )
+            if refine_span and selected_groups[i] == "A4":
+                washer_t = model["input"]["base"]["connection"]["anchor_washer_t"]
+                near = near or (
+                    vertices[:, 2].min() <= tp + 0.875 * washer_t
+                    and vertices[:, 2].max() >= tp + 0.125 * washer_t
                 )
             if not near:
                 cell_levels[i] = level - 1
@@ -308,6 +362,7 @@ def patch_mesh(
     if (
         window is None
         and tip is None
+        and not full_hardware
         and set(boundary.values()) != artificial | tagged.keys()
     ) or artificial & tagged.keys():
         raise ValueError(
@@ -338,7 +393,7 @@ def patch_mesh(
             radial_nodes[group] = {}
     for i, (row, group) in enumerate(zip(rows, selected_groups)):
         cylinders = {}
-        if radial_nodes is not None:
+        if group in cylinder_lookup:
             for pf, face in enumerate(TET_FACES):
                 radius = cylinder_lookup[group].get(tuple(sorted(row[list(face)])))
                 if radius is not None:
@@ -379,6 +434,22 @@ def patch_mesh(
         for key, data in trace.items():
             transition_geometry[key].append((this_level, data))
     equations = transition_equations(transition_geometry, nested=root_pass)
+    if radial_nodes is not None and window is not None:
+        # A cut at a plate edge may retain a node or edge of a cylinder without
+        # retaining any of its incident surface facets. Use parent connectivity.
+        supports = {
+            node: tuple(n for n, _ in key) for key, node in cache.items() if node in spc
+        }
+        conn = np.asarray(cells)
+        for group in radial_nodes.keys() & sets.keys():
+            ids = np.intersect1d(
+                np.unique(conn[np.asarray(sets[group]) - 1]), list(spc)
+            )
+            radial_nodes[group].update(
+                cylinder_edge_nodes(
+                    cylinder_faces(model, group), {n: supports[n] for n in ids}
+                )
+            )
     coordinates, parent_u = np.array(coordinates), np.array(parent_u)
     for n, masters in equations.items():
         ids = list(masters)
@@ -456,6 +527,10 @@ def solve(
     linear_solver="SPOOLES",
     root_grading=0.0,
     fine_root=False,
+    full_hardware=False,
+    refine_span=False,
+    complete_web_rib=False,
+    match_cylinders=False,
 ):
     if (
         level not in (range(4) if joint else range(3))
@@ -471,6 +546,7 @@ def solve(
         or (
             joint is None
             and window_id is None
+            and not full_hardware
             and not (12 <= radius <= 20 and 8 <= height <= 16)
         )
         or (
@@ -479,6 +555,23 @@ def solve(
         )
     ):
         raise ValueError("Section or mesh parameters outside the R06 benchmark range")
+    if refine_span and not (full_hardware and focused):
+        raise ValueError(
+            "Free shank refinement needs the complete upper hardware and a focused mesh"
+        )
+    if complete_web_rib and (
+        window_id not in (9, 10) or radius < 8 or fine_root or full_hardware or joint
+    ):
+        raise ValueError(
+            "The complete web-rib control requires window 9 or 10 and at least 8 mm lateral margin"
+        )
+    if full_hardware and (
+        window_id is not None
+        or joint
+        or boundary_parent
+        or not (21 <= radius <= 28 and 12 <= height <= 22)
+    ):
+        raise ValueError("Invalid A4 full-hardware domain or boundary transfer")
     run, m = verified_run(parent)
     if (
         m["assembly"]["shear_path"] != "anchor_bearing"
@@ -501,8 +594,15 @@ def solve(
             c["tp"] + c["flange_stiffener_height"],
             max(column["tf"], c["flange_stiffener_t"]) / 2,
         )
+    if match_cylinders and boundary_parent is None:
+        raise ValueError(
+            "Cylinder trace matching requires an independent boundary source"
+        )
     radial_nodes = (
-        {} if boundary_parent is not None and window is None and tip is None else None
+        {}
+        if boundary_parent is not None
+        and (match_cylinders or (window is None and tip is None))
+        else None
     )
     parent_disp = frd_nodal(parent / "base.frd", "DISP")
     if fine_root:
@@ -519,9 +619,28 @@ def solve(
         mesh = fine_root_mesh(m, parent_disp, radius, height, level, window)
     else:
         mesh = patch_mesh(
-            m, parent_disp, radius, height, level, window, focused, tip, radial_nodes
+            m,
+            parent_disp,
+            radius,
+            height,
+            level,
+            window,
+            focused,
+            tip,
+            radial_nodes,
+            full_hardware=full_hardware,
+            refine_span=refine_span,
+            complete_web_rib=complete_web_rib,
         )
     xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = mesh
+    if complete_web_rib:
+        wing = 1 if window_id == 10 else -1
+        rib, weld = ("NA2", "W_NA2_P") if wing > 0 else ("NA1", "W_NA1_M")
+        if any(np.isin(cells[np.array(sets[g]) - 1], spc).any() for g in (rib, weld)):
+            raise ValueError(
+                "An artificial prescribed displacement acts inside the complete rib or weld"
+            )
+    del parent_disp, mesh
     grading = None
     if root_grading:
         if window_id not in (9, 10):
@@ -568,6 +687,7 @@ def solve(
                 changes.append(float(np.linalg.norm(imposed[node] - new_value)))
                 imposed[node] = new_value
         mapping["max_constraint_projection_mm"] = max(changes, default=0.0)
+        del source_model, other_u
     symmetry = (
         set(np.flatnonzero(abs(xyz[:, 1]) < 1e-8)) - {0} - set(spc)
         if m["symmetry_y"]
@@ -638,6 +758,9 @@ def solve(
     lines.append("*END STEP")
     deck = directory / "patch.inp"
     content = ("\n".join(lines) + "\n").encode()
+    # Large global dictionaries and per-line strings are unnecessary during the
+    # external sparse solve, when peak memory is governed by contact allocation.
+    del lines, m
     if sha256(exe.read_bytes()).hexdigest() != run["executable_sha256"]:
         raise ValueError("Use the parent solver executable")
     if reuse:
@@ -688,6 +811,10 @@ def solve(
         spc,
         symmetry,
     )
+    rib_work = None
+    if complete_web_rib:
+        group_cells = {g: cells[np.asarray(eids) - 1] for g, eids in sets.items()}
+        rib_work = symmetry_work(group_cells, xyz, reactions, rib, wing)
     origin = (
         [anchor["x"], anchor["y"], 1e-4] if window is None else [0.0, 0.0, c["tp"] / 2]
     )
@@ -702,6 +829,7 @@ def solve(
         raise ValueError("Patch reactions do not equilibrate: " + str(residuals))
     contacts = read_pairs(directory / "patch.dat", pairs)
     rod_upper = None
+    rod_lower = None
     if tip is not None:
         fields = []
         for group in (joint, flange):
@@ -728,11 +856,44 @@ def solve(
         moved = (
             np.array([*origin[:2], 0.0]) + shape(natural)[0][0] @ field.u[located[0]]
         )
-        f = reactions[supports]
-        moments = np.cross((xyz + u)[supports] - moved, f).sum(axis=0)
-        wrench = np.r_[f.sum(axis=0), moments] + at_origin(
+        if full_hardware:
+            hardware = np.unique(cells[np.r_[sets["A4_NUT"], sets["A4_WASHER"]] - 1])
+            if len(supports) or np.intersect1d(hardware, spc).size:
+                raise ValueError(
+                    "An artificial support lies on the physical upper free body"
+                )
+            cap_force = at_origin(contacts["A4_WASHER_BOTTOM", "PLATE_A4_UPPER"], moved)
+        else:
+            f = reactions[supports]
+            moments = np.cross((xyz + u)[supports] - moved, f).sum(axis=0)
+            cap_force = np.r_[f.sum(axis=0), moments]
+        wrench = cap_force + at_origin(
             contacts["A4_PLATE_SHAFT", "PLATE_A4_HOLE"], moved
         )
+        if full_hardware:
+            lower_ids = np.unique(cells[np.r_[sets["A4"], sets["A4_LOWER_NUT"]] - 1])
+            lower_supports = np.intersect1d(lower_ids, spc)
+            if not len(lower_supports) or np.any(xyz[lower_supports, 2] >= -1e-4):
+                raise ValueError(
+                    "The lower free body must have an isolated artificial cut below the plate"
+                )
+            forces = reactions[lower_supports]
+            boundary = np.r_[
+                forces.sum(axis=0),
+                np.cross((xyz + u)[lower_supports] - moved, forces).sum(axis=0),
+            ]
+            opposite = -(
+                boundary
+                - at_origin(contacts["PLATE_A4_LOWER", "A4_LOWER_TOP"], moved)
+                + at_origin(contacts["A4_GROUT_SHAFT", "GROUT_A4_SHAFT"], moved)
+                + at_origin(contacts["A4_LOWER_GROUT", "GROUT_A4_LOWER"], moved)
+            )
+            rod_lower = dict(
+                origin_mm=moved.tolist(),
+                opposite_force_N=opposite[:3].tolist(),
+                opposite_moment_Nmm=opposite[3:].tolist(),
+                upper_minus_opposite=(wrench - opposite).tolist(),
+            )
         rod_upper = dict(
             origin_mm=moved.tolist(),
             force_N=wrench[:3].tolist(),
@@ -742,7 +903,9 @@ def solve(
     else:
         ids = cells[np.array(sets["PLATE"]) - 1]
         field = SectionField(xyz[ids], u[ids], local["steel_E"], local["steel_nu"])
-        cut = plate_window(field, *window[1:], c["tp"])
+        cut = checked_window(
+            field, u[ids], (local["steel_E"], local["steel_nu"]), *window[1:], c["tp"]
+        )
     return dict(
         parent_mesh=run["model_sha256"],
         parent_frd=run["output_sha256"]["frd"],
@@ -759,6 +922,10 @@ def solve(
         deck_sha256=sha256(deck.read_bytes()).hexdigest(),
         linear_solver=linear_solver,
         root_grading=grading,
+        full_upper_hardware=full_hardware,
+        refined_free_span=refine_span,
+        complete_web_rib=complete_web_rib,
+        rib_symmetry_work_N=rib_work,
         refinement_bands_mm=[2.0, 0.45][:level] if fine_root else None,
         solver_sha256=run["executable_sha256"],
         frd_sha256=sha256((directory / "patch.frd").read_bytes()).hexdigest(),
@@ -777,6 +944,7 @@ def solve(
         contacts=[list(p) for p in pairs],
         contact_forces={s + "/" + q: v.tolist() for (s, q), v in contacts.items()},
         rod_upper_free_body=rod_upper,
+        rod_lower_free_body=rod_lower,
         cut=cut,
         qualified_for_design=False,
     )
@@ -798,6 +966,14 @@ if __name__ == "__main__":
     )
     p.add_argument(
         "--linear-solver", choices=("SPOOLES", "ITERATIVE CHOLESKY"), default="SPOOLES"
+    )
+    p.add_argument("--refine-free-shank", action="store_true")
+    p.add_argument("--full-upper-hardware", action="store_true")
+    p.add_argument("--complete-web-rib", action="store_true")
+    p.add_argument(
+        "--match-cylinder-traces",
+        action="store_true",
+        help="Transfer identified A4 cylindrical nodes at equal height and azimuth",
     )
     p.add_argument("--fine-root", action="store_true")
     p.add_argument("--root-grading", type=float, default=0.0)
@@ -826,6 +1002,10 @@ if __name__ == "__main__":
         a.linear_solver,
         a.root_grading,
         a.fine_root,
+        a.full_upper_hardware,
+        a.refine_free_shank,
+        a.complete_web_rib,
+        a.match_cylinder_traces,
     )
     (a.directory / "results.json").write_text(
         json.dumps(output, indent=2, allow_nan=False) + "\n"

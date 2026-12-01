@@ -122,6 +122,24 @@ def surface_values(xyz, displacements, pts, center, radius):
     return np.array(output), shifts
 
 
+def cylinder_edge_nodes(faces, supports):
+    """Identify a cut node whose complete interpolation support lies on one parent face."""
+    incident = {}
+    for radius, triangles in faces.items():
+        for index, triangle in enumerate(triangles):
+            for node in triangle:
+                incident.setdefault(node, set()).add((radius, index))
+    result = {}
+    for node, support in supports.items():
+        common = set.intersection(*(incident.get(n, set()) for n in support))
+        radii = {radius for radius, _ in common}
+        if len(radii) > 1:
+            raise ValueError("Shared interpolation support on different cylinder radii")
+        if radii:
+            result[node] = radii.pop()
+    return result
+
+
 def boundary_values(
     model, displacements, coordinates, cells, groups, prescribed, radial_nodes=None
 ):

@@ -2,12 +2,55 @@
 
 import argparse
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
 
+from .curved_plate_window import checked_window
 from .plane_cuts import SectionField
 from .strip_balance import read_patch
+
+
+def width_bands(directory, count):
+    """Partition the same physical cut to identify cancellation of signed moments."""
+    if count < 1:
+        raise ValueError("At least one interval is required")
+    record, xyz, u, groups, material, _ = read_patch(directory)
+    _, axis, level, low, high = record["window"]
+    ids = groups["PLATE"]
+    field = SectionField(xyz[ids], u[ids], *material)
+    edges = np.linspace(low, high, count + 1)
+    thickness = 2 * record["cut"]["origin_mm"][2]
+    limits = {side: [] for side in ("minus", "plus")}
+    keys = ("Mnn_Nmm_per_mm", "Mnt_Nmm_per_mm")
+    for start, end in pairwise(edges):
+        cut = checked_window(
+            field, u[ids], material, axis, level, start, end, thickness
+        )
+        for side, rows in limits.items():
+            fraction = (end - start) / (high - low)
+            rows.append(
+                {
+                    "transverse_mm": [start, end],
+                    "fraction_of_width": fraction,
+                    "contribution": {
+                        k: cut["limits"][side][k] * fraction for k in keys
+                    },
+                }
+            )
+    for side, rows in limits.items():
+        for key in keys:
+            total = sum(row["contribution"][key] for row in rows)
+            if not np.isclose(
+                total, record["cut"]["limits"][side][key], rtol=0.0005, atol=0.01
+            ):
+                raise ValueError("Width intervals do not recover the verified section")
+    return {
+        "frd_sha256": record["frd_sha256"],
+        "window": record["window"],
+        "limits": limits,
+    }
 
 
 def layers(directory):
@@ -25,7 +68,7 @@ def layers(directory):
     result = {}
     for side, total in record["cut"]["limits"].items():
         values = []
-        for start, end in zip(limits, limits[1:]):
+        for start, end in pairwise(limits):
             v = field.cut(
                 axis,
                 level,
@@ -37,11 +80,11 @@ def layers(directory):
                 raise ValueError("Incomplete plate depth interval")
             m = np.array(v["z_first_traction_Nmm"]) / width
             values.append(
-                dict(
-                    z_mm=[start, end],
-                    Mnt_Nmm_per_mm=m[1 - axis],
-                    Mnn_Nmm_per_mm=m[axis],
-                )
+                {
+                    "z_mm": [start, end],
+                    "Mnt_Nmm_per_mm": m[1 - axis],
+                    "Mnn_Nmm_per_mm": m[axis],
+                }
             )
         for term in ("Mnt_Nmm_per_mm", "Mnn_Nmm_per_mm"):
             if not np.isclose(
@@ -51,14 +94,24 @@ def layers(directory):
                     "Depth intervals do not recover the complete verified section"
                 )
         result[side] = values
-    return dict(frd_sha256=record["frd_sha256"], window=record["window"], limits=result)
+    return {
+        "frd_sha256": record["frd_sha256"],
+        "window": record["window"],
+        "limits": result,
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--width-bands", type=int, help="Split the width into equal intervals"
+    )
     parser.add_argument("--output", type=Path, required=True)
     a = parser.parse_args()
-    a.output.write_text(
-        json.dumps(layers(a.directory), indent=2, allow_nan=False) + "\n"
+    result = (
+        layers(a.directory)
+        if a.width_bands is None
+        else width_bands(a.directory, a.width_bands)
     )
+    a.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")

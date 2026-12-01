@@ -1,20 +1,20 @@
 """Weighted force balance on a full-thickness plate strip at an R06 web-rib toe."""
 
 import argparse
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
 
+from .contact_actions import read_pairs
 from .curved_plate_window import _OCTANTS, _UNIT, with_midpoints
 from .forces import EDGES
-from .rod_cut import shape
 from .inspect_current import verified_run
-from .contact_actions import read_pairs
-from .section_study import plate_windows
 from .plane_cuts import SectionField
 from .results import frd_nodal
+from .rod_cut import shape
+from .section_study import plate_windows
 
 
 def clip_tetrahedra(vertices, parents, axis, bound, sign):
@@ -32,7 +32,7 @@ def clip_tetrahedra(vertices, parents, axis, bound, sign):
         v = vertices[keep][idx, order]
         ds = d[keep][idx, order]
 
-        def intersection(a, b):
+        def intersection(a, b, ds=ds, v=v):
             t = ds[:, a] / (ds[:, a] - ds[:, b])
             return v[:, a] + t[:, None] * (v[:, b] - v[:, a])
 
@@ -53,8 +53,8 @@ def clip_tetrahedra(vertices, parents, axis, bound, sign):
     return np.concatenate(points), np.concatenate(owners)
 
 
-def volume_shear(field, low, high):
-    """Exact integral of sigma_i,z for straight C3D10 cells clipped by six planes."""
+def volume_traction(field, low, high, normal, expected_volume):
+    """Integrate sigma_i,n over straight C3D10 cells and check physical coverage."""
     low, high = np.asarray(low), np.asarray(high)
     owners = np.flatnonzero(np.all((field.hi > low) & (field.lo < high), axis=1))
     if not field.straight[owners].all():
@@ -64,13 +64,17 @@ def volume_shear(field, low, high):
         v, owners = clip_tetrahedra(v, owners, axis, low[axis], 1)
         v, owners = clip_tetrahedra(v, owners, axis, high[axis], -1)
     vols = np.abs(np.linalg.det(v[:, 1:] - v[:, :1])) / 6
-    if not np.isclose(vols.sum(), np.prod(high - low), rtol=1e-7):
+    if not np.isclose(vols.sum(), expected_volume, rtol=1e-7):
         raise ValueError("The plate does not cover the full control volume")
     b = np.einsum(
         "eij,ej->ei", field.inverse[owners], v.mean(axis=1) - field.xyz[owners, 0]
     )
     weights = np.column_stack([1 - b.sum(axis=1), b])
-    return np.einsum("e,ei,eij->j", vols, weights, field.stress[owners, :, :, 2])
+    return np.einsum("e,ei,eij->j", vols, weights, field.stress[owners, :, :, normal])
+
+
+def volume_shear(field, low, high):
+    return volume_traction(field, low, high, 2, np.prod(np.subtract(high, low)))
 
 
 def read_patch(directory):
@@ -126,7 +130,26 @@ def read_patch(directory):
     )
 
 
-def whole_rib_transfer(xyz, u, groups, material, wing, contact):
+def symmetry_work(groups, xyz, forces, rib, wing):
+    """Work of the y restraint on nodes belonging exclusively to a single rib."""
+    ids = np.unique(groups[rib])
+    ids = ids[np.abs(xyz[ids, 1]) < 1e-8]
+    for group, conn in groups.items():
+        if group != rib and np.isin(conn, ids).any():
+            raise ValueError(
+                "The rib symmetry reaction shares nodes with another solid"
+            )
+    if not len(ids) or min(wing * xyz[ids, 0]) < 40.0 - 1e-7:
+        raise ValueError("Invalid rib symmetry footprint")
+    reactions = np.array([forces[n][1] for n in ids])
+    distance = wing * xyz[ids, 0] - 40.0
+    return {
+        f"{l:g}": float(reactions @ np.clip(distance / l, 0, 1))
+        for l in (2.0, 4.0, 6.0, 8.0)
+    }
+
+
+def whole_rib_transfer(xyz, u, groups, material, wing, contact, symmetry_weights):
     """Resultant delivered to the plate by the complete, unloaded rib and weld."""
     rib, weld = ("NA2", "W_NA2_P") if wing > 0 else ("NA1", "W_NA1_M")
     side = "plus" if wing > 0 else "minus"
@@ -170,7 +193,45 @@ def whole_rib_transfer(xyz, u, groups, material, wing, contact):
         if not np.isclose(foot["area_mm2"], 6.0 * dx):
             raise ValueError("Missing inner weld strip")
         offsets[f"{dx:g}"] = fs + np.array(foot["force_N"][:2])
-    return flange, symmetry, flange - rib_face + contact[:2], offsets
+    # Average the exact free-body identity over every cut between 0 and L.
+    # Fubini turns its interior section term into a volume stress integral.
+    # The inner weld strip has triangular weight (1-s/L), s measured from
+    # the flange. All physical cut positions, including the free toe, enter.
+    distributed = {}
+    by_reaction = {}
+
+    def inner_weight(field, axis, value, bounds, length):
+        cut = field.cut(axis, value, origin, side="plus", bounds=bounds, first_axis=0)
+        return (
+            np.array(cut["force_N"][:2])
+            - wing * np.array(cut["first_traction_Nmm"][:2]) / length
+        )
+
+    for length in (2.0, 4.0, 6.0, 8.0):
+        x0, x1 = sorted((40.0 * wing, (40.0 + length) * wing))
+        h = max(0.0, 6.0 - length)
+        weld_volume = 18 * length + 17 * (36 - h * h) + (216 - h**3) / 6
+        fxy = np.zeros(2)
+        for field, volume in ((rf, 250.0 * length), (wf, weld_volume)):
+            integral = volume_traction(
+                field, [x0, 0.0, 25.0], [x1, 12.25, 65.0], 0, volume
+            )
+            fxy -= wing * integral[:2] / length
+
+        fxy += inner_weight(wf, 2, 25.0, [(0, x0, x1)], length)
+        by_reaction[f"{length:g}"] = fxy + np.array(
+            [0.0, symmetry_weights[f"{length:g}"]]
+        )
+        fxy[1] += symmetry[1] + inner_weight(rf, 1, 0.0, [(0, x0, x1)], length)[1]
+        distributed[f"{length:g}"] = fxy
+    return (
+        flange,
+        symmetry,
+        flange - rib_face + contact[:2],
+        offsets,
+        distributed,
+        by_reaction,
+    )
 
 
 def linearize_control_region(field, displacements, material, low, high, depth):
@@ -223,6 +284,11 @@ def linearize_control_region(field, displacements, material, low, high, depth):
 def _check(directory, depth, global_window, curve_level):
     if global_window is None:
         r, xyz, u, groups, material, _ = read_patch(directory)
+        if depth == 6.0 and r.get("complete_web_rib"):
+            contacts = {
+                tuple(key.split("/")): np.array(v)
+                for key, v in r["contact_forces"].items()
+            }
     else:
         run, m = verified_run(directory)
         c, local = m["input"]["base"]["connection"], m["input"]["local"]
@@ -233,10 +299,10 @@ def _check(directory, depth, global_window, curve_level):
             or not m.get("solid_rib_fillets")
         ):
             raise ValueError("Requires the symmetric R06 global fixture")
-        r = dict(
-            window=list(plate_windows(c, local))[global_window],
-            frd_sha256=run["output_sha256"]["frd"],
-        )
+        r = {
+            "window": list(plate_windows(c, local))[global_window],
+            "frd_sha256": run["output_sha256"]["frd"],
+        }
         xyz = np.zeros((len(m["nodes"]) + 1, 3))
         u = np.zeros_like(xyz)
         disp = frd_nodal(directory / "base.frd", "DISP")
@@ -254,7 +320,9 @@ def _check(directory, depth, global_window, curve_level):
                 [(p["slave"], p["master"]) for p in m["contact_pairs"]],
             )
     full_seat = depth == 6.25
-    full_weld = depth == 6.0 and global_window is not None
+    full_weld = depth == 6.0 and (
+        global_window is not None or r.get("complete_web_rib")
+    )
     _, axis, y, x0, x1 = r["window"]
     if (
         axis != 1
@@ -337,19 +405,42 @@ def _check(directory, depth, global_window, curve_level):
             # as a second measurement of that contact. The adjoining weld is bonded.
             contact = contacts[(rib + "_" + flange_id, flange_id + "_" + rib)]
             seat_contact = contacts[(rib + "_PLATE", "PLATE_" + rib)]
-            flange, symmetry, from_contact, offsets = whole_rib_transfer(
-                xyz, u, groups, material, 1 if x0 > 0 else -1, contact
+            wing = 1 if x0 > 0 else -1
+            if global_window is None:
+                sy_work = r["rib_symmetry_work_N"]
+            else:
+                rf = frd_nodal(directory / "base.frd", "FORC")
+                all_groups = {
+                    g: np.array([m["elements"][str(e)] for e in el])
+                    for g, el in m["sets"].items()
+                }
+                sy_work = symmetry_work(all_groups, xyz, rf, rib, wing)
+            flange, symmetry, from_contact, offsets, distributed, by_reaction = (
+                whole_rib_transfer(xyz, u, groups, material, wing, contact, sy_work)
             )
             top_from_rib = (tp / 2) * (flange + symmetry)
-            rib_check = dict(
-                flange_on_rib_N=flange.tolist(),
-                balanced_using_interior_rib_Mnt_Mnn={
+            rib_check = {
+                "flange_on_rib_N": flange.tolist(),
+                "weighted_rib_symmetry_reactions_N": sy_work,
+                "balanced_using_rib_volume_and_reactions_Mnt_Mnn": {
+                    width: (
+                        (other + end_sign * side + (tp / 2) * force - vol) / w
+                    ).tolist()
+                    for width, force in by_reaction.items()
+                },
+                "balanced_using_rib_volume_Mnt_Mnn": {
+                    width: (
+                        (other + end_sign * side + (tp / 2) * force - vol) / w
+                    ).tolist()
+                    for width, force in distributed.items()
+                },
+                "balanced_using_interior_rib_Mnt_Mnn": {
                     dx: ((other + end_sign * side + (tp / 2) * f - vol) / w).tolist()
                     for dx, f in offsets.items()
                 },
-                bare_flange_contact_N=contact[:3].tolist(),
-                bare_seat_contact_N=seat_contact[:3].tolist(),
-                balanced_using_flange_contact_Mnt_Mnn=(
+                "bare_flange_contact_N": contact[:3].tolist(),
+                "bare_seat_contact_N": seat_contact[:3].tolist(),
+                "balanced_using_flange_contact_Mnt_Mnn": (
                     (
                         other
                         + end_sign * side
@@ -358,12 +449,12 @@ def _check(directory, depth, global_window, curve_level):
                     )
                     / w
                 ).tolist(),
-                symmetry_on_rib_N=symmetry.tolist(),
-                plate_weld_N=(top / (tp / 2)).tolist(),
-                balanced_using_whole_rib_Mnt_Mnn=(
+                "symmetry_on_rib_N": symmetry.tolist(),
+                "plate_weld_N": (top / (tp / 2)).tolist(),
+                "balanced_using_whole_rib_Mnt_Mnn": (
                     (other + end_sign * side + top_from_rib - vol) / w
                 ).tolist(),
-            )
+            }
         balanced = (other + direction * (end_sign * side + top - vol)) / w
         out["weld_side" if direction > 0 else "seat_side"] = dict(
             through_section_Mnt_Mnn=(target / w).tolist(),
@@ -376,17 +467,17 @@ def _check(directory, depth, global_window, curve_level):
             residual_Mnt_Mnn=(balanced - target / w).tolist(),
             **rib_check,
         )
-    return dict(
-        window=r["window"],
-        depth_mm=depth,
-        parent_patch_frd_sha256=r["frd_sha256"],
-        sides=out,
-        qualified_for_design=False,
-    )
+    return {
+        "window": r["window"],
+        "depth_mm": depth,
+        "parent_patch_frd_sha256": r["frd_sha256"],
+        "sides": out,
+        "qualified_for_design": False,
+    }
 
 
 def check(directory, depth, global_window=None):
-    if global_window is None or depth != 6.0:
+    if depth != 6.0:
         return _check(directory, depth, global_window, 0)
     previous = None
     for level in (1, 2, 3, 4):
@@ -406,10 +497,10 @@ def check(directory, depth, global_window=None):
             np.abs(values - previous)
             <= 0.01 + 0.0005 * np.maximum(np.abs(values), np.abs(previous))
         ):
-            result["curved_subdivision"] = dict(
-                level=level,
-                maximum_change_Nmm_per_mm=float(np.max(np.abs(values - previous))),
-            )
+            result["curved_subdivision"] = {
+                "level": level,
+                "maximum_change_Nmm_per_mm": float(np.max(np.abs(values - previous))),
+            }
             return result
         previous = values
     raise ValueError("Curved-cell control volume integration did not stabilize")

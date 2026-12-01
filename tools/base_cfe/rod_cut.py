@@ -62,9 +62,13 @@ class RodCut(SolidInterpolator):
         self.mu=E/(2*(1+nu))
         self.lame=E*nu/((1+nu)*(1-2*nu))
 
-    def integrate(self,radius,order,phase=.5):
+    def integrate(self,radius,order,phase=.5,*,current_origin=None):
         if not math.isfinite(radius) or radius<=0 or order<2 or not 0<=phase<1:
             raise ValueError('Invalid shank radius or quadrature.')
+        if current_origin is not None:
+            current_origin=np.asarray(current_origin,float)
+            if current_origin.shape!=(3,) or not np.isfinite(current_origin).all():
+                raise ValueError("Invalid current moment origin")
         count=order*4
         theta=(np.arange(count)+phase)*2*np.pi/count
         direction=np.column_stack((np.cos(theta),np.sin(theta),np.zeros(count)))
@@ -84,13 +88,13 @@ class RodCut(SolidInterpolator):
         r=R[:,None]*(q+1)/2
         weights=(R[:,None]/2*w*r*2*np.pi/count).ravel()
         offsets=(direction[:,None,:]*r[:,:,None]).reshape(-1,3)
-        f=np.zeros(3);m=np.zeros(3)
+        f=np.zeros(3);m=np.zeros(3);current_moment=np.zeros(3)
         for start in range(0,len(weights),256):
             sl=slice(start,start+256)
             ids,pts=self.locate(self.center+offsets[sl])
             if (ids<0).any():
                 raise ValueError('Integration point outside the meshed shank.')
-            _,grad=shape(pts)
+            values,grad=shape(pts)
             jac=self.xyz[ids].transpose(0,2,1)@grad
             if (np.linalg.det(jac)<=0).any():
                 raise ValueError('Nonpositive section Jacobian.')
@@ -100,7 +104,14 @@ class RodCut(SolidInterpolator):
             df=traction*weights[sl,None]
             f+=df.sum(axis=0)
             m+=np.cross(offsets[sl],df).sum(axis=0)
-        return {'center_mm':self.center.tolist(),'radius_mm':radius,'area_mm2':float(weights.sum()),
+            if current_origin is not None:
+                moved=self.center+offsets[sl]+np.einsum('ij,ijk->ik',values,self.u[ids])
+                current_moment+=np.cross(moved-current_origin,df).sum(axis=0)
+        result = {'center_mm':self.center.tolist(),'radius_mm':radius,'area_mm2':float(weights.sum()),
                 'meshed_radius_range_mm':[float(R.min()),float(R.max())],
                 'force_N':f.tolist(),'moment_Nmm':m.tolist(),'radial_order':order,
                 'angular_order':count,'angular_phase':phase,'qualified_for_design':False}
+        if current_origin is not None:
+            result['current_origin_mm']=current_origin.tolist()
+            result['moment_at_current_origin_Nmm']=current_moment.tolist()
+        return result
