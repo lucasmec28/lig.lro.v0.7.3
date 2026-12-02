@@ -105,7 +105,7 @@ class ContactAssembly(Assembly):
 
 
 def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1., fillet_size=None,
-             root_size=None):
+             root_size=None, align_plate_sections=False, section_window=None, section_size=None, section_margin=None):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -122,6 +122,18 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
     if root_size is not None and (fillet_size is None or not math.isfinite(root_size)
                                   or not 0 < root_size < fillet_size):
         raise ValueError('Root target must be positive and smaller than the surrounding weld target.')
+    if (section_size is None) != (section_window is None):
+        raise ValueError("Select both the aligned plate window and its mesh size")
+    if section_size is not None:
+        if (not align_plate_sections or isinstance(section_size,bool)
+                or not isinstance(section_size,(int,float)) or not math.isfinite(section_size)
+                or section_size <= 0 or type(section_window) is not int or section_window not in range(11)):
+            raise ValueError("Invalid size or index for a full-thickness plate window")
+        from .section_study import plate_windows
+        inputs=c.to_dict()
+        window=list(plate_windows(inputs["base"]["connection"],inputs["local"]))[section_window]
+    if section_margin is not None and (section_size is None or not math.isfinite(section_margin) or section_margin<=0):
+        raise ValueError("A fixed submodel boundary needs a positive margin and a sized plate window")
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
     assembly.validate(c)
@@ -169,7 +181,18 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
                    for x,y in c.anchor_coordinates]
             groups[name],_=occ.cut(groups[name],tools)
 
-        box('PLATE',-c.L/2,-c.B/2,0,c.L,c.B,c.tp)
+        if align_plate_sections:
+            if not symmetry_y or not current or c.stiffener_detail != 'both' or fillet_size is None:
+                raise ValueError('Aligned plate windows require the symmetric stiffened contact benchmark')
+            from itertools import pairwise
+            xcuts=sorted({-c.L/2,c.L/2,-p.d/2,p.d/2,-p.d/2+p.tf,p.d/2-p.tf})
+            ycuts=sorted({-c.B/2,c.B/2,-p.bf/2,p.bf/2,-c.stiffener_t/2,c.stiffener_t/2,0.})
+            if (xcuts[0],xcuts[-1],ycuts[0],ycuts[-1])!=(-c.L/2,c.L/2,-c.B/2,c.B/2):
+                raise ValueError('The plate must enclose all physical section windows')
+            groups['PLATE']=[(3,occ.addBox(x,y,0,x1-x,y1-y,c.tp))
+                             for x,x1 in pairwise(xcuts) for y,y1 in pairwise(ycuts)]
+        else:
+            box('PLATE',-c.L/2,-c.B/2,0,c.L,c.B,c.tp)
         cut_rods('PLATE',0,c.tp,elastic_hole/2)
         box('FLANGE1',-p.d/2,-p.bf/2,c.tp,p.tf,p.bf,c.column_height)
         box('FLANGE2',p.d/2-p.tf,-p.bf/2,c.tp,p.tf,p.bf,c.column_height)
@@ -271,6 +294,24 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             groups={name:list(dict.fromkeys(t for old in items for t in mapped[old] if t[0]==3))
                     for name,items in groups.items()}
             groups={name:items for name,items in groups.items() if items}
+        if section_margin is not None:
+            # Partition all materials at the very same submodel boundary.
+            # The fragment is only a tool. Discard its volume outside the solids.
+            _, axis, cut, low, high = window
+            box_low=np.empty(3); box_high=np.empty(3)
+            box_low[axis],box_high[axis]=cut-section_margin,cut+section_margin
+            box_low[1-axis],box_high[1-axis]=low-section_margin,high+section_margin
+            box_low[2],box_high[2]=-section_margin,c.tp+section_margin
+            entities=list(dict.fromkeys(v for items in groups.values() for v in items))
+            tool=occ.addBox(*box_low,*(box_high-box_low))
+            _, mapping=occ.fragment(entities,[(3,tool)])
+            children=dict(zip(entities,mapping[:-1],strict=True))
+            groups={name:list(dict.fromkeys(v for old in items for v in children[old] if v[0]==3))
+                    for name,items in groups.items()}
+            keep={v for items in groups.values() for v in items}
+            extra=[v for v in mapping[-1] if v[0]==3 and v not in keep]
+            if extra:
+                occ.remove(extra,recursive=True)
         if solid_fillets:
             volumes = [v for values in groups.values() for v in values]
             if len(volumes) != len(set(volumes)):
@@ -497,6 +538,15 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             for x,y in c.anchor_coordinates:
                 radial = f'Sqrt((x-({x}))^2+(y-({y}))^2)'
                 add_band(f'Max(0,{radial}-{c.rod_pitch_diameter/2})','0',outside('z',-.5,.5))
+        if section_size is not None:
+            _, axis, cut, low, high = window
+            normal, transverse = ("x","y") if axis == 0 else ("y","x")
+            along = f"Max(0,Max(({low})-{transverse},{transverse}-({high})))"
+            depth = f"Max(0,Max(-z,z-({c.tp})))"
+            distance = f"Sqrt(({normal}-({cut}))^2+({along})^2+({depth})^2)"
+            tag = gmsh.model.mesh.field.add('MathEval')
+            gmsh.model.mesh.field.setString(tag,'F',f"{section_size}+0.45*{distance}")
+            field_ids.append(tag)
         field=gmsh.model.mesh.field.add('Min')
         gmsh.model.mesh.field.setNumbers(field,'FieldsList',field_ids)
         gmsh.model.mesh.field.setAsBackgroundMesh(field)
@@ -593,6 +643,13 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             model['solid_rib_fillets'] = dict(leg_mm=leg, target_mm=fillet_size,
                 root_growth=0.30, released_nodes={name:len(ids) for name,ids in released_nodes.items()},
                 upper_washer_gap_mm=min(washer_gap(c, r, leg) for r in stiffeners))
+        if align_plate_sections:
+            model['aligned_plate_sections'] = dict(x_mm=xcuts, y_mm=ycuts)
+            if section_size is not None:
+                model['window_mesh_control'] = dict(index=section_window, window=window, target_mm=section_size, growth=0.45)
+            if section_margin is not None:
+                model["section_box"] = dict(window=section_window, margin_mm=section_margin,
+                                            bounds_mm=[box_low.tolist(),box_high.tolist()])
         from lro.base_stiffeners import lateral_joint
         if lateral_joint(c) is not None:
             model['lateral_rib_joint'] = lateral_joint(c)

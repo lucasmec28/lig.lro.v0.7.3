@@ -40,12 +40,12 @@ def element_forces(xyz,stresses):
     return forces
 
 
-def read_stresses(path):
-    """Final ALL_ELEMENTS Gauss table; fail if any printed point is incomplete."""
+def read_stresses(path, group="ALL_ELEMENTS"):
+    """Final Gauss table for the requested element set; fail if any printed point is incomplete."""
     out={};active=False
     with Path(path).open() as source:
         for line in source:
-            if 'stresses (elem, integ.pnt.' in line and 'for set ALL_ELEMENTS' in line:
+            if 'stresses (elem, integ.pnt.' in line and f'for set {group} ' in line:
                 active=True;out={};continue
             if not active:continue
             words=line.split()

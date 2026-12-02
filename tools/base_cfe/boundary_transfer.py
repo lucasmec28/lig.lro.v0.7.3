@@ -7,16 +7,16 @@ from .deck import TET_FACES
 from .forces import EDGES
 
 
-def cylinder_faces(model, group):
+def cylinder_faces(model, group, anchor_id="A4"):
     """Exact parent face connectivity on the two concentric R06 contact cylinders."""
-    anchor = next(a for a in model["preparation"]["anchors"] if a["id"] == "A4")
+    anchor = next(a for a in model["preparation"]["anchors"] if a["id"] == anchor_id)
     center = np.array([anchor["x"], anchor["y"]])
     rod = anchor["pitch_diameter"] / 2
     nut = model["assembly"]["lower_nut_diameter"] / 2
     radii = {
-        "A4": [rod],
+        anchor_id: [rod],
         "PLATE": [rod],
-        "A4_LOWER_NUT": [rod, nut],
+        anchor_id + "_LOWER_NUT": [rod, nut],
         "GROUT": [rod, nut],
     }
     if group not in radii:
@@ -158,19 +158,29 @@ def boundary_values(
         u = np.array([[displacements[i] for i in row] for row in conn])
         field = SolidInterpolator(xyz, u, points.min(axis=0), points.max(axis=0))
         curved = (radial_nodes or {}).get(group, {})
+        # Earlier callers identified one radius per node for the default A4.
+        curved = {
+            n: k if isinstance(k, tuple) else ("A4", k) for n, k in curved.items()
+        }
         surfaces = {}
         if curved:
-            a4 = next(a for a in model["preparation"]["anchors"] if a["id"] == "A4")
-            center = np.array([a4["x"], a4["y"]])
-            for radius, faces in cylinder_faces(model, group).items():
-                surfaces[radius] = (
-                    np.array([[model["nodes"][str(n)] for n in row] for row in faces]),
-                    np.array([[displacements[n] for n in row] for row in faces]),
-                )
+            requested = {key[0] for key in curved.values()}
+            for anchor in model["preparation"]["anchors"]:
+                aid = anchor["id"]
+                if aid not in requested:
+                    continue
+                for radius, faces in cylinder_faces(model, group, aid).items():
+                    surfaces[aid, radius] = (
+                        np.array(
+                            [[model["nodes"][str(n)] for n in row] for row in faces]
+                        ),
+                        np.array([[displacements[n] for n in row] for row in faces]),
+                        np.array([anchor["x"], anchor["y"]]),
+                    )
         for chunk in np.array_split(nodes, 1 + len(nodes) // 64):
             part = np.empty((len(chunk), 3))
-            radii = np.array([curved.get(n, 0.0) for n in chunk])
-            plain = radii == 0
+            keys = [curved.get(n) for n in chunk]
+            plain = np.array([key is None for key in keys], dtype=bool)
             if np.any(plain):
                 element, natural = field.locate(coordinates[chunk[plain]])
                 if np.any(element < 0):
@@ -179,13 +189,13 @@ def boundary_values(
                     )
                 w, _ = shape(natural)
                 part[plain] = np.einsum("ij,ijk->ik", w, field.u[element])
-            for radius in np.unique(radii[~plain]):
-                active = radii == radius
-                if radius not in surfaces:
+            for key in set(keys) - {None}:
+                active = np.array([k == key for k in keys])
+                if key not in surfaces:
                     raise ValueError("Missing cylindrical contact surface in " + group)
-                coord, disps = surfaces[radius]
+                coord, disps, center = surfaces[key]
                 part[active], shifts = surface_values(
-                    coord, disps, coordinates[chunk[active]], center, radius
+                    coord, disps, coordinates[chunk[active]], center, key[1]
                 )
                 radial_adjustments.extend(shifts)
             overlap = np.isfinite(values[chunk, 0])
