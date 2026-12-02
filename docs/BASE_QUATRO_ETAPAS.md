@@ -4,10 +4,10 @@
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
-| 1. Esforços na placa e no chumbador | Em verificação | Na comparação E/A, os 11 fletores e 10 torsores atenderam a 5%. A janela 5 atingiu 6,89% no global e atendeu nos dois últimos pares de refinamentos locais com contorno E. O A4 foi conferido por equilíbrio. |
+| 1. Esforços na placa e no chumbador | Em verificação | Nos três globais E/A/B, os 11 fletores atenderam. Na última comparação, 21 de 22 leituras de torção atenderam; a janela 5 chegou a 5,47% em um lado. Os dois últimos refinamentos locais com contorno E atenderam na janela 5. O A4 foi conferido por equilíbrio. |
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
 | 3. Dimensionamento do conjunto | Em desenvolvimento | O cálculo por milímetro identifica as solicitações no metal dos filetes e no metal-base das juntas laterais. A ponta da NM4 ultrapassa a referência elástica para o aço de 250 MPa assumido no ensaio. Falta a envoltória para as configurações oferecidas. |
-| 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê o próprio JSON da tela e um complemento de montagem para as linhas externas. A publicação da ligação enrijecida depende das etapas resistentes. |
+| 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê o próprio JSON da tela e um complemento de montagem para as linhas externas. O JSON e a memória preservam os materiais especificados para as nervuras e os filetes. A publicação da ligação enrijecida depende das etapas resistentes. |
 
 A [verificação R10](BASE_REFERENCIAS_CONTATO_R10.md) registra o ensaio de contato no CalculiX, o equilíbrio de forças e momentos nas interfaces da R09 e a comparação com o espécime físico nº 1. A idealização de placa rígida superestimou a rigidez medida em 72,7%.
 

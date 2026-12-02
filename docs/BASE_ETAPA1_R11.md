@@ -161,6 +161,12 @@ Foram preparadas montagens completas, sem simetria imposta, derivadas do exemplo
 
 No arranjo de três chumbadores por linha externa, a haste central de cada linha coincide em planta com a nervura que prolonga a alma até a borda da placa. O exemplo com as seis nervuras apresenta interferência em A2 e A5. Com os quatro enrijecedores laterais, a malha do mesmo gabarito foi gerada. A seleção do gabarito e das nervuras deve conservar a posição real das peças.
 
+### Terceira malha global
+
+A malha B de 306.204 nós alcançou o carregamento integral com fatoração PARDISO em disco, em 34,8 minutos. O erro normalizado de equilíbrio do modelo foi 7,92 × 10⁻⁷. Em relação à malha A (242.933 nós), os 22 valores de Mnn atenderam ao critério, com variação máxima de 0,263%. Em Mnt, 21 de 22 atenderam. A janela 5 variou 4,98% no lado negativo e 5,47% no positivo. Os valores de Mnt nessa janela diminuíram de 8,415 / 5,659 para 7,995 / 5,349 N·mm/mm nos lados negativo / positivo. Entre as malhas extremas E e B, as diferenças chegam a 11,53% e 8,21%. Na janela 3, o lado negativo difere 5,31% entre E e B.
+
+Nos filetes, as **680 comparações** da solicitação por milímetro na mesma posição ficaram dentro de 5% entre A e B. O maior desvio foi 4,45%. As maiores variações nas médias de cordão e nos máximos por milímetro foram 1,47% e 3,08%, respectivamente. Na comparação das malhas extremas E e B, oito leituras de esforço por milímetro excederam 5%, com máximo de 5,36%. No A4, a tração em z = 0 foi 69,119165 N pelas forças nodais e 69,119164 N pelo corpo superior na malha B.
+
 ## Reprodução
 
 Os modelos e os recortes mantêm o detalhe elástico da R09. O adaptador registra o método linear e verifica no log a fatoração PARDISO quando ela é solicitada. A compilação usada nesta revisão foi feita com a distribuição CalculiX 2.24, GNU Fortran 14 e oneMKL 2025.3.0 LP64, com a camada GNU de threads. O [patch do driver](../tools/base_cfe/calculix224_pardiso_ooc.patch) expõe a opção de fatoração em disco pela variável LRO_OOC e interrompe a execução se PARDISO comunicar erro. Os hashes dos binários e das soluções constam do arquivo numérico.
