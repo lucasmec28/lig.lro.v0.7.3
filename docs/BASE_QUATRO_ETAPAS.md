@@ -1,6 +1,6 @@
 # Placa de base engastada W · acompanhamento em quatro etapas
 
-## Situação em 01/12/2026
+## Situação em 02/12/2026
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
@@ -8,6 +8,8 @@
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
 | 3. Dimensionamento do conjunto | Em desenvolvimento | Na R09, o esforço no último milímetro das juntas de penetração total NM2 e NM4 foi conferido pelo equilíbrio da ponta. Faltam a envoltória dos esforços validados e os índices resistentes para as configurações oferecidas. |
 | 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê geometria e montagem de projeto. A publicação da ligação enrijecida depende das etapas resistentes. |
+
+A [verificação R10](BASE_REFERENCIAS_CONTATO_R10.md) registra o ensaio de contato no CalculiX, o equilíbrio de forças e momentos nas interfaces da R09 e a comparação com o espécime físico nº 1. A idealização de placa rígida superestimou a rigidez medida em 72,7%.
 
 ### 1 · Placa e A4
 
