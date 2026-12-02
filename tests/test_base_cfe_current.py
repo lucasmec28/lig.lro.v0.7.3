@@ -65,6 +65,11 @@ def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_p
             rod={tuple(model['nodes'][n]) for f in model['faces'][f'A{i}_PLATE_SHAFT'] for n in f}
             assert {tuple(model['nodes'][n]) for n in hole_nodes}==rod
     text=(tmp_path/'base.inp').read_text()
+    write(model,tmp_path,contact_method='penalty',normal_penalty=1e6,max_load_increment=1.)
+    one_step=(tmp_path/'base.inp').read_text()
+    assert one_step.replace('1,1.,1e-6,1\n','.25,1.,1e-6,.25\n')==text
+    with pytest.raises(ValueError,match='load increment'):
+        write(model,tmp_path,contact_method='penalty',normal_penalty=1e6,max_load_increment=0.)
     assert '*FRICTION' not in text
     assert '*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR\n1000000.0' in text
     assert '*CLEARANCE' not in text
@@ -73,11 +78,19 @@ def test_real_mesh_keeps_contact_bodies_separate_and_shear_paths_exclusive(tmp_p
     assert all(model['sets'][f'A{i}_LOWER_NUT'] for i in (2,4))
     assert 'WASHER' not in ' '.join(n for n in model['sets'] if 'LOWER' in n)
     if path=='anchor_bearing':
+        import json
+        from tools.base_cfe.boundary_transfer import cylinder_faces
+        manifest = json.loads(json.dumps(model))
+        radii = cylinder_faces(manifest, "A4_NUT", "A4")
+        outer = math.sqrt(a.nut_bearing_area / math.pi + (a.washer_hole / 2)**2)
+        assert set(radii) == {c.rod_pitch_diameter / 2, outer}
+        assert all(len(faces) for faces in radii.values())
+        assert set(cylinder_faces(manifest, "A4_WASHER", "A4")) == {a.washer_hole / 2}
         legacy={**model,'contact_pairs':[dict(p) for p in pairs]}
         next(p for p in legacy['contact_pairs'] if p['slave'].endswith('_PLATE_SHAFT'))['initial_clearance']=0.
         with pytest.raises(ValueError,match='legado foi rejeitado'):
             write(legacy,tmp_path,contact_method='penalty',normal_penalty=1e6)
-        assert (tmp_path/'base.inp').read_text()==text
+        assert (tmp_path/'base.inp').read_text()==one_step
 
 
 def test_pair_reader_requires_all_finite_final_pairs_once(tmp_path):

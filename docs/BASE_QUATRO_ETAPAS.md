@@ -7,7 +7,7 @@
 | 1. Esforços na placa e no chumbador | Em verificação | Nos três globais E/A/B, os 11 fletores atenderam. Na última comparação, 21 de 22 leituras de torção atenderam; a janela 5 chegou a 5,47% em um lado. Os dois últimos refinamentos locais com contorno E atenderam na janela 5. O A4 foi conferido por equilíbrio. |
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
 | 3. Dimensionamento do conjunto | Em desenvolvimento | O cálculo por milímetro identifica as solicitações no metal dos filetes e no metal-base das juntas laterais. A ponta da NM4 ultrapassa a referência elástica para o aço de 250 MPa assumido no ensaio. Falta a envoltória para as configurações oferecidas. |
-| 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê o próprio JSON da tela e um complemento de montagem para as linhas externas. O JSON e a memória preservam os materiais especificados para as nervuras e os filetes. A publicação da ligação enrijecida depende das etapas resistentes. |
+| 4. Integração e publicação | Em desenvolvimento | A tela de revisão importou um cálculo independente com quatro hastes externas e outro com quatro externas e duas internas. É possível editar o gabarito, as nervuras, a perna, as ações e o apoio e exportar a montagem. Os resultados exibem as reações, as hastes, as soldas e a chapa. A liberação do dimensionamento global depende das etapas 1 e 3. |
 
 A [verificação R10](BASE_REFERENCIAS_CONTATO_R10.md) registra o ensaio de contato no CalculiX, o equilíbrio de forças e momentos nas interfaces da R09 e a comparação com o espécime físico nº 1. A idealização de placa rígida superestimou a rigidez medida em 72,7%.
 
@@ -131,6 +131,33 @@ python -m tools.base_cfe.current --project Placa_de_base_LRO.json \
   --mesh-factor 1 --joint-size 7.5 --far-scale 2.5 --fillet-size 3 \
   --contact-method penalty --normal-penalty 1000000 --output-dir montagem_do_app
 ```
+
+Na tela de revisão, abrir **Base Tipo 1 com linhas externas** para carregar o [projeto do exemplo com quatro hastes](../examples/base_W_tela_R11.json). Em **Resultado em elementos finitos do projeto**, carregar o [resultado correspondente](../examples/base_W_resultado_R11.json). Para o exemplo misto, escolher **Montagem MEF por gabarito**, abrir o [projeto de seis hastes](../examples/base_W_gabarito_misto_R11.json) ou o exemplo da tela, e carregar o [resultado da montagem mista](../examples/base_W_resultado_misto_R11.json). Alterar carga, geometria ou material invalida a associação do arquivo ao projeto. O arquivo é um registro de uma execução, sem assinatura de certificação. A tela de revisão pode ser executada com `streamlit run preview_base_fixed.py` no ramo de desenvolvimento.
+
+| Montagem física do exemplo | Quatro hastes externas | Quatro externas e duas internas |
+|---|---:|---:|
+| Placa (mm) | 180 × 110 × 25 | 200 × 140 × 25 |
+| Perna dos filetes (mm) | 5 | 6 |
+| Nós / pares de contato | 126.309 / 33 | 139.514 / 45 |
+| Grout / porcas inferiores / arruelas superiores, forças verticais sobre a placa (kN) | +35,913 / +12,002 / −7,915 | +35,980 / +12,502 / −8,483 |
+| Tração em cada haste interna em z = 0 (kN) | — | 0,795 / 0,794 |
+| Equilíbrio local do balanço, diferença corte / reação nos lados − e + | 10,64% / 6,92% | 8,03% / 7,62% |
+
+Os dois exemplos receberam N = 40 kN de compressão, M = 3 kN·m e V = 2 kN, com contato unilateral e carga integral. Cada coluna da tabela corresponde a uma montagem diferente, com uma malha. A fonte do metal de solda e os aços de nervura e pilar estão nos respectivos projetos. As hastes têm diâmetro nominal de 19,05 mm, diâmetro elástico de 17 mm e furo real de 22 mm. O exemplo deixa em aberto a resistência da haste e a área roscada para cálculo de ruptura à tração. A tela conserva as solicitações calculadas.
+
+No gabarito misto, cada uma das duas faixas atravessadas por um furo interno foi desdobrada nos seus dois ligamentos. A largura bruta de 60 mm fica com 19 mm de aço de cada lado do furo de 22 mm. A área de cada ligamento é de 475 mm². O cálculo das tensões usa o campo do modelo com contato ajustado e exclui da integração a região correspondente ao furo físico. Foram recuperadas 24 faixas ou ligamentos, com duas leituras por corte e duas faces em cada leitura. A variação máxima entre as duas últimas integrações dos elementos curvos foi inferior a 0,0001 MPa. O erro global de equilíbrio das montagens foi inferior a 2 × 10⁻⁶. Os erros locais da tabela são registrados separadamente.
+
+Para recalcular o projeto de linhas externas com o CalculiX disponível:
+
+```sh
+python -m tools.base_cfe.current --project examples/base_W_tela_R11.json \
+  --app-assembly examples/base_W_complemento_MEF.json --mesh-factor 1 --far-scale 2.5 \
+  --joint-size 7.5 --fillet-size 3 --contact-method penalty --normal-penalty 1000000 \
+  --linear-solver PARDISO --executable "$CCX_PARDISO" --timeout 7200 \
+  --component-results --output-dir base_externa
+```
+
+Na montagem mista, usar `--project examples/base_W_gabarito_misto_R11.json` e `--mesh-factor 2`. O arquivo já contém os dados de montagem e dispensa o argumento `--app-assembly`. Os exemplos publicados foram executados com `--max-load-increment 1`; o controle usual mantém o máximo em 0,25. O arquivo `resultado_app.json` é produzido após a conferência da execução. Uma nova geração da malha pode mudar os identificadores dos nós e os hashes.
 
 Para reproduzir o exemplo de geometria independente a partir da raiz do repositório:
 

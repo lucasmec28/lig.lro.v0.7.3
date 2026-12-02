@@ -73,10 +73,13 @@ def image_bytes(c,fmt='png'):
         for x in (-p.d/2,p.d/2-p.tf):plan.add_patch(Rectangle((x,-p.bf/2),p.tf,p.bf,fc='#b5c3cb',ec=INK,lw=.8))
         plan.add_patch(Rectangle((-p.d/2+p.tf,-p.tw/2),p.d-2*p.tf,p.tw,fc='#b5c3cb',ec=INK,lw=.8))
         from .base_plate_details import fixed_base_washer_geometry
-        side=fixed_base_washer_geometry(c)['side']
+        washer=fixed_base_washer_geometry(c)
+        side=washer['side']
         for i,(x,y) in enumerate(c.anchor_coordinates,1):
             plan.add_patch(Rectangle((x-side/2,y-side/2),side,side,fc='white',ec='#536372',
                                      lw=.85,ls='--',gid=f'rib_detail_washer_A{i}'))
+            plan.add_patch(Circle((x,y),washer['plate_hole']/2,fc='none',ec='#536372',lw=.65,
+                                  ls=':',gid=f'rib_detail_physical_hole_A{i}'))
             plan.add_patch(Circle((x,y),c.db/2,fc='white',ec=INK,lw=.9,gid=f'rib_detail_anchor_A{i}'))
         draw_plan(plan,c,labels=True)
         m=max(c.L,c.B)*.17

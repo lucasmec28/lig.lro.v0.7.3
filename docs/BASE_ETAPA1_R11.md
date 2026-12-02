@@ -167,6 +167,10 @@ A malha B de 306.204 nós alcançou o carregamento integral com fatoração PARD
 
 Nos filetes, as **680 comparações** da solicitação por milímetro na mesma posição ficaram dentro de 5% entre A e B. O maior desvio foi 4,45%. As maiores variações nas médias de cordão e nos máximos por milímetro foram 1,47% e 3,08%, respectivamente. Na comparação das malhas extremas E e B, oito leituras de esforço por milímetro excederam 5%, com máximo de 5,36%. No A4, a tração em z = 0 foi 69,119165 N pelas forças nodais e 69,119164 N pelo corpo superior na malha B.
 
+### Comparação local com os mesmos recortes nos três globais
+
+Na janela 3, o último recorte de refinamento H3 deu 16,393 / 16,415 N·mm/mm com o global E, 16,221 / 16,242 com A e 16,377 / 16,404 com B. Na janela 5, o recorte com margem de 9 mm e alvo superior de 0,065 mm deu 3,108 / 3,049 com E, 2,811 / 2,751 com A e 3,214 / 3,156 com B. A última comparação da janela 5 ultrapassa o limite de 5% apesar de o tamanho da malha local ter sido mantido. A localização das arestas e o campo imposto pelo modelo global influenciam a diferença. Na junta lateral NM4, a tensão equivalente do tensor médio no último milímetro, no alvo local de 0,10 mm, foi 233,29 MPa na nervura e 198,40 MPa na mesa para o terceiro contorno B.
+
 ## Reprodução
 
 Os modelos e os recortes mantêm o detalhe elástico da R09. O adaptador registra o método linear e verifica no log a fatoração PARDISO quando ela é solicitada. A compilação usada nesta revisão foi feita com a distribuição CalculiX 2.24, GNU Fortran 14 e oneMKL 2025.3.0 LP64, com a camada GNU de threads. O [patch do driver](../tools/base_cfe/calculix224_pardiso_ooc.patch) expõe a opção de fatoração em disco pela variável LRO_OOC e interrompe a execução se PARDISO comunicar erro. Os hashes dos binários e das soluções constam do arquivo numérico.

@@ -15,6 +15,10 @@ _GRADS = np.stack([shape_grad(p) for p in _NATURAL])
 _TRI_RULE = np.array([[4, 1, 1], [1, 4, 1], [1, 1, 4]]) / 6
 
 
+class UnsupportedSection(ValueError):
+    """The geometric cut falls outside the integration method's physical domain."""
+
+
 def _clip(vertices, axis, value, sign):
     """Clip a cyclic polygon to one coordinate half-space."""
     if not len(vertices):
@@ -146,7 +150,7 @@ class SectionField:
         z_area = z2_area = 0.0
         for i in np.flatnonzero(use):
             if not self.straight[i]:
-                raise ValueError('Curved cell in the cut window; a curved section integration is required')
+                raise UnsupportedSection('Curved cell in the cut window; a curved section integration is required')
             corners = self.xyz[i, :4]
             polygon = _polygon(corners, axis, level, self.tol[i])
             for d, low, high in bounds:

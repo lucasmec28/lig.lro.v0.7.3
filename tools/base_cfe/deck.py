@@ -57,7 +57,9 @@ def section_loads(model):
                   'loaded_area':integrated_area,'top_moment':my}
 
 
-def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None):
+def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None,max_load_increment=.25):
+    if isinstance(max_load_increment, bool) or not isinstance(max_load_increment, (int,float)) or not math.isfinite(max_load_increment) or not 1e-6 <= max_load_increment <= 1.:
+        raise ValueError('Maximum load increment must be between 1e-6 and 1')
     if model.get('connection_type')=='base_fixed_contact_preparation':
         raise ValueError('A montagem com porca de nivelamento e contato haste–furo ainda não está implementada neste solver histórico.')
     current=model.get('formulation')=='frictionless_leveling_nut_contact_v1'
@@ -194,8 +196,8 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
     # geometry (CCX *STEP documentation distinguishes these nonlinearities).
     # The authorized fitted mesh uses its actual coincident contact surfaces,
     # with no ramped geometric clearance offset.
-    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver,
-                  '.25,1.,1e-6,.25','*CLOAD'])
+    step = '.25,1.,1e-6,.25' if max_load_increment == .25 else f'{max_load_increment:.12g},1.,1e-6,{max_load_increment:.12g}'
+    lines.extend(['*STEP,NLGEOM=NO,INC=100','*STATIC,SOLVER='+linear_solver,step,'*CLOAD'])
     for n,force in loads.items():
         for dof,val in enumerate(force,1):
             if abs(val)>1e-12:lines.append(f'{n},{dof},{val:.12g}')

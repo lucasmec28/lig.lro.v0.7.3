@@ -132,3 +132,26 @@ def test_lateral_cjp_unit_lengths_preserve_a_uniform_traction():
         for row in out['unit_lengths']:
             assert row['normal_N_per_mm']==pytest.approx(100.)
             assert row['shear_N_per_mm']==pytest.approx(0.,abs=1e-12)
+
+
+def test_individual_plate_ligaments_use_real_fabrication_diameter_and_parent_stress():
+    from test_base_cfe_plane_cuts import cube
+    from tools.base_cfe.plate_strength_field import curved_tensor_cut, net_ligaments
+    from tools.base_cfe.plane_cuts import SectionField
+    assert list(net_ligaments(1, 30., -30., 30., [(0.,30.)], 11.)) == [(-30.,-11.),(11.,30.)]
+    # Overlapping projections are merged, and tangent holes remove zero width.
+    assert list(net_ligaments(1, 0., -10., 10., [(-2.,0.),(1.,0.),(9.,3.)], 3.)) == [(-10.,-5.),(4.,10.)]
+    xyz = cube()
+    xyz[:,:,1] += .08*xyz[:,:,1]*(1-xyz[:,:,1])
+    u = np.zeros_like(xyz)
+    field = SectionField(xyz,u,2.,0.)
+    field.stress = np.zeros((len(xyz),4,3,3))
+    field.stress[:,:,0,0] = 10 + 4*xyz[:,:4,2]
+    field.stress[:,:,1,1] = -3
+    field.stress[:,:,0,1] = field.stress[:,:,1,0] = 2
+    result, integration = curved_tensor_cut(field,u,(2.,0.),1,.37,.11,.91,1.)
+    assert integration['depth'] >= 3
+    for tr in result.values():
+        for side,expected in [('bottom',10.),('top',14.)]:
+            face=tr['faces'][side]
+            np.testing.assert_allclose([face['sigma_x_MPa'],face['sigma_y_MPa'],face['tau_xy_MPa']], [expected,-3.,2.], atol=1e-9)

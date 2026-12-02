@@ -627,6 +627,9 @@ def render():
     saved=s.get('bp_report')
     if saved and saved[0]==digest and saved[1]==detailed and can_export:
         st.download_button('Baixar memória da placa de base .docx',saved[2],'Memoria_placa_de_base_LRO.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    if c.stiffener_detail in ('web', 'flange', 'both') and c.direct_anchor_shear and can_export:
+        from .base_mef_result import render_result
+        render_result(c.to_dict(), 'bp_mef_result')
     st.divider();st.subheader('Alcance deste modelo')
     st.write('Geometria normativa Tipo 1, sem enrijecedores, com 4, 6 ou 8 chumbadores externos em duas linhas. C1/C2/C3 e T1/T2/T3 são selecionados automaticamente pelos esforços. Outro arranjo de placa, chumbadores ou enrijecedores pode ser viável e precisa de um modelo próprio.')
     with st.expander('Premissas adotadas e verificações complementares'):

@@ -1,0 +1,527 @@
+{
+  "schema": "lro.base_fixed_mef_result.v1",
+  "qualified_for_design": false,
+  "project_sha256": "2a2489e24b070122a8fa756ff41da44c6b19a2becefaaa667f766142558c16b5",
+  "model_sha256": "dd1da9d041f95cb803ee35b3156c95ddc8f1a1bbb8998736813c9fbce65854a2",
+  "input_sha256": "d5e3c09be02f70bb11c202b77b598145022858e14237f1939895339a71a20d1e",
+  "frd_sha256": "5dcf021feda8f38009111ff7a29417ea39d9957da01ca45a8f657d771bb0105b",
+  "rows": [
+    [
+      "Balanço x −",
+      "Momento integrado no aço",
+      -0.2264155428925045,
+      "kN·m"
+    ],
+    [
+      "Balanço x −",
+      "Momento pelas reações",
+      -0.24618070364554115,
+      "kN·m"
+    ],
+    [
+      "Balanço x −",
+      "Diferença relativa entre o corte e as reações",
+      8.028720553782783,
+      "%"
+    ],
+    [
+      "Balanço x +",
+      "Momento integrado no aço",
+      0.8002129206786929,
+      "kN·m"
+    ],
+    [
+      "Balanço x +",
+      "Momento pelas reações",
+      0.8662006515347855,
+      "kN·m"
+    ],
+    [
+      "Balanço x +",
+      "Diferença relativa entre o corte e as reações",
+      7.618065253030194,
+      "%"
+    ],
+    [
+      "Grout",
+      "Ação vertical na placa, positiva para cima",
+      35.98033,
+      "kN"
+    ],
+    [
+      "Porcas de nivelamento",
+      "Ação vertical na placa, positiva para cima",
+      12.501828,
+      "kN"
+    ],
+    [
+      "Arruelas superiores",
+      "Ação vertical na placa, positiva para cima",
+      -8.48301067,
+      "kN"
+    ],
+    [
+      "Hastes–furos",
+      "Ação vertical na placa, positiva para cima",
+      0.0008491808519999999,
+      "kN"
+    ],
+    [
+      "A1",
+      "Axial na face inferior da placa, tração positiva",
+      3.388216469299322,
+      "kN"
+    ],
+    [
+      "A1",
+      "Cortante resultante na mesma seção",
+      0.20969620366815675,
+      "kN"
+    ],
+    [
+      "A1",
+      "Momento fletor resultante na mesma seção",
+      0.004646688682614184,
+      "kN·m"
+    ],
+    [
+      "A2",
+      "Axial na face inferior da placa, tração positiva",
+      3.38053856930304,
+      "kN"
+    ],
+    [
+      "A2",
+      "Cortante resultante na mesma seção",
+      0.21021560661270125,
+      "kN"
+    ],
+    [
+      "A2",
+      "Momento fletor resultante na mesma seção",
+      0.004655637069580056,
+      "kN·m"
+    ],
+    [
+      "A3",
+      "Axial na face inferior da placa, tração positiva",
+      0.06197142698819309,
+      "kN"
+    ],
+    [
+      "A3",
+      "Cortante resultante na mesma seção",
+      2.8790813465185083,
+      "kN"
+    ],
+    [
+      "A3",
+      "Momento fletor resultante na mesma seção",
+      0.009848727925873425,
+      "kN·m"
+    ],
+    [
+      "A4",
+      "Axial na face inferior da placa, tração positiva",
+      0.061880033044991074,
+      "kN"
+    ],
+    [
+      "A4",
+      "Cortante resultante na mesma seção",
+      2.882688875395691,
+      "kN"
+    ],
+    [
+      "A4",
+      "Momento fletor resultante na mesma seção",
+      0.009847875692614265,
+      "kN·m"
+    ],
+    [
+      "A5",
+      "Axial na face inferior da placa, tração positiva",
+      0.7952302253337877,
+      "kN"
+    ],
+    [
+      "A5",
+      "Cortante resultante na mesma seção",
+      1.4529963266285855,
+      "kN"
+    ],
+    [
+      "A5",
+      "Momento fletor resultante na mesma seção",
+      0.0008482888563046096,
+      "kN·m"
+    ],
+    [
+      "A6",
+      "Axial na face inferior da placa, tração positiva",
+      0.7943255372843856,
+      "kN"
+    ],
+    [
+      "A6",
+      "Cortante resultante na mesma seção",
+      1.4441872096740018,
+      "kN"
+    ],
+    [
+      "A6",
+      "Momento fletor resultante na mesma seção",
+      0.0008289694159022021,
+      "kN·m"
+    ],
+    [
+      "W_NA1_M/placa",
+      "Filete, esforço médio por comprimento de 3 a 4 mm",
+      42.204684735082346,
+      "N/mm"
+    ],
+    [
+      "W_NA1_M/mesa",
+      "Filete, esforço médio por comprimento de 39 a 40 mm",
+      174.54282852782586,
+      "N/mm"
+    ],
+    [
+      "W_NA1_P/placa",
+      "Filete, esforço médio por comprimento de 2 a 3 mm",
+      42.556529287653014,
+      "N/mm"
+    ],
+    [
+      "W_NA1_P/mesa",
+      "Filete, esforço médio por comprimento de 39 a 40 mm",
+      182.06739238335356,
+      "N/mm"
+    ],
+    [
+      "W_NA2_M/placa",
+      "Filete, esforço médio por comprimento de 3 a 4 mm",
+      122.03710343438043,
+      "N/mm"
+    ],
+    [
+      "W_NA2_M/mesa",
+      "Filete, esforço médio por comprimento de 39 a 40 mm",
+      459.0819280160838,
+      "N/mm"
+    ],
+    [
+      "W_NA2_P/placa",
+      "Filete, esforço médio por comprimento de 3 a 4 mm",
+      126.92312093825787,
+      "N/mm"
+    ],
+    [
+      "W_NA2_P/mesa",
+      "Filete, esforço médio por comprimento de 39 a 40 mm",
+      353.14761913241915,
+      "N/mm"
+    ],
+    [
+      "W_NM1_M/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      56.23860986813979,
+      "N/mm"
+    ],
+    [
+      "W_NM1_P/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      82.06690267041881,
+      "N/mm"
+    ],
+    [
+      "W_NM2_M/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      82.14765465359372,
+      "N/mm"
+    ],
+    [
+      "W_NM2_P/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      55.8447907372161,
+      "N/mm"
+    ],
+    [
+      "W_NM3_M/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      122.29615160374162,
+      "N/mm"
+    ],
+    [
+      "W_NM3_P/placa",
+      "Filete, esforço médio por comprimento de 1 a 2 mm",
+      136.21990589322667,
+      "N/mm"
+    ],
+    [
+      "W_NM4_M/placa",
+      "Filete, esforço médio por comprimento de 1 a 2 mm",
+      136.57496323207909,
+      "N/mm"
+    ],
+    [
+      "W_NM4_P/placa",
+      "Filete, esforço médio por comprimento de 0 a 1 mm",
+      122.0352978095219,
+      "N/mm"
+    ],
+    [
+      "Filetes",
+      "Maior índice global por comprimento unitário",
+      0.501989604773764,
+      "Sd/Rd"
+    ],
+    [
+      "NM1",
+      "Penetração total, normal com sinal de 39 a 40 mm",
+      369.1657751967996,
+      "N/mm"
+    ],
+    [
+      "NM1",
+      "Normal com sinal, índice individual do trecho de 39 a 40 mm",
+      0.16243294108659184,
+      "Sd/Rd"
+    ],
+    [
+      "NM1",
+      "Penetração total, cisalhamento resultante de 39 a 40 mm",
+      324.5940785741672,
+      "N/mm"
+    ],
+    [
+      "NM1",
+      "Cisalhamento resultante, índice individual do trecho de 39 a 40 mm",
+      0.23803565762105597,
+      "Sd/Rd"
+    ],
+    [
+      "NM2",
+      "Penetração total, normal com sinal de 39 a 40 mm",
+      362.9036429524292,
+      "N/mm"
+    ],
+    [
+      "NM2",
+      "Normal com sinal, índice individual do trecho de 39 a 40 mm",
+      0.15967760289906888,
+      "Sd/Rd"
+    ],
+    [
+      "NM2",
+      "Penetração total, cisalhamento resultante de 39 a 40 mm",
+      301.05327809588783,
+      "N/mm"
+    ],
+    [
+      "NM2",
+      "Cisalhamento resultante, índice individual do trecho de 39 a 40 mm",
+      0.22077240393698444,
+      "Sd/Rd"
+    ],
+    [
+      "NM3",
+      "Penetração total, normal com sinal de 39 a 40 mm",
+      -1078.151146608419,
+      "N/mm"
+    ],
+    [
+      "NM3",
+      "Normal com sinal, índice individual do trecho de 39 a 40 mm",
+      0.47438650450770437,
+      "Sd/Rd"
+    ],
+    [
+      "NM3",
+      "Penetração total, cisalhamento resultante de 39 a 40 mm",
+      811.964477331588,
+      "N/mm"
+    ],
+    [
+      "NM3",
+      "Cisalhamento resultante, índice individual do trecho de 39 a 40 mm",
+      0.5954406167098313,
+      "Sd/Rd"
+    ],
+    [
+      "NM4",
+      "Penetração total, normal com sinal de 39 a 40 mm",
+      -1121.5052300050863,
+      "N/mm"
+    ],
+    [
+      "NM4",
+      "Normal com sinal, índice individual do trecho de 39 a 40 mm",
+      0.49346230120223805,
+      "Sd/Rd"
+    ],
+    [
+      "NM4",
+      "Penetração total, cisalhamento resultante de 39 a 40 mm",
+      891.7471793876225,
+      "N/mm"
+    ],
+    [
+      "NM4",
+      "Cisalhamento resultante, índice individual do trecho de 39 a 40 mm",
+      0.6539479315509232,
+      "Sd/Rd"
+    ],
+    [
+      "Chapa · x=40, y=[0,6.25]",
+      "Equivalente em plano na face inferior da faixa",
+      20.90041060924591,
+      "MPa"
+    ],
+    [
+      "Chapa · x=40, y=[0,6.25]",
+      "Indicador elástico da faixa em relação a fy/γa1",
+      0.091961806680682,
+      "σeq/(fy/γa1)"
+    ]
+  ],
+  "limitations": [
+    "A área roscada e a resistência à ruptura da haste são necessárias para o índice axial. As forças e os momentos da haste estão na tabela.",
+    "Nas faixas perfuradas, a integração trata cada ligamento separadamente e exclui o diâmetro do furo de fabricação. O campo elástico provém da montagem com contato ajustado haste–furo."
+  ],
+  "hardware_reference": "Explicit synthetic elastic collars, Dlower=30 mm, Hlower=12 mm; not standard hex nuts and not dimensions supplied for a project.",
+  "assembly": [
+    [
+      "Cálculo",
+      "Nós",
+      139514,
+      "nós"
+    ],
+    [
+      "Cálculo",
+      "Elementos sólidos",
+      77770,
+      "elementos"
+    ],
+    [
+      "Cálculo",
+      "Resíduo normalizado de equilíbrio global",
+      1.938229806333507e-06,
+      "1"
+    ],
+    [
+      "Placa",
+      "Comprimento",
+      200.0,
+      "mm"
+    ],
+    [
+      "Placa",
+      "Largura",
+      140.0,
+      "mm"
+    ],
+    [
+      "Placa",
+      "Espessura",
+      25.0,
+      "mm"
+    ],
+    [
+      "Furação",
+      "Diâmetro físico",
+      22.0,
+      "mm"
+    ],
+    [
+      "Haste",
+      "Diâmetro elástico ajustado",
+      17.0,
+      "mm"
+    ],
+    [
+      "Arruela",
+      "Lado",
+      32.0,
+      "mm"
+    ],
+    [
+      "Arruela",
+      "Espessura",
+      8.0,
+      "mm"
+    ],
+    [
+      "Grout",
+      "Espessura",
+      30.0,
+      "mm"
+    ],
+    [
+      "Arruela",
+      "Furo",
+      20.55,
+      "mm"
+    ],
+    [
+      "Porca inferior",
+      "Diâmetro de apoio",
+      30.0,
+      "mm"
+    ],
+    [
+      "Porca inferior",
+      "Altura",
+      12.0,
+      "mm"
+    ],
+    [
+      "Porca superior",
+      "Área de apoio",
+      300.0,
+      "mm²"
+    ],
+    [
+      "Porca superior",
+      "Altura",
+      12.0,
+      "mm"
+    ],
+    [
+      "Aço",
+      "Módulo de elasticidade",
+      200000.0,
+      "MPa"
+    ],
+    [
+      "Grout",
+      "Módulo de elasticidade",
+      33000.0,
+      "MPa"
+    ],
+    [
+      "Concreto",
+      "Módulo de elasticidade",
+      27000.0,
+      "MPa"
+    ],
+    [
+      "Aço",
+      "Coeficiente de Poisson",
+      0.3,
+      "1"
+    ],
+    [
+      "Concreto",
+      "Coeficiente de Poisson",
+      0.2,
+      "1"
+    ],
+    [
+      "Grout",
+      "Coeficiente de Poisson",
+      0.2,
+      "1"
+    ]
+  ]
+}

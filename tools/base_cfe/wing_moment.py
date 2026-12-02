@@ -10,7 +10,7 @@ from .bearing_balance import model_balance
 from .contact_actions import read_pairs
 from .forces import read_stresses
 from .global_weld_review import gauss_vertices
-from .plane_cuts import SectionField
+from .plane_cuts import SectionField, UnsupportedSection
 from .plate_nodal import global_fields, internal
 
 
@@ -53,7 +53,7 @@ def external_bounds(
             raise ValueError("Unknown hardware face: " + name)
         low, high = sorted(direction * x for x in anchor_extents[anchor])
         if low <= cut <= high:
-            raise ValueError(
+            raise UnsupportedSection(
                 "Plane crosses a hardware interface; its resultant cannot be allocated"
             )
         if low > cut:
@@ -160,7 +160,7 @@ def review(directory, offset=0.0):
                 xyz[cells], u[cells], local["steel_E"], local["steel_nu"]
             )
             if not np.all(field.straight):
-                raise ValueError("Curved cell in flange-face cut")
+                raise UnsupportedSection("Curved cell in flange-face cut")
             ids = np.asarray(m["sets"][name])[intersects]
             field.stress = gauss_vertices([stresses[i] for i in ids], np.eye(3))
             result = field.cut(

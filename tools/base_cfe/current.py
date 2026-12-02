@@ -1,4 +1,5 @@
 """Development analysis of an explicit project assembly or a named synthetic case."""
+from contextlib import contextmanager
 import argparse
 from dataclasses import replace
 import json
@@ -141,6 +142,22 @@ def from_app_export(project, supplement):
     )
 
 
+@contextmanager
+def packaged_project():
+    root=Path(__file__).resolve().parents[2]
+    with tempfile.TemporaryDirectory(prefix='lro_current_') as temp:
+        for archive in ('codigo_lro.zip','dg39_candidate.zip'):
+            with zipfile.ZipFile(root/archive) as z:z.extractall(temp)
+        sys.path.insert(0,temp)
+        import lro
+        lro.__path__.insert(0,str(root/'base_plate_overlay/lro'))
+        try:
+            yield
+        finally:
+            lro.__path__.remove(str(root/'base_plate_overlay/lro'))
+            sys.path.remove(temp)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output-dir',type=Path,required=True)
@@ -165,17 +182,16 @@ def main():
                    help='Imprint a fixed box at this margin in mm. Repeat to compare nested cuts on one mesh.')
     p.add_argument('--app-assembly',type=Path,help='Supplement for the ordinary external-row project exported by Streamlit')
     p.add_argument('--washer-side',type=float,help='Upper square washer side for the synthetic case, mm')
+    p.add_argument('--component-results', action='store_true', help='Generate a result file for the ordinary Streamlit project after solving')
     p.add_argument('--executable')
+    p.add_argument('--linear-solver', choices=['SPOOLES','PARDISO','ITERATIVE CHOLESKY','ITERATIVE SCALING'], default='SPOOLES')
+    p.add_argument('--max-load-increment', type=float, default=.25)
     p.add_argument('--library-dir')
     p.add_argument('--timeout',type=int,default=300)
     args=p.parse_args()
-    root=Path(__file__).resolve().parents[2]
-    with tempfile.TemporaryDirectory(prefix='lro_current_') as temp:
-        for archive in ('codigo_lro.zip','dg39_candidate.zip'):
-            with zipfile.ZipFile(root/archive) as z:z.extractall(temp)
-        sys.path.insert(0,temp)
-        import lro
-        lro.__path__.insert(0,str(root/'base_plate_overlay/lro'))
+    if args.component_results and not (args.project and args.executable):
+        p.error("--component-results requires --project and --executable")
+    with packaged_project():
         if args.project:
             if any(value is not None for value in (args.shear_path, args.solid_fillet_leg, args.washer_side)):
                 p.error('Keep project shear path, fillet leg and washer side in the input file')
@@ -201,13 +217,18 @@ def main():
                        section_window=args.section_window,section_size=args.section_size,section_margin=args.section_margin,vertical_tip_size=args.vertical_fillet_tip_size,
                        section_top_size=args.section_top_size)
         from .deck import write
-        write(model,args.output_dir,contact_method=args.contact_method,normal_penalty=args.normal_penalty)
+        write(model,args.output_dir,linear_solver=args.linear_solver,contact_method=args.contact_method,normal_penalty=args.normal_penalty,max_load_increment=args.max_load_increment)
         print(json.dumps({'stage':'mesh','nodes':len(model['nodes']),
                           'elements':len(model['elements']),'contacts':len(model['contact_pairs']),
                           'minimum_jacobian':model['minimum_jacobian']}),flush=True)
         if args.executable:
-            print(json.dumps(solve(model,args.output_dir,args.executable,library_dir=args.library_dir,
+            del model
+            print(json.dumps(solve(args.output_dir / "mesh.json",args.output_dir,args.executable,library_dir=args.library_dir,linear_solver=args.linear_solver,max_load_increment=args.max_load_increment,
                                    timeout=args.timeout,contact_method=args.contact_method,normal_penalty=args.normal_penalty),indent=2))
+            if args.component_results:
+                from .app_result import write_report
+                write_report(args.output_dir, project, json.loads(args.app_assembly.read_text()) if args.app_assembly else None, args.output_dir / "resultado_app.json")
+
 
 
 if __name__=='__main__':main()

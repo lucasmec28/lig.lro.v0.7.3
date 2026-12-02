@@ -435,3 +435,34 @@ def test_in_plane_linearization_recovers_exact_membrane_and_biaxial_bending():
                 + 3 * exact[0, 1] ** 2
             )
         )
+
+
+def test_imported_global_result_is_bound_to_current_project_and_finite_values():
+    from base_plate_overlay.lro.base_mef_result import (
+        SCHEMA,
+        project_digest,
+        read_for_project,
+    )
+
+    project = {"connection": {"rib_fillet_leg": 6.0, "M": -3000000.0}}
+    packet = dict(
+        schema=SCHEMA,
+        qualified_for_design=False,
+        project_sha256=project_digest(project),
+        model_sha256="a" * 64,
+        input_sha256="b" * 64,
+        frd_sha256="c" * 64,
+        rows=[["A4", "Tração", 3.2, "kN"]],
+        assembly=[["Haste", "Diâmetro", 17, "mm"]],
+    )
+    assert read_for_project(json.dumps(packet), project)["rows"] == packet["rows"]
+    with pytest.raises(ValueError, match="diferem"):
+        read_for_project(
+            json.dumps(packet), {"connection": {"rib_fillet_leg": 5.0, "M": -3000000.0}}
+        )
+    packet["rows"][0][2] = float("nan")
+    with pytest.raises(ValueError, match="inválida"):
+        read_for_project(json.dumps(packet), project)
+    packet["qualified_for_design"] = True
+    with pytest.raises(ValueError, match="Formato"):
+        read_for_project(json.dumps(packet), project)

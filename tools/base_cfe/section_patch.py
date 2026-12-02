@@ -434,7 +434,7 @@ def patch_mesh(
             a["id"] for a in model["preparation"]["anchors"] if a["id"] in groups
         ]
         for aid in anchors:
-            for group in (aid, aid + "_LOWER_NUT", "PLATE", "GROUT"):
+            for group in (aid, aid + "_LOWER_NUT", aid + "_NUT", aid + "_WASHER", "PLATE", "GROUT"):
                 if group not in groups:
                     continue
                 for radius, triangles in cylinder_faces(model, group, aid).items():

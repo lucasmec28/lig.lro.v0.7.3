@@ -8,7 +8,7 @@ from .forces import EDGES
 
 
 def cylinder_faces(model, group, anchor_id="A4"):
-    """Exact parent face connectivity on the two concentric R06 contact cylinders."""
+    """Parent facets of the shank, holes and equivalent circular nuts at this anchor."""
     anchor = next(a for a in model["preparation"]["anchors"] if a["id"] == anchor_id)
     center = np.array([anchor["x"], anchor["y"]])
     rod = anchor["pitch_diameter"] / 2
@@ -19,6 +19,11 @@ def cylinder_faces(model, group, anchor_id="A4"):
         anchor_id + "_LOWER_NUT": [rod, nut],
         "GROUT": [rod, nut],
     }
+    if group in (anchor_id + "_WASHER", anchor_id + "_NUT"):
+        hole = model["assembly"]["washer_hole"] / 2
+        outer = np.sqrt(model["assembly"]["nut_bearing_area"] / np.pi + hole**2)
+        radii[anchor_id + "_NUT"] = [rod, outer]
+        radii[anchor_id + "_WASHER"] = [hole]
     if group not in radii:
         return {}
     cells = np.array([model["elements"][str(i)] for i in model["sets"][group]])

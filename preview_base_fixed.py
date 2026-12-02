@@ -20,5 +20,11 @@ sys.path.insert(0, workspace.name)
 import lro
 lro.__path__.insert(0, str(ROOT / 'base_plate_overlay/lro'))
 st.set_page_config(page_title='Base W engastada · revisão', layout='wide',initial_sidebar_state='collapsed')
-from lro.base_plate_ui import render
-render()
+mode = st.radio('Modelo da base', ['Base Tipo 1 com linhas externas', 'Montagem MEF por gabarito'],
+                horizontal=True, key='bp_review_type')
+if mode == 'Montagem MEF por gabarito':
+    from lro.base_layout_ui import render
+    render(ROOT / 'examples/base_W_gabarito_misto_R11.json')
+else:
+    from lro.base_plate_ui import render
+    render()

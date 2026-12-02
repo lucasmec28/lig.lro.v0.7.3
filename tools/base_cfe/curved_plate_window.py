@@ -27,7 +27,7 @@ def with_midpoints(corners):
     return np.concatenate((corners, corners[:, _EDGES].mean(axis=2)), axis=1)
 
 
-def crossing_children(xyz, u, material, axis, level, depth):
+def crossing_children(xyz, u, material, axis, level, depth, *, vertex_stress=None):
     natural = _UNIT[None, :, :]
     for _ in range(depth):
         natural = with_midpoints(natural)[:, _OCTANTS].reshape(-1, 4, 3)
@@ -49,6 +49,12 @@ def crossing_children(xyz, u, material, axis, level, depth):
     jac = xyz.T @ grads
     if np.any(np.linalg.det(jac) <= 0):
         raise ValueError("Nonpositive curved-cell Jacobian")
+    if vertex_stress is not None:
+        # Extrapolated Gauss stresses are linear in the natural coordinates of
+        # the true parent. Evaluate them before approximating each child cut.
+        q = natural
+        bary = np.concatenate((1 - q.sum(axis=2, keepdims=True), q), axis=2)
+        return with_midpoints(corners), np.einsum("eqk,kij->eqij", bary, vertex_stress)
     du = (u.T @ grads) @ np.linalg.inv(jac)
     E, nu = material
     mu = E / (2 * (1 + nu))

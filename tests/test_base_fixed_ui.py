@@ -107,3 +107,67 @@ def test_stiffener_strength_inputs_follow_project_and_report():
     report = Document(BytesIO(a.session_state['bp_report'][2]))
     content = '\n'.join(cell.text for table in report.tables for row in table.rows for cell in row.cells)
     assert 'Aço dos enrijecedores' in content and '485' in content
+
+
+def test_numeric_result_on_screen_is_removed_when_design_load_changes():
+    import json
+    from base_plate_overlay.lro.base_mef_result import SCHEMA, project_digest
+
+    a = launch()
+    a.selectbox(key='bp_stiffener_detail').set_value('both').run()
+    if not any(e.key=='bp_mef_result' for e in a.file_uploader):
+        project=json.loads((ROOT/'examples/base_W_CJP_montagem_R07.json').read_text())['input']['base']
+        a=AppTest.from_file(str(ROOT/'preview_base_fixed.py'),default_timeout=45)
+        a.session_state['_base_plate_project']=project
+        a.run()
+    data=a.session_state['_base_plate_project']
+    packet=dict(schema=SCHEMA,qualified_for_design=False,project_sha256=project_digest(data),
+                model_sha256='1'*64,input_sha256='2'*64,frd_sha256='3'*64,
+                rows=[['A4','Tração da haste',0.069,'kN']],assembly=[['Placa','Espessura',25.,'mm']])
+    a.file_uploader(key='bp_mef_result').set_value(('resultado.json',json.dumps(packet).encode(),'application/json')).run()
+    assert not a.exception
+    assert any('Campo de deslocamentos SHA-256' in v.value for v in a.caption)
+    a.number_input(key='bp_M_kgfm').set_value(51.).run()
+    assert any('diferem do projeto' in w.value for w in a.warning)
+    assert not any('Campo de deslocamentos SHA-256' in v.value for v in a.caption)
+
+
+def test_actual_solved_external_project_and_result_upload():
+    import json
+
+    path = ROOT / 'examples/base_W_resultado_R11.json'
+    result = json.loads(path.read_bytes())
+    project = json.loads((ROOT / 'examples/base_W_tela_R11.json').read_bytes())
+    a = AppTest.from_file(str(ROOT/'preview_base_fixed.py'), default_timeout=45)
+    a.session_state['_base_plate_project'] = project
+    a.run()
+    a.file_uploader(key='bp_mef_result').set_value(('resultado.json', path.read_bytes(), 'application/json')).run()
+    assert not a.exception
+    assert any(result['frd_sha256'] in v.value for v in a.caption)
+    assert any('Grout' in frame.value['Componente'].values for frame in a.dataframe if 'Componente' in frame.value)
+    a.number_input(key='bp_M_kgfm').set_value(-30.).run()
+    assert any('diferem do projeto' in w.value for w in a.warning)
+    assert not any(result['frd_sha256'] in v.value for v in a.caption)
+
+
+def test_layout_editor_draws_actual_internal_and_mixed_anchor_rows():
+    app = launch()
+    app.radio(key='bp_review_type').set_value('Montagem MEF por gabarito').run()
+    app.button[0].click().run()
+    assert not app.exception
+    coords = next(t.value for t in app.dataframe if 'Haste' in t.value)
+    assert len(coords) == 6 and list(coords['x (mm)']).count(0) == 2
+    import json
+    solved = (ROOT/'examples/base_W_resultado_misto_R11.json').read_bytes()
+    app.file_uploader(key='mef_layout_result').set_value(('misto.json',solved,'application/json')).run()
+    assert not app.exception
+    digest = json.loads(solved)['frd_sha256']
+    assert any(digest in c.value for c in app.caption)
+    selector = next(s for s in app.selectbox if s.label=='Posição dos chumbadores')
+    selector.set_value('internal').run()
+    assert not app.exception
+    coords = next(t.value for t in app.dataframe if 'Haste' in t.value)
+    assert list(coords['Haste']) == ['A1','A2'] and set(coords['x (mm)']) == {0}
+    assert not any('Chumbadores por linha externa' == s.label for s in app.selectbox)
+    assert not any(digest in c.value for c in app.caption)
+    assert any('diferem do projeto' in w.value for w in app.warning)
