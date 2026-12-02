@@ -241,6 +241,16 @@ def detail_widgets(column):
         if layout in ('flange','both'):
             st.caption(LATERAL_JOINT)
         if layout in ('web','flange','both'):
+            plates = [name for name, steel in STEELS.items() if steel.plate_allowed]
+            st.selectbox('Aço dos enrijecedores', plates, index=None, placeholder='Selecione o aço',
+                         key='bp_rib_steel')
+            st.number_input('Resistência mínima do metal de solda dos filetes f_w (MPa)',
+                            min_value=0.1, value=None, step=5., placeholder='Informe o valor especificado',
+                            key='bp_rib_weld_fu')
+            if layout in ('flange','both') and st.session_state.get('bp_cw_model', 'off') == 'off':
+                st.selectbox('Aço da mesa do pilar na junta de penetração total', ['unspecified', *STEELS],
+                             key='bp_cw_column_steel',
+                             format_func=lambda name: 'Não especificado' if name == 'unspecified' else name)
             leg = st.number_input('Perna dos dois filetes contínuos das nervuras (mm)',
                                   min_value=0.01, value=None, step=0.5, format="%.2f",
                                   placeholder="Informe a perna", key='bp_rib_fillet_leg',

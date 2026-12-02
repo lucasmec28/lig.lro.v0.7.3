@@ -11,7 +11,7 @@ from .unit_welds import fillet_summary
 
 
 def evaluate(
-    directory, fw, rib_fy=None, flange_fy=None, local_fillets=(), local_cjps=()
+    directory, fw=None, rib_fy=None, flange_fy=None, local_fillets=(), local_cjps=()
 ):
     """Design-level applied actions and ordinary-combination factors. Diagnostic only."""
     load_packaged_weld_solver()
@@ -29,6 +29,30 @@ def evaluate(
     has_cjp = detail in ("flange", "both")
     if local_cjps and not has_cjp:
         raise ValueError("This project has no lateral CJP joints")
+    from lro.models import STEELS
+
+    selected = {"weld_fu": c.get("rib_weld_fu")}
+    grades = {}
+    if has_cjp:
+        grades = {
+            "rib_fy": c.get("rib_steel"),
+            "flange_fy": c.get("column_weld", {}).get("column_steel"),
+        }
+        selected.update(
+            {
+                key: STEELS[grade].fy if grade in STEELS else None
+                for key, grade in grades.items()
+            }
+        )
+    explicit = {"weld_fu": fw, "rib_fy": rib_fy, "flange_fy": flange_fy}
+    sources = {
+        key: ("explicit_diagnostic" if explicit[key] is not None else "project")
+        for key in selected
+    }
+    fw = fw if fw is not None else selected["weld_fu"]
+    if has_cjp:
+        rib_fy = rib_fy if rib_fy is not None else selected["rib_fy"]
+        flange_fy = flange_fy if flange_fy is not None else selected["flange_fy"]
     strengths = dict(weld_fu=fw)
     if has_cjp:
         strengths.update(rib_fy=rib_fy, flange_fy=flange_fy)
@@ -75,6 +99,8 @@ def evaluate(
         model_sha256=mesh_sha,
         global_frd_sha256=global_frd,
         assumed_strengths_MPa=strengths,
+        material_source=sources,
+        project_grades=grades,
         gamma_a1=G1,
         gamma_w2=G2,
         fillet_leg_mm=leg,
@@ -185,7 +211,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument(
-        "--fw", type=float, required=True, help="Specified weld ultimate strength, MPa"
+        "--fw",
+        type=float,
+        help="Weld ultimate strength, MPa; defaults to the project specification",
     )
     p.add_argument(
         "--rib-fy", type=float, help="Required for active lateral CJP joints"

@@ -233,6 +233,24 @@ def test_unit_resistances_keep_each_original_interval_and_source(tmp_path, monke
     with pytest.raises(ValueError, match="matching global"):
         evaluate(tmp_path, 485, 250, 250, [local])
 
+    c = model["input"]["base"]["connection"]
+    c.update(
+        rib_steel="ASTM A36",
+        rib_weld_fu=485.0,
+        column_weld={"column_steel": "ASTM A572 Gr.50"},
+    )
+    specified = evaluate(tmp_path)
+    assert specified["assumed_strengths_MPa"] == {
+        "weld_fu": 485.0,
+        "rib_fy": 250.0,
+        "flange_fy": 345.0,
+    }
+    assert set(specified["material_source"].values()) == {"project"}
+    assert specified["CJP_Rd_N_per_mm"] == result["CJP_Rd_N_per_mm"]
+    diagnostic = evaluate(tmp_path, 500.0)
+    assert diagnostic["material_source"]["weld_fu"] == "explicit_diagnostic"
+    assert diagnostic["material_source"]["rib_fy"] == "project"
+
     model["input"]["base"]["connection"]["stiffener_detail"] = "web"
     (tmp_path / "unit_cjp.json").unlink()
     web_only = evaluate(tmp_path, 485)

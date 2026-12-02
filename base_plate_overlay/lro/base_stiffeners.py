@@ -7,7 +7,7 @@ Canonical dimensions are mm. x follows the web, y follows the flanges.
 from dataclasses import dataclass
 import math
 from .rib_washer_gap import clearance
-from .models import Issue,finite_real
+from .models import STEELS,Issue,finite_real
 from .display_precision import display_format
 
 LAYOUTS={'none':'Sem enrijecedores','web':'Enrijecedores de alma',
@@ -178,6 +178,16 @@ def input_rows(c):
                 f" Seção geométrica por junta: {display_format(joint['length_mm'],'g')} × "
                 f"{display_format(joint['thickness_mm'],'g')} mm.")
             rows.append(("Nervuras laterais · junta com a mesa", LATERAL_JOINT, "Uma seção por nervura."+section))
+        if c.rib_steel in STEELS:
+            rows.append(("Aço dos enrijecedores", c.rib_steel,
+                         f"fy = {display_format(STEELS[c.rib_steel].fy,'g')} MPa."))
+        if finite_real(c.rib_weld_fu):
+            rows.append(("Metal de solda dos filetes das nervuras",
+                         f"fw = {display_format(c.rib_weld_fu,'g')} MPa", "Resistência mínima especificada."))
+        if "flange" in families(c) and c.column_weld.column_steel in STEELS:
+            grade = c.column_weld.column_steel
+            rows.append(("Metal-base da mesa na junta lateral", grade,
+                         f"fy = {display_format(STEELS[grade].fy,'g')} MPa."))
         nearest = closest_washer_to_weld(c)
         if nearest is not None:
             gap, rib, anchor = nearest

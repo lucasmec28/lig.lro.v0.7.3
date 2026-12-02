@@ -89,3 +89,21 @@ def test_exported_screen_project_preserves_weld_leg_and_signed_loads_in_cfe():
     assert local.anchor_coordinates == local.base.anchor_coordinates
     assert hardware.plate_hole == saved['connection']['direct_shear']['hole_diameter']
     assert any('Maior índice de referência' in text.value for text in a.caption)
+
+
+def test_stiffener_strength_inputs_follow_project_and_report():
+    a = launch()
+    a.selectbox(key='bp_stiffener_detail').set_value('both').run()
+    a.selectbox(key='bp_rib_steel').set_value('ASTM A36').run()
+    a.number_input(key='bp_rib_weld_fu').set_value(485.).run()
+    a.selectbox(key='bp_cw_column_steel').set_value('ASTM A572 Gr.50').run()
+    assert not a.exception
+    project = a.session_state['_base_plate_project']
+    data = project['connection']
+    assert data['rib_steel'] == 'ASTM A36' and data['rib_weld_fu'] == 485.
+    assert data['column_weld']['column_steel'] == 'ASTM A572 Gr.50'
+    next(b for b in a.button if b.label=='Gerar memória da placa de base').click().run()
+    assert not a.exception
+    report = Document(BytesIO(a.session_state['bp_report'][2]))
+    content = '\n'.join(cell.text for table in report.tables for row in table.rows for cell in row.cells)
+    assert 'Aço dos enrijecedores' in content and '485' in content
