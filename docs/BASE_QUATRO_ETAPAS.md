@@ -11,6 +11,8 @@
 
 A [verificação R10](BASE_REFERENCIAS_CONTATO_R10.md) registra o ensaio de contato no CalculiX, o equilíbrio de forças e momentos nas interfaces da R09 e a comparação com o espécime físico nº 1. A idealização de placa rígida superestimou a rigidez medida em 72,7%.
 
+A [revisão R11](BASE_ETAPA1_R11.md) confere o momento total dos dois balanços da placa por equilíbrio e por corte dos sólidos. O estudo registra esforços de garganta por milímetro e compara o apoio do espécime experimental pelo grout e pelas porcas.
+
 ### 1 · Placa e A4
 
 A [verificação R09](BASE_ETAPA1_R09.md) acompanha onze seções da placa sob compressão de 40 kN, momento de 3 kN·m e cortante de 2 kN. No confronto das malhas globais F e E, os onze fletores atendem ao critério de 5%. Os torsores das janelas 0, 3 e 5 excedem esse limite. Na janela 5, o controle com contorno idêntico e alvo de 0,28 e 0,20 mm também excede 5% nos dois lados. No A4, as forças axiais nodais e pelo corpo inferior na malha E foram 69,1403 e 69,1395 N, respectivamente.

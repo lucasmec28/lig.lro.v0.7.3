@@ -5,6 +5,7 @@ from collections import defaultdict
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -20,6 +21,7 @@ from .forces import EDGES
 from .inspect_current import verified_run
 from .lateral_cjp import upper_end
 from .results import frd_nodal
+from .run import confirms_pardiso
 from .rod_cut import RodCut, shape
 from .boundary_transfer import boundary_values, cylinder_edge_nodes, cylinder_faces
 from .grade_root import grade_root
@@ -590,6 +592,18 @@ def condensed_reactions(nodal, equations, prescribed, symmetry):
     return np.where(fixed, values, 0.0)
 
 
+def patch_binary(exe, parent_hash, explicit_hash, env):
+    digest = sha256(exe.read_bytes()).hexdigest()
+    if digest == parent_hash and explicit_hash is None:
+        return digest
+    if digest != explicit_hash:
+        raise ValueError("Use the parent solver executable or pin the patch executable SHA-256")
+    result = subprocess.run([str(exe), "-v"], env=env, capture_output=True, text=True, timeout=10)
+    if result.returncode not in (0, 201) or not re.search(r"\bVersion\s+2\.24\b", result.stdout):
+        raise ValueError("The alternate patch solver must be CalculiX 2.24")
+    return digest
+
+
 def solve(
     parent,
     directory,
@@ -614,6 +628,7 @@ def solve(
     section_collar=False,
     buffer_section=False,
     refine_vertical_fillet=False,
+    patch_executable_sha256=None,
 ):
     if (
         level not in (range(4) if joint or section_collar else range(3))
@@ -916,10 +931,10 @@ def solve(
                 lines.append(
                     ",".join(f"{n},{j},{w:.14g}" for n, j, w in data[k : k + 4])
                 )
-    if linear_solver not in ("SPOOLES", "ITERATIVE CHOLESKY"):
+    if linear_solver not in ("SPOOLES", "PARDISO", "ITERATIVE CHOLESKY"):
         raise ValueError("Unknown patch solver")
     static = (
-        "*STATIC" if linear_solver == "SPOOLES" else "*STATIC,SOLVER=" + linear_solver
+        "*STATIC,SOLVER=" + linear_solver
     )
     lines.extend(["*STEP,NLGEOM=NO,INC=100", static, "1.,1.,1e-6,1.", "*BOUNDARY"])
     lines.extend(f"{n},2,2,0." for n in sorted(symmetry))
@@ -940,8 +955,14 @@ def solve(
     # Large global dictionaries and per-line strings are unnecessary during the
     # external sparse solve, when peak memory is governed by contact allocation.
     del lines, m
-    if sha256(exe.read_bytes()).hexdigest() != run["executable_sha256"]:
-        raise ValueError("Use the parent solver executable")
+    env = dict(os.environ, OMP_NUM_THREADS="2", CCX_NPROC_RESULTS="2")
+    if library:
+        env["LD_LIBRARY_PATH"] = str(library)
+    digest = patch_binary(exe, run["executable_sha256"], patch_executable_sha256, env)
+    if reuse and digest != run["executable_sha256"]:
+        prior = directory / "results.json"
+        if not prior.is_file() or json.loads(prior.read_text()).get("solver_sha256") != digest:
+            raise ValueError("Unrecorded alternate binary for the reused patch")
     if reuse:
         saved = deck.read_bytes()
         if (
@@ -959,9 +980,6 @@ def solve(
     else:
         directory.mkdir(parents=True, exist_ok=False)
         deck.write_bytes(content)
-        env = dict(os.environ, OMP_NUM_THREADS="2", CCX_NPROC_RESULTS="2")
-        if library:
-            env["LD_LIBRARY_PATH"] = str(library)
         with (directory / "solver.log").open("w") as log:
             subprocess.run(
                 [str(exe), "-i", "patch"],
@@ -977,6 +995,7 @@ def solve(
         float((directory / "patch.sta").read_text().splitlines()[-1].split()[4]) != 1.0
         or "*ERROR" in solver_log
         or "Job finished" not in solver_log
+        or (linear_solver == "PARDISO" and not confirms_pardiso(solver_log))
     ):
         raise ValueError("Incomplete submodel solution")
     nodal = frd_nodal(directory / "patch.frd", "DISP")
@@ -1117,7 +1136,9 @@ def solve(
         ],
         rib_symmetry_work_N=rib_work,
         refinement_bands_mm=[2.0, 0.45][:level] if fine_root else None,
-        solver_sha256=run["executable_sha256"],
+        solver_sha256=digest,
+        global_solver_sha256=run["executable_sha256"],
+        boundary_source_solver_sha256=source_run["executable_sha256"],
         frd_sha256=sha256((directory / "patch.frd").read_bytes()).hexdigest(),
         plate_gauss_dat_sha256=sha256(
             (directory / "patch.dat").read_bytes()
@@ -1155,6 +1176,7 @@ if __name__ == "__main__":
     p.add_argument("directory", type=Path)
     p.add_argument("--executable", type=Path, required=True)
     p.add_argument("--library-dir", type=Path)
+    p.add_argument("--patch-executable-sha256", help="Pin an independent CalculiX 2.24 binary when comparing sparse solvers")
     p.add_argument("--radius", type=float, required=True)
     p.add_argument("--height", type=float, required=True)
     p.add_argument("--level", type=int, required=True)
@@ -1164,7 +1186,7 @@ if __name__ == "__main__":
         help="Independent global solution for the same physical fixture",
     )
     p.add_argument(
-        "--linear-solver", choices=("SPOOLES", "ITERATIVE CHOLESKY"), default="SPOOLES"
+        "--linear-solver", choices=("SPOOLES", "PARDISO", "ITERATIVE CHOLESKY"), default="SPOOLES"
     )
     p.add_argument("--refine-free-shank", action="store_true")
     p.add_argument("--full-upper-hardware", action="store_true")
@@ -1226,6 +1248,7 @@ if __name__ == "__main__":
         a.section_collar,
         a.buffer_section,
         a.refine_vertical_fillet,
+        a.patch_executable_sha256,
     )
     (a.directory / "results.json").write_text(
         json.dumps(output, indent=2, allow_nan=False) + "\n"

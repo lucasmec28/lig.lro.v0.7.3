@@ -122,7 +122,7 @@ class SectionField:
                 moment += (size[:,None] * product).sum(axis=0) / 12
         return dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist())
 
-    def cut(self, axis, level, origin, *, bounds=(), side='minus', first_axis=None):
+    def cut(self, axis, level, origin, *, bounds=(), side='minus', first_axis=None, z_geometry=False):
         """Positive coordinate normal. bounds contains (axis, lower, upper)."""
         origin = np.asarray(origin, float)
         if (axis not in (0, 1, 2) or first_axis not in (None, 0, 1, 2) or side not in ('minus', 'plus') or origin.shape != (3,)
@@ -141,6 +141,7 @@ class SectionField:
         area, force, moment = 0., np.zeros(3), np.zeros(3)
         z_first = np.zeros(3)
         first = np.zeros(3)
+        z_area = z2_area = 0.0
         for i in np.flatnonzero(use):
             if not self.straight[i]:
                 raise ValueError('Curved cell in the cut window; a curved section integration is required')
@@ -156,6 +157,10 @@ class SectionField:
                 shapes = np.column_stack([1 - natural.sum(axis=1), natural])
                 traction = shapes @ self.stress[i, :, :, axis]
                 area += da
+                if z_geometry:
+                    z = quadrature[:, 2] - origin[2]
+                    z_area += da * z.mean()
+                    z2_area += da * (z*z).mean()
                 force += da * traction.mean(axis=0)
                 moment += da * np.cross(quadrature - origin, traction).mean(axis=0)
                 z_first += da * ((quadrature[:, 2:3] - origin[2]) * traction).mean(axis=0)
@@ -164,6 +169,9 @@ class SectionField:
                     first += da * (lever[:,None] * traction).mean(axis=0)
         result = dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist(),
                       z_first_traction_Nmm=z_first.tolist())
+        if z_geometry and area > 0:
+            result['centroid_z_mm'] = float(origin[2] + z_area / area)
+            result['centroidal_int_z2_mm4'] = float(z2_area - z_area*z_area/area)
         if first_axis is not None:
             result['first_traction_Nmm'] = first.tolist()
         return result

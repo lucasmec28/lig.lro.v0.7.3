@@ -35,8 +35,10 @@ def test_fused_corner_throat_with_uniform_hydrostatic_stress():
                     verts[[1,2]]=verts[[2,1]]
                 corners.append(root + 130*(verts-.5))
             xyz=np.array([np.vstack([v,[(v[a]+v[b])/2 for a,b in EDGES]]) for v in corners])
-            cuts=throat_cut(xyz,.0001*xyz,(200000.,.3),leg,root,span,outward,receiver)
+            cuts=throat_cut(xyz,.0001*xyz,(200000.,.3),leg,root,span,outward,receiver,unit_lengths=True)
             for cut in cuts.values():
+                for row in cut["unit_lengths"]:
+                    assert row["resultant_N_per_mm"] == pytest.approx(leg/np.sqrt(2)*50.)
                 assert cut['area_mm2']==pytest.approx(np.linalg.norm(span)*leg/np.sqrt(2))
                 assert cut['mean_MPa']==pytest.approx(50.)
                 np.testing.assert_allclose(cut['force_N'],50*cut['area_mm2']*(outward-receiver)/np.sqrt(2),atol=1e-7)

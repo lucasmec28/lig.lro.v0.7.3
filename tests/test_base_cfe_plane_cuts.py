@@ -150,3 +150,11 @@ def test_batch_full_cut_matches_independent_triangle_quadrature():
             batched = field.full_cut(axis, level, origin)
             for name in ('area_mm2', 'force_N', 'moment_Nmm'):
                 assert batched[name] == pytest.approx(reference[name], abs=1e-10)
+
+
+def test_cut_centroid_and_second_moment_for_translated_reference():
+    xyz = cube()
+    field = SectionField(xyz, patch(xyz), 100., 0.)
+    val = field.cut(0, 0.5, [0.5, 0., 9.], z_geometry=True)
+    assert val["centroid_z_mm"] == pytest.approx(0.5)
+    assert val["centroidal_int_z2_mm4"] == pytest.approx(1/12)

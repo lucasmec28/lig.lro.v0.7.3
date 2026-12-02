@@ -1,0 +1,41 @@
+--- a/pardiso.c
++++ b/pardiso.c
+@@ -301,10 +301,22 @@
+ 
+   mkl_domain_set_num_threads(mthread_mkl,MKL_DOMAIN_PARDISO);
+   
++  if (getenv("LRO_OOC")){
++    extern void pardisoinit(void *,const int *,int *);
++    pardisoinit(pt,&mtype,iparm);
++    iparm[59]=2;
++    iparm[1]=2;
++  }
++  if (getenv("LRO_SYMBOLIC_ONLY")){
++    phase=11;
++    FORTRAN(pardiso,(pt,&maxfct,&mnum,&mtype,&phase,neq,aupardiso,pointers,icolpardiso,perm,&nrhs,iparm,&msglvl,b,x,&error));
++    printf("symbolic result eq=%d error=%d peakKB=%d persistentKB=%d factorsKB=%d oocKB=%d\n",*neq,error,iparm[14],iparm[15],iparm[16],iparm[62]); fflush(stdout); exit(error!=0);
++  }
+   FORTRAN(pardiso,(pt,&maxfct,&mnum,&mtype,&phase,neq,aupardiso,
+ 		   pointers,icolpardiso,perm,&nrhs,iparm,&msglvl,
+                    b,x,&error));
+ 
++  if(error){fprintf(stderr,"PARDISO error %d for phase %d\n",error,phase); exit(2);}
+   return;
+ }
+ 
+@@ -345,6 +357,7 @@
+   for(i=0;i<*nrhs**neq;i++){b[i]=x[i];}
+   SFREE(x);
+ 
++  if(error){fprintf(stderr,"PARDISO error %d for phase %d\n",error,phase); exit(2);}
+   return;
+ }
+ 
+@@ -372,6 +385,7 @@
+   SFREE(aupardiso);
+   SFREE(pointers);
+ 
++  if(error){fprintf(stderr,"PARDISO error %d for phase %d\n",error,phase); exit(2);}
+   return;
+ }
+ 

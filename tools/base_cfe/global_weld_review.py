@@ -56,7 +56,7 @@ def gauss_vertices(gauss, rotation):
     return rotation@tensor@rotation.T
 
 
-def throat_cut(xyz, u, material, leg, root, span, outward, receiver_normal, *, gauss=None):
+def throat_cut(xyz, u, material, leg, root, span, outward, receiver_normal, *, gauss=None, unit_lengths=False):
     # Proper orthonormal basis. The clipping window restricts a joined corner
     # to the nominal throat of the particular weld being measured.
     n = (outward-receiver_normal)/np.sqrt(2)
@@ -77,6 +77,22 @@ def throat_cut(xyz, u, material, leg, root, span, outward, receiver_normal, *, g
             raise ValueError(f'Incomplete weld throat: {area} / {expected}')
         force = rotation.T@cut['force_N']
         result[side] = dict(area_mm2=area,force_N=force.tolist(),mean_MPa=float(np.linalg.norm(force)/area))
+        if unit_lengths:
+            length = float(np.linalg.norm(span))
+            edges = [*np.arange(0., length), length]
+            along = np.sign(end[0]-start[0])
+            pieces = []
+            for lo, hi in zip(edges, edges[1:]):
+                a, b = sorted((start[0] + along*lo, start[0] + along*hi))
+                segment = field.cut(1, start[1], start, bounds=[(0,a,b), bounds[1]], side=side)
+                if not np.isclose(segment["area_mm2"], (hi-lo)*depth, rtol=1e-7):
+                    raise ValueError("Incomplete unit length of weld throat")
+                vector = rotation.T @ segment["force_N"]
+                pieces.append(dict(length_interval_mm=[float(lo),float(hi)], force_N=vector.tolist(),
+                                   resultant_N_per_mm=float(np.linalg.norm(vector)/(hi-lo))))
+            if not np.allclose(np.sum([v["force_N"] for v in pieces],axis=0),force,rtol=1e-7,atol=1e-5):
+                raise ValueError("Unit lengths do not recover the whole weld force")
+            result[side]["unit_lengths"] = pieces
     return result
 
 

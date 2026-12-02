@@ -18,6 +18,7 @@ E_STEEL = 200000.0  # assumed for both steel components
 LEVER = 2080.0
 I_COLUMN = (225.0 * 220.0**3 - (225.0 - 10.0) * 190.0**3) / 12
 K_MEASURED = 9756.0  # kN m/rad, Table 7
+THREAD_YIELD = 885.0  # MPa, coupon from threaded anchor, Materials section
 
 
 def compliance_matrix(x, y, pitch, e_concrete, e_grout, nu=0.20):
@@ -40,7 +41,12 @@ def compliance_matrix(x, y, pitch, e_concrete, e_grout, nu=0.20):
 
 
 def specimen(
-    n=32, e_concrete=25000.0, e_grout=25000.0, thread_length=200.0, nut_d=32.0
+    n=32,
+    e_concrete=25000.0,
+    e_grout=25000.0,
+    thread_length=200.0,
+    nut_d=32.0,
+    grout_footprint="intact",
 ):
     # 545 mm anchorage from the top of the foundation plus 50 mm grout to the lower plate face.
     length = 545.0 + GROUT_DEPTH
@@ -52,6 +58,14 @@ def specimen(
     x, y = [q.ravel() for q in np.meshgrid(col, col)]
     # Suppress grout where each lower nut bears. Centre sampling converges on this footprint.
     mask = (np.abs(x) - ROW_X) ** 2 + (np.abs(y) - ROW_X) ** 2 >= (nut_d / 2) ** 2
+    if grout_footprint == "inscribed_diamond":
+        # Location of the four vertices is idealized. The post-test inspection
+        # described an intact central rhombus but did not dimension its corners.
+        mask &= np.abs(x) + np.abs(y) <= PLATE / 2
+    elif grout_footprint == "no_grout":
+        mask[:] = False
+    elif grout_footprint != "intact":
+        raise ValueError("Unknown grout footprint")
     x, y = x[mask], y[mask]
     c = compliance_matrix(x, y, pitch, e_concrete, e_grout)
     k0 = 4 * rod_k
@@ -63,7 +77,10 @@ def specimen(
     active = x > 0
     for _ in range(60):
         q = np.zeros_like(x)
-        q[active] = solve(cm[np.ix_(active, active)], target[active], assume_a="pos")
+        if active.any():
+            q[active] = solve(
+                cm[np.ix_(active, active)], target[active], assume_a="pos"
+            )
         gap = cm @ q - target
         change = (q > 1e-8) | (gap < -1e-10)
         if np.array_equal(active, change):
@@ -71,7 +88,7 @@ def specimen(
         active = change
     else:
         raise RuntimeError("Unilateral active set did not converge")
-    if np.min(q) < -1e-7 or np.min(gap) < -1e-8 or np.max(np.abs(q * gap)) > 1e-7:
+    if np.any(q < -1e-7) or np.any(gap < -1e-8) or np.any(np.abs(q * gap) > 1e-7):
         raise RuntimeError("Unilateral contact fails complementarity")
     grout_force = q.sum() * pitch**2
     w0 = -grout_force / k0
@@ -83,7 +100,17 @@ def specimen(
     stiffness = moment / rotation / 1e6
     # Derived global drift includes column bending as in Table 5 of the paper.
     tip = LEVER * rotation + moment * LEVER**2 / (3 * E_STEEL * I_COLUMN)
+    # Extrapolation of constant elastic load shares to the tensile coupon yield.
+    # Each row contains two rods. Embedded-seat flexibility and bending are absent.
+    tension_per_rod = -float(min(row)) / 2
+    elastic_axial_yield = moment / 1e6 * THREAD_YIELD * A_THREAD / tension_per_rod
     return dict(
+        grout_footprint=grout_footprint,
+        retained_grout_area_mm2=int(mask.sum()) * pitch**2,
+        compressive_rod_row_force_N=max(float(max(row)), 0.0),
+        grout_share_of_compression=grout_force
+        / (grout_force + max(float(max(row)), 0.0)),
+        pure_axial_first_rod_yield_kNm=elastic_axial_yield,
         cells_per_side=n,
         concrete_E_MPa=e_concrete,
         grout_E_MPa=e_grout,
@@ -94,7 +121,7 @@ def specimen(
         K_kNm_rad=stiffness,
         percent_vs_test=100 * (stiffness / K_MEASURED - 1),
         reaction_grout_N=grout_force,
-        centroid_grout_mm=float(np.dot(q, x) / q.sum()),
+        centroid_grout_mm=float(np.dot(q, x) / q.sum()) if grout_force > 0 else None,
         row_reactions_N=row.tolist(),
         vertical_residual_N=force,
         moment_kNm=moment / 1e6,
@@ -118,5 +145,14 @@ if __name__ == "__main__":
         "method": "rigid plate, bilateral axial rods with two seated nut faces, linear grout on an elastic half-space",
         "initial_stiffness_experiment_kNm_rad": K_MEASURED,
         "results": rows,
+        "grout_footprint_cases": [
+            specimen(n, grout_footprint=footprint)
+            for n, footprint in (
+                (32, "inscribed_diamond"),
+                (48, "inscribed_diamond"),
+                (64, "inscribed_diamond"),
+                (16, "no_grout"),
+            )
+        ],
     }
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

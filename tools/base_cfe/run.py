@@ -17,6 +17,10 @@ from .results import base_summary
 from .forces import check_interfaces
 
 
+def confirms_pardiso(log):
+    return re.search(r"Factoring the system of equations using the (?:un)?symmetric pardiso solver", log, re.I) is not None
+
+
 def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None):
     connection=model.get('input',{}).get('base',{}).get('connection',{})
     if all(k in connection and connection[k]==0. for k in ('N','M','V')):
@@ -65,7 +69,9 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
     # STA columns: step, increment, attempt, iterations, total time, step time, dt.
     reached=bool(rows and len(rows[-1])>=7 and abs(float(rows[-1][4])-1.)<1e-8)
     outputs=all((directory/('base.'+ext)).is_file() and (directory/('base.'+ext)).stat().st_size>100 for ext in ('dat','frd'))
-    if result.returncode or '*ERROR' in log or missing_ties or not reached or not outputs:
+    if linear_solver == 'PARDISO':
+        provenance['pardiso_factorization_confirmed'] = confirms_pardiso(log)
+    if result.returncode or '*ERROR' in log or missing_ties or not reached or not outputs or not provenance.get('pardiso_factorization_confirmed', True):
         provenance['failure']='Solução incompleta, erro, vínculo não conectado ou saída ausente; consulte solver.log.'
         provenance['returncode']=result.returncode
         (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
@@ -97,7 +103,7 @@ if __name__=='__main__':
     parser.add_argument('--library-dir')
     parser.add_argument('--output-dir',required=True)
     parser.add_argument('--timeout',type=int,default=600)
-    parser.add_argument('--linear-solver',choices=['SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'],default='SPOOLES')
+    parser.add_argument('--linear-solver',choices=['SPOOLES','PARDISO','ITERATIVE CHOLESKY','ITERATIVE SCALING'],default='SPOOLES')
     parser.add_argument('--contact-method',choices=['mortar','penalty'],default='mortar')
     parser.add_argument('--normal-penalty',type=float)
     args=parser.parse_args()

@@ -63,7 +63,7 @@ def write(model,directory,*,linear_solver='SPOOLES',contact_method='mortar',norm
     current=model.get('formulation')=='frictionless_leveling_nut_contact_v1'
     if model.get('formulation') is not None and not current:
         raise ValueError('Formulação de contato desconhecida.')
-    if linear_solver not in ('SPOOLES','ITERATIVE CHOLESKY','ITERATIVE SCALING'):
+    if linear_solver not in ('SPOOLES','PARDISO','ITERATIVE CHOLESKY','ITERATIVE SCALING'):
         raise ValueError('Solver linear não reconhecido pelo adaptador.')
     if contact_method not in ('mortar','penalty'):
         raise ValueError('Método de contato não reconhecido pelo adaptador.')
