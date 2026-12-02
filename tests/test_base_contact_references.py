@@ -179,6 +179,7 @@ def test_unit_resistances_keep_each_original_interval_and_source(tmp_path, monke
         "input": {
             "base": {
                 "connection": {
+                    "stiffener_detail": "both",
                     "rib_fillet_leg": 6,
                     "flange_stiffener_t": 12,
                     "column": {"tf": 10},
@@ -231,3 +232,146 @@ def test_unit_resistances_keep_each_original_interval_and_source(tmp_path, monke
     local.write_text(json.dumps({"source_frd_sha256": "different", "leg_mm": 6}))
     with pytest.raises(ValueError, match="matching global"):
         evaluate(tmp_path, 485, 250, 250, [local])
+
+    model["input"]["base"]["connection"]["stiffener_detail"] = "web"
+    (tmp_path / "unit_cjp.json").unlink()
+    web_only = evaluate(tmp_path, 485)
+    assert web_only["cjp"] == {} and web_only["CJP_Rd_N_per_mm"] == {}
+    assert set(web_only["assumed_strengths_MPa"]) == {"weld_fu"}
+
+
+def test_whole_throat_and_same_intervals_are_checked_even_if_the_peak_moves():
+    from tools.base_cfe.unit_convergence import paired_units
+
+    def record(values):
+        units = [
+            dict(length_interval_mm=[i, i + 1], resultant_N_per_mm=v)
+            for i, v in enumerate(values)
+        ]
+        return {
+            "leg_mm": 6.0,
+            "throats": {"joint": {"minus": {"mean_MPa": 5.0, "unit_lengths": units}}},
+        }
+
+    left, right = record([5.0, 20.0, 0.0]), record([21.0, 5.0, 0.0])
+    row = paired_units(left, right, 5)["joint/minus"]
+    assert row["peak_N_per_mm"]["percent"] == pytest.approx(100 / 21)
+    assert row["peak_intervals_mm"] == [[1, 2], [0, 1]]
+    assert row["exceeding_units"] == 2
+    assert row["worst_fixed_unit"]["interval_mm"] == [0, 1]
+    right["throats"]["joint"]["minus"]["unit_lengths"][0]["length_interval_mm"] = [
+        0.1,
+        1,
+    ]
+    with pytest.raises(ValueError, match="intervals"):
+        paired_units(left, right, 5)
+
+
+def test_complete_model_balances_six_components_and_detects_missing_anchor():
+    from tools.base_cfe.bearing_balance import model_balance
+
+    pairs = {("PLATE_BOTTOM", "GROUT_TOP"): [0, 0, 40000, 0, 0, 0]}
+    for anchor in ("A1", "A2", "A3", "A4"):
+        pairs[(anchor + "_GROUT_SHAFT", "GROUT_" + anchor)] = [0] * 6
+        pairs[("PLATE_" + anchor + "_LOWER", anchor + "_LOWER_TOP")] = [0] * 6
+        pairs[(anchor + "_WASHER_BOTTOM", "PLATE_" + anchor + "_UPPER")] = [0] * 6
+        pairs[(anchor + "_PLATE_SHAFT", "PLATE_" + anchor + "_HOLE")] = [0] * 6
+    pairs[("A1_PLATE_SHAFT", "PLATE_A1_HOLE")] = [10, 30, 0, -750, 250, 400]
+    load = dict(force=[10, 30, -40000], moment_at_plate_top=[0, 0, 400])
+    model = dict(
+        symmetry_y=False,
+        sets=dict.fromkeys(("A1", "A2", "A3", "A4")),
+        input=dict(
+            base=dict(connection=dict(tp=25, shear_path="anchors")),
+            local=dict(plate_length=180),
+        ),
+    )
+    report = model_balance({"load_equilibrium": load}, model, pairs)
+    assert len(report["nominal_load_plus_contact"]) == 6
+    assert report["relative_nominal_residual"] == 0
+    assert report["vertical_force_on_modeled_upper_N"]["grout"] == 40000
+    load["moment_at_plate_top"][2] += 360
+    assert model_balance({"load_equilibrium": load}, model, pairs)[
+        "relative_nominal_residual"
+    ] == pytest.approx(2 / 40000)
+    without_a3 = {k: v for k, v in pairs.items() if "A3" not in "/".join(k)}
+    with pytest.raises(ValueError, match="inventory"):
+        model_balance({"load_equilibrium": load}, model, without_a3)
+
+
+def test_open_grout_plane_leaves_only_hardware_in_wing():
+    from tools.base_cfe.wing_moment import external_bounds
+
+    faces = {
+        "PLATE_BOTTOM/GROUT_TOP": {"action_on_upper_N_Nmm": [0] * 6},
+        "A1_WASHER_BOTTOM/PLATE_A1_UPPER": {
+            "action_on_upper_N_Nmm": [0, 0, -50, 0, 3000, 0]
+        },
+    }
+    wing = external_bounds(faces, 1, {"A1": [50, 70]}, 90, 40, 1)
+    assert wing["total_bounds_Nmm"] == [-1000, -1000]
+
+
+def test_load_envelope_retains_signed_concurrent_components_and_matching_build():
+    from copy import deepcopy
+    from tools.base_cfe.load_envelope import envelope
+
+    a = dict(
+        signature="same",
+        actions=dict(N=40000, M=3e6, V=2000),
+        assumed_strengths_MPa={"weld_fu": 485},
+        model_sha256="meshA",
+        frd_sha256="a",
+        interface_Fz_N={"grout": 3500},
+        demands={
+            "shank/A2/shear_N": dict(value=30, wrench_N_Nmm=[30, 0, 5, 40, 0, 0]),
+            "shank/A2/bending_Nmm": dict(value=40, wrench_N_Nmm=[30, 0, 5, 40, 0, 0]),
+        },
+    )
+    b = deepcopy(a)
+    b.update(actions=dict(N=40000, M=-3e6, V=-2000), frd_sha256="b")
+    b["demands"]["shank/A2/shear_N"].update(
+        value=50, wrench_N_Nmm=[0, -50, 20, -10, 0, 0]
+    )
+    b["demands"]["shank/A2/bending_Nmm"].update(
+        value=10, wrench_N_Nmm=[0, -50, 20, -10, 0, 0]
+    )
+    result = envelope({"pos": a, "neg": b})["governing"]
+    assert result["shank/A2/shear_N"]["case"] == "neg"
+    assert result["shank/A2/shear_N"]["wrench_N_Nmm"][3] == -10
+    assert result["shank/A2/bending_Nmm"]["case"] == "pos"
+    b["signature"] = "another leg"
+    with pytest.raises(ValueError, match="Connection"):
+        envelope({"pos": a, "neg": b})
+    with pytest.raises(ValueError, match="Duplicate"):
+        envelope({"initial": a, "repeated": deepcopy(a)})
+
+
+def test_common_curvature_recovers_given_moment_and_axial_force():
+    from tools.base_cfe.wing_moment import plane_section_reference
+
+    parts = {
+        "base": dict(
+            area_mm2=1000.0,
+            centroid_z_mm=5.0,
+            inertia_y_mm4=1000 * 10**2 / 12,
+            axial_N=200.0,
+        ),
+        "rib": dict(
+            area_mm2=200.0,
+            centroid_z_mm=20.0,
+            inertia_y_mm4=200 * 20**2 / 12,
+            axial_N=100.0,
+        ),
+    }
+    report = plane_section_reference(parts, -12000.0)
+    predicted = report["members"]
+    assert sum(
+        p["axial_N_at_common_curvature"] for p in predicted.values()
+    ) == pytest.approx(300)
+    origin_moment = sum(
+        p["moment_Nmm_at_own_centroid"]
+        + p["axial_N_at_common_curvature"] * parts[name]["centroid_z_mm"]
+        for name, p in predicted.items()
+    )
+    assert origin_moment == pytest.approx(12000.0)

@@ -58,7 +58,7 @@ def rod_trace(xyz, conn, radius, center):
     return upper, active, float(area), len(traces[0])
 
 
-def review(directory):
+def review(directory, *, all_anchors=False):
     run, m = verified_run(directory)
     if (
         m["assembly"]["washer_welded"]
@@ -67,16 +67,37 @@ def review(directory):
         or run["contact_method"] != "penalty"
     ):
         raise ValueError("Expected the R06 bearing assembly")
-    a = next(v for v in m["preparation"]["anchors"] if v["id"] == "A4")
-    center = np.array([a["x"], a["y"]])
-    radius = a["pitch_diameter"] / 2
     xyz = np.zeros((len(m["nodes"]) + 1, 3))
     u = np.zeros_like(xyz)
     du = frd_nodal(directory / "base.frd", "DISP")
     for k, v in m["nodes"].items():
         xyz[int(k)] = v
         u[int(k)] = du[int(k)]
-    ids = np.array(m["sets"]["A4"])
+    pairs = read_pairs(
+        directory / "base.dat", [(p["slave"], p["master"]) for p in m["contact_pairs"]]
+    )
+    gauss = read_stresses(directory / "base.dat")
+    anchors = {a["id"]: a for a in m["preparation"]["anchors"] if a["id"] in m["sets"]}
+    if not all_anchors:
+        return anchor_section(run, m, xyz, u, pairs, gauss, anchors["A4"])
+    if not anchors:
+        raise ValueError("No modeled anchors")
+    return {
+        "qualified_for_design": False,
+        "symmetry_y": m["symmetry_y"],
+        "section_z_mm": 0.0,
+        "anchors": {
+            name: anchor_section(run, m, xyz, u, pairs, gauss, a)
+            for name, a in anchors.items()
+        },
+    }
+
+
+def anchor_section(run, m, xyz, u, pairs, gauss, a):
+    name = a["id"]
+    center = np.array([a["x"], a["y"]])
+    radius = a["pitch_diameter"] / 2
+    ids = np.array(m["sets"][name])
     rod = np.array([m["elements"][str(e)] for e in ids])
     keep, trace, area, face_count = rod_trace(xyz, rod, radius, center)
     local = m["input"]["local"]
@@ -87,29 +108,29 @@ def review(directory):
     if ix[0] < 0:
         raise ValueError("Missing shank axis at z=0")
     origin = ref + shape(nat)[0][0] @ field.u[ix[0]]
-    ids = np.r_[ids[keep], m["sets"]["A4_NUT"], m["sets"]["A4_WASHER"]]
+    ids = np.r_[ids[keep], m["sets"][f"{name}_NUT"], m["sets"][f"{name}_WASHER"]]
     conn = np.array([m["elements"][str(e)] for e in ids])
-    bearing = np.unique(m["faces"]["A4_PLATE_SHAFT"])
-    washer = np.unique(m["faces"]["A4_WASHER_BOTTOM"])
+    bearing = np.unique(m["faces"][f"{name}_PLATE_SHAFT"])
+    washer = np.unique(m["faces"][f"{name}_WASHER_BOTTOM"])
     active = np.union1d(bearing, trace)
     if not np.isin(active, conn).all() or np.intersect1d(active, washer).size:
         raise ValueError("Virtual lift cannot separate the washer and shaft contacts")
-    pairs = read_pairs(
-        directory / "base.dat", [(p["slave"], p["master"]) for p in m["contact_pairs"]]
-    )
     upper_contacts = set()
     for pair in pairs:
-        for name in pair:
+        for face in pair:
             if (
-                name.startswith("A4_")
-                and np.isin(np.unique(m["faces"][name]), conn).all()
+                face.startswith(name + "_")
+                and np.isin(np.unique(m["faces"][face]), conn).all()
             ):
-                upper_contacts.add(name)
-    if upper_contacts != {"A4_PLATE_SHAFT", "A4_WASHER_BOTTOM"}:
+                upper_contacts.add(face)
+    if upper_contacts != {f"{name}_PLATE_SHAFT", f"{name}_WASHER_BOTTOM"}:
         raise ValueError("Unknown upper-body contact")
-    bearing_force = at_origin(pairs["A4_PLATE_SHAFT", "PLATE_A4_HOLE"], origin)
-    washer_force = at_origin(pairs["A4_WASHER_BOTTOM", "PLATE_A4_UPPER"], origin)
-    gauss = read_stresses(directory / "base.dat")
+    bearing_force = at_origin(
+        pairs[f"{name}_PLATE_SHAFT", f"PLATE_{name}_HOLE"], origin
+    )
+    washer_force = at_origin(
+        pairs[f"{name}_WASHER_BOTTOM", f"PLATE_{name}_UPPER"], origin
+    )
     rows = np.flatnonzero(np.isin(conn, active).any(axis=1))
     block = conn[rows]
     gp = np.array([gauss[e] for e in ids[rows]])
@@ -122,6 +143,7 @@ def review(directory):
         solution_frd_sha256=run["output_sha256"]["frd"],
         dat_sha256=run["output_sha256"]["dat"],
         qualified_for_design=False,
+        anchor_id=name,
         section_z_mm=0.0,
         origin_mm=origin.tolist(),
         mesh_area_mm2=area,
@@ -141,7 +163,17 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument(
+        "--all-anchors",
+        action="store_true",
+        help="Recover each physically modeled shank",
+    )
     args = p.parse_args()
     args.output.write_text(
-        json.dumps(review(args.directory), indent=2, allow_nan=False) + "\n"
+        json.dumps(
+            review(args.directory, all_anchors=args.all_anchors),
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
     )

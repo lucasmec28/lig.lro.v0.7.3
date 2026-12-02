@@ -606,11 +606,23 @@ def patch_binary(exe, parent_hash, explicit_hash, env):
 
 
 def window_box(model, index, radius, height):
-    boxes = [model["section_box"], *model.get("inner_section_boxes", [])] if "section_box" in model else []
-    box = next((b for b in boxes if b["window"] == index and b["margin_mm"] == radius == height), None)
+    boxes = (
+        [model["section_box"], *model.get("inner_section_boxes", [])]
+        if "section_box" in model
+        else []
+    )
+    box = next(
+        (
+            b
+            for b in boxes
+            if b["window"] == index and b["margin_mm"] == radius == height
+        ),
+        None,
+    )
     if index is not None and max(radius, height) > 9 and box is None:
         raise ValueError("An extended section needs an explicit matching physical box")
     return box
+
 
 def solve(
     parent,

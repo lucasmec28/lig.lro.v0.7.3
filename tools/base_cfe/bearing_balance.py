@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +10,7 @@ from .contact_actions import read_pairs
 from .inspect_current import verified_run
 
 
-def summarize(pairs, tp, expected):
+def summarize(pairs, tp, expected, *, anchor_ids=None, plate_length=None):
     """Use first-surface action as printed by CCX. Rebase moments to plate top."""
     faces = {}
     for name, values in pairs.items():
@@ -42,6 +43,8 @@ def summarize(pairs, tp, expected):
     anchors = {
         p.split("/")[0][: -len("_GROUT_SHAFT")] for p in pairs if "_GROUT_SHAFT/" in p
     }
+    if anchor_ids is not None and anchors != set(anchor_ids):
+        raise ValueError("Incomplete anchor contact inventory")
     expected_faces = {"PLATE_BOTTOM/GROUT_TOP"}
     for a in anchors:
         expected_faces.update(
@@ -56,29 +59,75 @@ def summarize(pairs, tp, expected):
     total = np.sum([v["action_on_upper_N_Nmm"] for v in faces.values()], axis=0)
     f = total[:3]
     m = total[3:] - np.cross([0.0, 0.0, tp], f)
-    reduced = np.array([f[0], f[2], m[1]])
-    return {
+    expected = np.asarray(expected, dtype=float)
+    wrench = np.r_[f, m]
+    if expected.shape == (6,):
+        components = np.arange(6)
+    elif expected.shape == (3,):
+        components = np.array([0, 2, 4])
+    else:
+        raise ValueError("Expected three symmetry components or all six components")
+    if not np.isfinite(expected).all():
+        raise ValueError("Invalid applied load")
+    residual = wrench[components] + expected
+    labels = ("Fx_N", "Fy_N", "Fz_N", "Mx_Nmm", "My_Nmm", "Mz_Nmm")
+    by_family = dict(grout=0.0, lower_nuts=0.0, washers=0.0, shaft_bearing=0.0)
+    for name, value in faces.items():
+        if name == "PLATE_BOTTOM/GROUT_TOP":
+            family = "grout"
+        elif name.endswith("_LOWER_TOP"):
+            family = "lower_nuts"
+        elif "_WASHER_BOTTOM/" in name:
+            family = "washers"
+        else:
+            family = "shaft_bearing"
+        by_family[family] += value["action_on_upper_N_Nmm"][2]
+    result = {
         "faces": faces,
         "contact_F_N": f.tolist(),
         "moment_at_plate_top_Nmm": m.tolist(),
-        "sum_contact_and_load_Fx_Fz_My": (reduced + expected).tolist(),
+        "nominal_load_plus_contact": dict(
+            zip((labels[i] for i in components), residual.tolist())
+        ),
+        "vertical_force_on_modeled_upper_N": by_family,
+        "sum_contact_and_load_Fx_Fz_My": residual[
+            [0, 2, 4] if expected.size == 6 else [0, 1, 2]
+        ].tolist(),
     }
+    if plate_length is not None:
+        if not np.isfinite(plate_length) or plate_length <= 0:
+            raise ValueError("Invalid plate length")
+        scale = np.where(components < 3, 1.0, plate_length)
+        reference = max(abs(expected / scale))
+        if reference:
+            result["relative_nominal_residual"] = float(
+                max(abs(residual / scale)) / reference
+            )
+    return result
+
+
+def model_balance(run, model, pairs):
+    c = model["input"]["base"]["connection"]
+    if c["shear_path"] != "anchors":
+        raise ValueError("This upper-body balance requires shear by anchor bearing")
+    f = run["load_equilibrium"]["force"]
+    m = run["load_equilibrium"]["moment_at_plate_top"]
+    expected = [f[0], f[2], m[1]] if model["symmetry_y"] else [*f, *m]
+    return summarize(
+        {"/".join(k): v for k, v in pairs.items()},
+        c["tp"],
+        expected,
+        anchor_ids=[k for k in model["sets"] if re.fullmatch(r"A\d+", k)],
+        plate_length=model["input"]["local"]["plate_length"],
+    )
 
 
 def current(path):
     run, model = verified_run(path)
-    if not model.get("symmetry_y"):
-        raise ValueError("This balance projects the y=0 half-model onto Fx, Fz, My")
     pairs = read_pairs(
         path / "base.dat", [(s["slave"], s["master"]) for s in model["contact_pairs"]]
     )
-    f = run["load_equilibrium"]["force"]
-    m = run["load_equilibrium"]["moment_at_plate_top"]
-    return summarize(
-        {"/".join(k): v for k, v in pairs.items()},
-        model["input"]["base"]["connection"]["tp"],
-        np.array([f[0], f[2], m[1]]),
-    )
+    return model_balance(run, model, pairs)
 
 
 if __name__ == "__main__":

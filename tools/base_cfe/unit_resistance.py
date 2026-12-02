@@ -10,7 +10,9 @@ from .rib_weld_lines import load_packaged_weld_solver
 from .unit_welds import fillet_summary
 
 
-def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=(), local_cjps=()):
+def evaluate(
+    directory, fw, rib_fy=None, flange_fy=None, local_fillets=(), local_cjps=()
+):
     """Design-level applied actions and ordinary-combination factors. Diagnostic only."""
     load_packaged_weld_solver()
     from lro.column_base_weld import G1, G2, cjp_resistance, fillet_line_resistance
@@ -18,39 +20,66 @@ def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=(), local_cjps=()):
     def read(path):
         return json.loads(path.read_bytes())
 
-    for value in (fw, rib_fy, flange_fy):
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError("Positive finite material strengths in MPa are required")
     run, model = verified_run(directory)
     mesh_sha = run["model_sha256"]
     c = model["input"]["base"]["connection"]
+    detail = c["stiffener_detail"]
+    if detail not in ("web", "flange", "both"):
+        raise ValueError("No modeled rib welds in the selected project")
+    has_cjp = detail in ("flange", "both")
+    if local_cjps and not has_cjp:
+        raise ValueError("This project has no lateral CJP joints")
+    strengths = dict(weld_fu=fw)
+    if has_cjp:
+        strengths.update(rib_fy=rib_fy, flange_fy=flange_fy)
+    for value in strengths.values():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (float, int))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                "Positive finite material strengths in MPa are required for the active joints"
+            )
     fillets = read(directory / "unit_welds.json")
-    cjp = read(directory / "unit_cjp.json")
     if (
         mesh_sha != fillets["model_sha256"]
-        or mesh_sha != cjp["model_sha256"]
-        or cjp["outputs"] != fillets["output_sha256"]
-        or run["output_sha256"] != cjp["outputs"]
+        or run["output_sha256"] != fillets["output_sha256"]
     ):
         raise ValueError("Global weld records belong to different calculations")
+    joints = {}
+    cjp_strengths = {}
+    if has_cjp:
+        cjp = read(directory / "unit_cjp.json")
+        if (
+            mesh_sha != cjp["model_sha256"]
+            or run["output_sha256"] != cjp["outputs"]
+            or not cjp["joints"]
+        ):
+            raise ValueError(
+                "Global CJP records belong to a different or incomplete calculation"
+            )
+        joints = cjp["joints"]
+        section = cjp_resistance(
+            1.0, c["flange_stiffener_t"], c["column"]["tf"], rib_fy, flange_fy
+        )
+        cjp_strengths = dict(normal=section["R_normal_N"], shear=section["R_shear_N"])
     leg = fillets["leg_mm"]
     if leg != c["rib_fillet_leg"]:
         raise ValueError("Reported fillet leg disagrees with project geometry")
     fillet_rd = fillet_line_resistance(leg, fw)
-    section = cjp_resistance(
-        1.0, c["flange_stiffener_t"], c["column"]["tf"], rib_fy, flange_fy
-    )
     global_frd = fillets["output_sha256"]["frd"]
     result = dict(
         qualified_for_design=False,
         model_sha256=mesh_sha,
         global_frd_sha256=global_frd,
-        assumed_strengths_MPa=dict(weld_fu=fw, rib_fy=rib_fy, flange_fy=flange_fy),
+        assumed_strengths_MPa=strengths,
         gamma_a1=G1,
         gamma_w2=G2,
         fillet_leg_mm=leg,
         fillet_Rd_N_per_mm=fillet_rd,
-        CJP_Rd_N_per_mm=dict(normal=section["R_normal_N"], shear=section["R_shear_N"]),
+        CJP_Rd_N_per_mm=cjp_strengths,
         fillets={},
         cjp={},
     )
@@ -97,7 +126,7 @@ def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=(), local_cjps=()):
             )
         return ans
 
-    for joint, sections in cjp["joints"].items():
+    for joint, sections in joints.items():
         result["cjp"][joint] = governing_components(
             [
                 (trace, unit)
@@ -158,8 +187,12 @@ if __name__ == "__main__":
     p.add_argument(
         "--fw", type=float, required=True, help="Specified weld ultimate strength, MPa"
     )
-    p.add_argument("--rib-fy", type=float, required=True)
-    p.add_argument("--flange-fy", type=float, required=True)
+    p.add_argument(
+        "--rib-fy", type=float, help="Required for active lateral CJP joints"
+    )
+    p.add_argument(
+        "--flange-fy", type=float, help="Required for active lateral CJP joints"
+    )
     p.add_argument("--local-fillet", action="append", type=Path, default=[])
     p.add_argument("--local-cjp", action="append", type=Path, default=[])
     p.add_argument("--output", type=Path, required=True)

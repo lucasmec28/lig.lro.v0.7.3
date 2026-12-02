@@ -67,3 +67,25 @@ def test_drawing_panel_governing_reference_and_washer_clearance_follow_inputs():
     captions = [item.value for item in a.caption]
     assert any('Maior índice das verificações calculadas' in item for item in captions)
     assert not any('Menor folga em planta entre nervura com filetes e arruela' in item for item in captions)
+
+
+def test_exported_screen_project_preserves_weld_leg_and_signed_loads_in_cfe():
+    import json
+    from tools.base_cfe.current import from_app_export
+
+    project = json.loads((ROOT/'examples/base_W_CJP_montagem_R07.json').read_text())['input']['base']
+    project['connection'].update(a1=25.,a2=60.,anchor_washer_side=35.,rib_fillet_leg=6.)
+    supplement = json.loads((ROOT/'examples/base_W_complemento_MEF.json').read_text())
+    a = AppTest.from_file(str(ROOT/'preview_base_fixed.py'),default_timeout=45)
+    a.session_state['_base_plate_project'] = project
+    a.run()
+    a.number_input(key='bp_rib_fillet_leg').set_value(5.).run()
+    a.number_input(key='bp_M_kgfm').set_value(-300.).run()
+    assert not a.exception
+    saved = a.session_state['_base_plate_project']
+    local, hardware = from_app_export(saved,supplement)
+    assert local.rib_fillet_leg == 5. and local.M == saved['connection']['M'] < 0.
+    assert (local.L,local.B) == (local.base.L,local.base.B)
+    assert local.anchor_coordinates == local.base.anchor_coordinates
+    assert hardware.plate_hole == saved['connection']['direct_shear']['hole_diameter']
+    assert any('Maior índice de referência' in text.value for text in a.caption)

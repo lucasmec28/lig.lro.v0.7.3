@@ -25,6 +25,28 @@ Há ainda um limite independente da forma da distribuição de pressão. Para um
 
 Na nervura central da mesa positiva, a seção de raiz tem 500 mm². O modelo E forneceu força axial de −6,676 kN e momento de −0,08085 kN·m em torno do centroide dessa nervura. As tensões normais médias linearizadas nas fibras inferior e superior foram +10,90 e −37,61 MPa. O momento total do balanço inclui também as forças axiais excêntricas das demais peças. São avaliadas separadamente a flexão local da placa, a torção e as ligações soldadas.
 
+### Como a compressão se distribui entre grout e porcas
+
+Na largura total do caso ensaiado, tanto o grout como as porcas de nivelamento comprimem a face inferior da placa. As arruelas superiores aplicam força vertical descendente à placa. A tabela mostra a ação **sobre a montagem superior**, positiva para cima. A soma equilibra os 40 kN de compressão aplicada.
+
+| Reação vertical sobre a placa | Global E (kN) | Global A (kN) |
+|---|---:|---:|
+| Grout | +36,852 | +36,848 |
+| Porcas de nivelamento | +10,759 | +10,750 |
+| Arruelas superiores | −7,612 | −7,597 |
+| Componente vertical do contato haste–furo | +0,00066 | −0,00016 |
+
+No E, o grout respondeu por 77,4% do apoio vertical ascendente somado do grout e das porcas. Dividir a reação do grout diretamente por 40 kN dá 92,1% e usa outro denominador, a força axial externa líquida. A participação depende das ações e da montagem.
+
+Os cortes de haste em z = 0 foram recuperados individualmente em ambas as linhas de chumbadores. A geometria é simétrica em y e as ações abaixo são por haste.
+
+| Haste e coordenada x | Tração E / A (kN) | Cortante resultante E / A (kN) | Flexão resultante E / A (kN·m) |
+|---|---:|---:|---:|
+| A2, x = −65 mm | 3,737 / 3,730 | 0,613 / 0,616 | 0,00756 / 0,00760 |
+| A4, x = +65 mm | 0,0689 / 0,0692 | 2,311 / 2,310 | 0,01000 / 0,01002 |
+
+O arquivo numérico conserva as seis componentes com sinal, a origem e o equilíbrio do corpo superior de cada haste. A maior tração e o maior cortante ocorreram em hastes diferentes. Para os modelos completos, o equilíbrio da montagem confere Fx, Fy, Fz, Mx, My e Mz com os esforços realmente aplicados no arquivo de cálculo. Para a metade simétrica, confere Fx, Fz e My.
+
 ## Leitura dos esforços e das soldas
 
 A montagem E foi reconstruída com os tamanhos nominais da R09 e resolvida por fatoração direta PARDISO com a lei de contato original. O erro de equilíbrio global foi 6,63 × 10⁻⁷. As malhas históricas e a reconstruída têm identificadores distintos. Entre essas duas soluções, as maiores diferenças nos onze cortes foram 0,07% para o fletor e 0,55% para o torsor. Na montagem reconstruída, o axial do A4 em z = 0 foi 68,8524 N pela seção e 68,8524 N pelo corpo superior.
@@ -62,6 +84,8 @@ O ensaio de Behboud, Zareian e Rezaeian mediu 9.756 kN·m/rad de rigidez inicial
 
 O losango é uma hipótese geométrica de sensibilidade. Para o apoio apenas nas porcas há uma solução fechada independente, K = 4 k_h x², com duas hastes por linha e x = 140 mm. Os valores de escoamento da tabela extrapolam a distribuição elástica até 885 MPa na área roscada medida. Todas as hipóteses superestimaram os momentos de primeiro escoamento. A rigidez experimental está entre dois casos calculados. Esses resultados não identificam univocamente o estado do grout, a flexão das hastes ou a flexibilidade da ancoragem.
 
+A comparação entre os ensaios 1 e 3 mantém quatro chumbadores e chapa de 15 mm, mas altera o grout e a montagem sob a placa. A rigidez inicial medida passa de 9.756 para 11.622 kN·m/rad. No ensaio 2, com oito hastes e arruelas inferiores nas internas, foram medidos 10.888 kN·m/rad. Esses três resultados não permitem prever a rigidez exclusivamente pelo número de hastes. [Matriz dos espécimes e rigidez inicial, Tabelas 1, 2 e 7](https://doi.org/10.1177/87552930231165322).
+
 ## Força de tração dos chumbadores nos ensaios de Gomez
 
 O benchmark previamente fornecido contém sete ensaios de bases convencionais. Foram usados o ensaio monotônico M1, com chapa de 25,4 mm e axial nulo, e o M6, com chapa de 50,8 mm e compressão de 92,45 kip. As comparações usam as forças por haste inferidas pelos autores, preservando a ordem e as unidades originais das planilhas. O programa lê os arquivos originais por hash. Os casos têm porca e arruela de nivelamento e são distintos do espécime enrijecido acima. [Identificação dos dados e geometria da montagem](BASE_BENCHMARK_AUDIT.md).
@@ -96,6 +120,8 @@ As juntas laterais de topo têm espessura efetiva de 10 mm. A resistência por m
 
 Para observar a ação simultânea no metal-base, foram integradas as seis componentes do tensor elástico na área física do último milímetro (10 mm²). Com a invariante de von Mises do tensor médio, obtiveram-se 233,19 MPa pela nervura NM4 e 198,32 MPa pela mesa. Com alvo de 0,065 mm e o mesmo contorno, 232,16 e 204,65 MPa. Com margem de 10 mm, 230,33 e 202,96 MPa nesse mesmo alvo. A comparação usa a média de uma área definida, com recuperação elástica direta em cada material. Para a hipótese de 250 MPa e γa1 = 1,10, a referência de escoamento é 227,27 MPa. A face da nervura ultrapassa essa referência nas três leituras. A comparação elástica é adicional aos limites individuais da Tabela 9 e não constitui, sozinha, critério de ruptura do conjunto.
 
+Na comparação dos globais E/A das oito gargantas, a maior variação da média de um cordão foi 1,57% e a maior variação do esforço máximo por milímetro foi 2,10%. Comparando cada intervalo na sua própria posição, 678 de 680 leituras atenderam a 5%. As duas restantes são as duas faces da mesma unidade entre 3 e 4 mm na garganta vertical da NA2, que passaram de 56,73 a 60,02 N/mm (5,47%). O trecho de esforço máximo fica em outra posição. O extrator também identifica quando a unidade de máximo se desloca entre malhas.
+
 ## Origem da variação do torsor na janela 5
 
 Dividiu-se a superfície do corte em oito faixas na largura e cinco na espessura. A soma com sinal das 40 parcelas recupera o torsor pela integração direta. Entre os alvos de 0,65/0,45, 0,45/0,36 e 0,36/0,28 mm, os 5 mm superiores da placa concentraram 91,6%, 95,3% e 89,0% da soma dos módulos das variações das parcelas nos dois lados. Esse diagnóstico mede variação entre malhas, não fração do torsor suportada pela camada. No método nodal equilibrado, o par 0,36/0,28 mm deu 4,589/4,316 N·mm/mm pelo lado negativo e 4,105/3,930 pelo lado positivo. As variações foram 5,96% e 4,26%. No refinamento restrito à aresta superior, a seção conservou alvo de 0,45 mm no restante da espessura. Os torsores para alvos de aresta de 0,10 e 0,065 mm foram 3,248/3,146 e 3,108/3,049 N·mm/mm nas faces negativa/positiva. A comparação atendeu aos 5% nos dois lados com o mesmo contorno E e margem física de 9 mm.
@@ -115,10 +141,11 @@ python -m tools.base_cfe.plate_nodal E --output E/nodal.json
 python -m tools.base_cfe.wing_moment E --output E/wing.json
 python -m tools.base_cfe.unit_welds E --output E/unit_welds.json
 python -m tools.base_cfe.lateral_cjp E --output E/unit_cjp.json
-python -m tools.base_cfe.anchor_nodal E --output E/a4.json
+python -m tools.base_cfe.anchor_nodal E --all-anchors --output E/all_anchors.json
 python -m tools.base_cfe.stiffened_test1 ensaio_1.json
 python -m tools.base_cfe.anchor_benchmark_gomez "$GOMEZ_ZIP" --output hastes.json
 python -m tools.base_cfe.plate_tiles recorte --output recorte/tiles.json
+python -m tools.base_cfe.unit_convergence E A --output comparacao_gargantas.json
 python -m tools.base_cfe.current --case nmv --shear-path anchor_bearing --washer-side 35 --solid-fillet-leg 6 --mesh-factor 1 --far-scale 2.5 --joint-size 2.75 --fillet-size 1.2 --align-plate-sections --vertical-fillet-tip-size 0.16 --contact-method penalty --normal-penalty 1000000 --output-dir ponta
 python -m tools.base_cfe.section_patch E nervura --section-mesh ponta/mesh.json --window 10 --radius 9 --height 9 --level 0 --complete-web-rib --match-cylinder-traces --linear-solver PARDISO --executable "$CCX_PARDISO"
 python -m tools.base_cfe.unit_welds nervura --whole-rib-mesh ponta/mesh.json --output nervura/unidades.json

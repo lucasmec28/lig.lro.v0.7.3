@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .bearing_balance import summarize
+from .bearing_balance import model_balance
 from .contact_actions import read_pairs
 from .forces import read_stresses
 from .global_weld_review import gauss_vertices
@@ -36,11 +36,14 @@ def external_bounds(
     if direction not in (-1, 1) or symmetry_factor not in (1, 2):
         raise ValueError("Invalid wing or symmetry factor")
     grout = faces["PLATE_BOTTOM/GROUT_TOP"]["action_on_upper_N_Nmm"]
-    if grout[2] <= 0:
-        raise ValueError("Expected a compressive grout resultant")
-    bounds = pressure_bounds(
-        grout[2], -direction * grout[4] / grout[2], half_length, cut
-    )
+    if grout[2] == 0 and abs(grout[4]) <= 1e-8:
+        bounds = (0.0, 0.0)
+    elif grout[2] > 0:
+        bounds = pressure_bounds(
+            grout[2], -direction * grout[4] / grout[2], half_length, cut
+        )
+    else:
+        raise ValueError("Invalid unilateral grout resultant")
     hardware = 0.0
     for name, data in faces.items():
         if name == "PLATE_BOTTOM/GROUT_TOP":
@@ -82,24 +85,51 @@ def grout_nodal_loads(m, xyz, u, grout, stresses):
     return xyz[top, 0], nodal[top]
 
 
-def review(directory):
+def plane_section_reference(pieces, external_wing_moment):
+    """Common axial strain and curvature for an equal-E built-up section.
+
+    Use the recovered steel axial force and the moment from the external wing loads.
+    Keep the local response available to quantify departure from the beam idealization.
+    """
+    area = sum(p["area_mm2"] for p in pieces.values())
+    z0 = sum(p["area_mm2"] * p["centroid_z_mm"] for p in pieces.values()) / area
+    inertia = sum(
+        p["inertia_y_mm4"] + p["area_mm2"] * (p["centroid_z_mm"] - z0) ** 2
+        for p in pieces.values()
+    )
+    axial = sum(p["axial_N"] for p in pieces.values())
+    moment = -external_wing_moment - z0 * axial
+    members = {}
+    for name, part in pieces.items():
+        strain_stress = axial / area + moment / inertia * (part["centroid_z_mm"] - z0)
+        members[name] = dict(
+            axial_N_at_common_curvature=strain_stress * part["area_mm2"],
+            moment_Nmm_at_own_centroid=moment * part["inertia_y_mm4"] / inertia,
+        )
+    return dict(
+        area_mm2=area,
+        centroid_z_mm=z0,
+        inertia_y_mm4=inertia,
+        axial_from_steel_N=axial,
+        moment_from_external_at_centroid_Nmm=moment,
+        members=members,
+    )
+
+
+def review(directory, offset=0.0):
     run, m, xyz, u, groups = global_fields(directory)
     local = m["input"]["local"]
     c = m["input"]["base"]["connection"]
-    cut = c["column"]["d"] / 2
     half_length = local["plate_length"] / 2
+    cut = c["column"]["d"] / 2 + offset
+    if not np.isfinite(offset) or not 0 <= offset < half_length - c["column"]["d"] / 2:
+        raise ValueError("The transverse cut must lie within the plate overhang")
     factor = 2 if m["symmetry_y"] else 1
     pairs = read_pairs(
         directory / "base.dat", [(p["slave"], p["master"]) for p in m["contact_pairs"]]
     )
-    if factor != 2:
-        raise ValueError(
-            "The verified upper-body force inventory requires the symmetric fixture"
-        )
-    expected = np.array([c["V"], -c["N"], c["M"]]) / factor
-    faces = summarize({"/".join(k): v for k, v in pairs.items()}, c["tp"], expected)[
-        "faces"
-    ]
+    balance = model_balance(run, m, pairs)
+    faces = balance["faces"]
     bounds = {}
     for face, nodes in m["faces"].items():
         if face.endswith(("_LOWER_TOP", "_WASHER_BOTTOM", "_PLATE_SHAFT")):
@@ -160,6 +190,10 @@ def review(directory):
                 )
                 if name in ("NA1", "NA2", "PLATE"):
                     depth = c["tp"] if name == "PLATE" else c["stiffener_height"]
+                    if name in ("NA1", "NA2") and offset > c["stiffener_flat"]:
+                        flat = c["stiffener_flat"]
+                        length = (local["plate_length"] - c["column"]["d"]) / 2
+                        depth -= (depth - flat) * (offset - flat) / (length - flat)
                     if not np.isclose(inertia, area * depth**2 / 12, rtol=1e-7):
                         raise ValueError(
                             "Expected a full rectangular plate or web-rib root"
@@ -193,6 +227,7 @@ def review(directory):
             external=external,
             recovered_contact=contact_control,
             steel=contributions,
+            plane_section_reference=plane_section_reference(contributions, nodal_wing),
             steel_total_Nmm=total,
             inside_external_bounds=bool(lo <= total <= hi),
         )
@@ -200,6 +235,13 @@ def review(directory):
         qualified_for_design=False,
         run={k: run[k] for k in ("model_sha256", "input_sha256", "output_sha256")},
         full_width=True,
+        symmetry_factor=factor,
+        nominal_load_plus_contact=balance["nominal_load_plus_contact"],
+        relative_nominal_residual=balance["relative_nominal_residual"],
+        full_width_contact_Fz_by_interface_N={
+            k: factor * v
+            for k, v in balance["vertical_force_on_modeled_upper_N"].items()
+        },
         origin_z_mm=0.0,
         cut_x_abs_mm=cut,
         wings=report,
@@ -209,8 +251,15 @@ def review(directory):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
+    p.add_argument(
+        "--offset",
+        type=float,
+        default=0.0,
+        help="Cut distance outward from the flange face, mm",
+    )
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     args.output.write_text(
-        json.dumps(review(args.directory), indent=2, allow_nan=False) + "\n"
+        json.dumps(review(args.directory, args.offset), indent=2, allow_nan=False)
+        + "\n"
     )

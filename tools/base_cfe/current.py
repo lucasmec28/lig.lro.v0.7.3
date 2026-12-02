@@ -54,32 +54,92 @@ def from_app_export(project, supplement):
     from lro.base_plate import BasePlate
     from lro.base_plate_details import fixed_base_washer_geometry
 
-    if not isinstance(supplement, dict) or set(supplement) != {"schema","analysis","hardware"} or type(supplement["schema"]) is not int or supplement["schema"] != 1:
+    if (
+        not isinstance(supplement, dict)
+        or set(supplement) != {"schema", "analysis", "hardware"}
+        or type(supplement["schema"]) is not int
+        or supplement["schema"] != 1
+    ):
         raise ValueError("Formato do complemento numérico da montagem não reconhecido.")
     analysis, hardware = supplement["analysis"], supplement["hardware"]
-    analysis_keys = {"rod_pitch_diameter","steel_E","steel_nu","concrete_E","concrete_nu",
-                     "grout_E","grout_nu","mesh_size","convergence_percent"}
-    hardware_keys = {"washer_hole","nut_bearing_area","nut_height","lower_nut_diameter",
-                     "lower_nut_height","hardware_reference"}
-    if not isinstance(analysis,dict) or set(analysis) != analysis_keys or not isinstance(hardware,dict) or set(hardware) != hardware_keys:
-        raise ValueError("Informe as propriedades locais e a montagem. A geometria da placa e os esforços vêm do projeto.")
+    analysis_keys = {
+        "rod_pitch_diameter",
+        "steel_E",
+        "steel_nu",
+        "concrete_E",
+        "concrete_nu",
+        "grout_E",
+        "grout_nu",
+        "mesh_size",
+        "convergence_percent",
+    }
+    hardware_keys = {
+        "washer_hole",
+        "nut_bearing_area",
+        "nut_height",
+        "lower_nut_diameter",
+        "lower_nut_height",
+        "hardware_reference",
+    }
+    if (
+        not isinstance(analysis, dict)
+        or set(analysis) != analysis_keys
+        or not isinstance(hardware, dict)
+        or set(hardware) != hardware_keys
+    ):
+        raise ValueError(
+            "Informe as propriedades locais e a montagem. A geometria da placa e os esforços vêm do projeto."
+        )
     base = BasePlate.from_dict(project)
     if base.model_type != 1 or base.base_fixity != "fixed":
-        raise ValueError("A exportação deve ser de uma base W engastada com as linhas externas do aplicativo.")
+        raise ValueError(
+            "A exportação deve ser de uma base W engastada com as linhas externas do aplicativo."
+        )
     if base.direct_anchor_shear:
         path = "anchor_bearing"
     elif base.shear_path == "plate":
         path = "shear_lug"
     else:
-        raise ValueError("O modelo de contato requer haste–furo ou barra de cisalhamento.")
+        raise ValueError(
+            "O modelo de contato requer haste–furo ou barra de cisalhamento."
+        )
     washer = fixed_base_washer_geometry(base)
-    base = replace(base,anchor_washer_side=washer["side"],anchor_washer_t=washer["thickness"])
-    local = dict(analysis, plate_length=base.L, plate_width=base.B, anchor_layout="external",
-                 external_per_row=base.count//2, external_offset=base.a, external_pitch=base.a2,
-                 internal_rows=0,internal_pitch=0.,internal_gauge=0.)
-    assembly = dict(hardware,plate_hole=washer["plate_hole"],washer_welded=False,washer_friction=0.,
-                    grout_length=base.L,grout_width=base.B,shear_path=path)
-    return read_project(dict(input=dict(connection_type="base_fixed_local_cfe",schema=1,base=base.to_dict(),local=local),assembly=assembly))
+    base = replace(
+        base, anchor_washer_side=washer["side"], anchor_washer_t=washer["thickness"]
+    )
+    local = dict(
+        analysis,
+        plate_length=base.L,
+        plate_width=base.B,
+        anchor_layout="external",
+        external_per_row=base.count // 2,
+        external_offset=base.a,
+        external_pitch=base.a2,
+        internal_rows=0,
+        internal_pitch=0.0,
+        internal_gauge=0.0,
+    )
+    assembly = dict(
+        hardware,
+        plate_hole=washer["plate_hole"],
+        washer_welded=False,
+        washer_friction=0.0,
+        grout_length=base.L,
+        grout_width=base.B,
+        shear_path=path,
+    )
+    return read_project(
+        dict(
+            input=dict(
+                connection_type="base_fixed_local_cfe",
+                schema=1,
+                base=base.to_dict(),
+                local=local,
+            ),
+            assembly=assembly,
+        )
+    )
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
