@@ -47,6 +47,20 @@ Os cortes de haste em z = 0 foram recuperados individualmente em ambas as linhas
 
 O arquivo numérico conserva as seis componentes com sinal, a origem e o equilíbrio do corpo superior de cada haste. A maior tração e o maior cortante ocorreram em hastes diferentes. Para os modelos completos, o equilíbrio da montagem confere Fx, Fy, Fz, Mx, My e Mz com os esforços realmente aplicados no arquivo de cálculo. Para a metade simétrica, confere Fx, Fz e My.
 
+### Seção externa à solda da nervura lateral
+
+DeWolf e Ricker, no primeiro *AISC Design Guide 1* (Fig. 8, p. 16), tratam de bases para grandes cargas com dois consoles soldados. O dimensionamento ali apresentado considera a participação conjunta de console e chapa na flexão e no cisalhamento. Na montagem aqui ensaiada, uma maneira de testar essa hipótese é comparar a curvatura comum de uma seção composta com as resultantes que cada peça efetivamente recebe. [DG1, primeira edição, página 16](https://itigalgamuwa.lk/wp-content/uploads/2022/01/24.Design-Guide-for-column-base-plates.pdf#page=21).
+
+O novo corte em x = ±47,4 mm passa 7,4 mm além da mesa, após o filete da nervura lateral e antes da arruela. A seção é composta pela chapa, pela nervura central e pelos filetes horizontais que as unem. No balanço positivo da malha E, o momento de todas as peças foi +0,590 kN·m tanto pelo corte do aço como pelas reações. Para a malha A, os valores foram +0,593 e +0,591 kN·m. No lado negativo, os dois métodos deram aproximadamente −0,146 kN·m nas duas malhas.
+
+Para a hipótese de seções planas, foram aplicados o momento obtido pelas reações e a força axial integrada no aço. Pela repartição elástica proporcional à inércia e ao braço de cada componente, a flexão da chapa em torno de seu próprio centroide na seção positiva E seria −0,137 kN·m. Na integração dos sólidos foi **−0,220 kN·m**. Na seção negativa, os valores foram +0,043 e +0,097 kN·m. O momento total satisfaz o equilíbrio. A hipótese simplificada subestima a parcela local da chapa nesse ponto e não deve ser usada isoladamente para dimensioná-la.
+
+### Membrana e flexão na espessura da chapa
+
+Em cada um dos 11 cortes, foram integradas as componentes em plano σx, σy e τxy e seus primeiros momentos em relação à meia espessura da chapa. Isso permite obter tensões linearizadas nas faces superior e inferior, com valores de membrana e de flexão na mesma posição. A integração usa as tensões nos pontos de Gauss. Um teste com campo biaxial linear conhecido confere o valor analítico nas duas faces.
+
+Na malha E, a maior tensão equivalente em plano da seção linearizada foi **23,26 MPa**, na face inferior da faixa x = +40 mm, y = 0 a 6,25 mm, pela leitura do lado positivo do corte. Na malha A, foram **23,29 MPa**, na mesma posição. Entre E e A, as 44 comparações feitas na mesma janela, lado e face ficaram dentro de 1,16% para essa grandeza. As componentes simultâneas no E foram σx = 26,46 MPa, σy = 17,17 MPa e τxy = −0,34 MPa. Esses valores caracterizam as faixas físicas examinadas. O escoamento local nas juntas, a estabilidade das nervuras, as demais combinações e os demais estados-limites exigem verificações próprias.
+
 ## Leitura dos esforços e das soldas
 
 A montagem E foi reconstruída com os tamanhos nominais da R09 e resolvida por fatoração direta PARDISO com a lei de contato original. O erro de equilíbrio global foi 6,63 × 10⁻⁷. As malhas históricas e a reconstruída têm identificadores distintos. Entre essas duas soluções, as maiores diferenças nos onze cortes foram 0,07% para o fletor e 0,55% para o torsor. Na montagem reconstruída, o axial do A4 em z = 0 foi 68,8524 N pela seção e 68,8524 N pelo corpo superior.
@@ -132,6 +146,19 @@ A malha global A emprega 242.933 nós e alvos de 2,40 mm nas juntas e 1,05 mm no
 
 O guia de análise avançada do Ansys recomenda conferir as tensões na região em que os deslocamentos globais são impostos ao submodelo. A comparação de contornos e as médias sobre intervalos físicos complementam a comparação de tamanhos de elemento. [Ansys Mechanical APDL, §7.2](https://ansyshelp.ansys.com/public/Views/Secured/corp/v252/en/ans_adv/Hlp_G_ADV4_2.html).
 
+## Gabaritos de chumbadores e interferência da nervura central
+
+Foram preparadas montagens completas, sem simetria imposta, derivadas do exemplo sintético da revisão. Mantiveram-se a porca inferior, arruela quadrada de 32 mm e filetes de perna 6 mm. As entradas alteradas para cada caso constam dos resultados numéricos. Esta conferência abrange a geometria e a geração da malha.
+
+| Posição das hastes | Nervuras | Hastes | Nós da malha | Pares de contato |
+|---|---|---:|---:|---:|
+| Somente entre mesas | Seis | 2 | 86.200 | 21 |
+| Externas e entre mesas | Seis | 6 | 139.564 | 45 |
+| Três por linha externa | Quatro laterais | 6 | 130.488 | 41 |
+| Quatro por linha externa | Seis | 8 | 189.023 | 57 |
+
+No arranjo de três chumbadores por linha externa, a haste central de cada linha coincide em planta com a nervura que prolonga a alma até a borda da placa. O exemplo com as seis nervuras apresenta interferência em A2 e A5. Com os quatro enrijecedores laterais, a malha do mesmo gabarito foi gerada. A seleção do gabarito e das nervuras deve conservar a posição real das peças.
+
 ## Reprodução
 
 Os modelos e os recortes mantêm o detalhe elástico da R09. O adaptador registra o método linear e verifica no log a fatoração PARDISO quando ela é solicitada. A compilação usada nesta revisão foi feita com a distribuição CalculiX 2.24, GNU Fortran 14 e oneMKL 2025.3.0 LP64, com a camada GNU de threads. O [patch do driver](../tools/base_cfe/calculix224_pardiso_ooc.patch) expõe a opção de fatoração em disco pela variável LRO_OOC e interrompe a execução se PARDISO comunicar erro. Os hashes dos binários e das soluções constam do arquivo numérico.
@@ -139,6 +166,8 @@ Os modelos e os recortes mantêm o detalhe elástico da R09. O adaptador registr
 ```sh
 python -m tools.base_cfe.plate_nodal E --output E/nodal.json
 python -m tools.base_cfe.wing_moment E --output E/wing.json
+python -m tools.base_cfe.wing_moment E --offset 7.4 --output E/wing_offset7p4.json
+python -m tools.base_cfe.plate_strength_field E --output E/plate_strength.json
 python -m tools.base_cfe.unit_welds E --output E/unit_welds.json
 python -m tools.base_cfe.lateral_cjp E --output E/unit_cjp.json
 python -m tools.base_cfe.anchor_nodal E --all-anchors --output E/all_anchors.json

@@ -375,3 +375,45 @@ def test_common_curvature_recovers_given_moment_and_axial_force():
         for name, p in predicted.items()
     )
     assert origin_moment == pytest.approx(12000.0)
+
+
+def test_in_plane_linearization_recovers_exact_membrane_and_biaxial_bending():
+    from tools.base_cfe.plane_cuts import SectionField
+    from tools.base_cfe.plate_strength_field import plate_faces
+    from tools.base_cfe.twist_benchmark import E, NU, T, mesh
+
+    xyz, cells = mesh(1, False)
+    field = SectionField(xyz[cells], np.zeros_like(xyz[cells]), E, NU)
+    z = xyz[cells[:, :4], 2] - T / 2
+    membrane = np.array([[12.0, 7.0, 0.0], [7.0, 4.0, 0.0], [0.0, 0.0, 0.0]])
+    slope = np.array([[2.0, -1.0, 0.0], [-1.0, -3.0, 0.0], [0.0, 0.0, 0.0]])
+    field.stress = membrane + z[:, :, None, None] * slope
+    result = field.cut(
+        0,
+        40.0,
+        [40.0, 50.0, T / 2],
+        bounds=[(1, 30.0, 70.0), (2, 0.0, T)],
+        tensor_first_z=True,
+    )
+    np.testing.assert_allclose(result["area_mean_tensor_MPa"], membrane, atol=1e-9)
+    np.testing.assert_allclose(
+        result["area_mean_z_tensor_MPa_mm"], slope * T * T / 12, atol=1e-9
+    )
+    surfaces = plate_faces(
+        result["area_mean_tensor_MPa"], result["area_mean_z_tensor_MPa_mm"], T
+    )
+    for side, distance in (("bottom", -T / 2), ("top", T / 2)):
+        exact = membrane + distance * slope
+        row = surfaces[side]
+        np.testing.assert_allclose(
+            [row["sigma_x_MPa"], row["sigma_y_MPa"], row["tau_xy_MPa"]],
+            exact[[0, 1, 0], [0, 1, 1]],
+        )
+        assert row["equivalent_in_plane_MPa"] == pytest.approx(
+            np.sqrt(
+                exact[0, 0] ** 2
+                + exact[1, 1] ** 2
+                - exact[0, 0] * exact[1, 1]
+                + 3 * exact[0, 1] ** 2
+            )
+        )
