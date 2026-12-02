@@ -179,7 +179,24 @@ def evaluate(directory):
     cut = r["cut"]
     area = cut["traces"]["rib"]["area_mm2"]
     out = recover(xyz, u, cells, mat, fixed, cut["origin_mm"], cut["length_mm"], area)
+    from .plane_cuts import SectionField
+    x, y, z = cut["origin_mm"]
+    length = cut["length_mm"]
+    thickness = area / length
+    bounds = [(0,x-thickness/2,x+thickness/2), (2,z-length/2,z+length/2)]
+    corners = xyz[cells[:,:4],1]
+    section_cells = cells[(corners.min(axis=1) <= y+1e-7) & (corners.max(axis=1) >= y-1e-7)]
+    field = SectionField(xyz[section_cells],u[section_cells],*mat)
+    tensors = {}
+    for side, name in (("plus","rib"),("minus","flange")):
+        val = field.cut(1,y,[x,y,z],bounds=bounds,side=side,mean_tensor=True)
+        if (not np.isclose(val["area_mm2"],area,rtol=1e-7) or not np.allclose(
+                np.array(val["area_mean_tensor_MPa"])[:,1]*area, cut["traces"][name]["force_N"],
+                rtol=1e-5,atol=1e-3)):
+            raise ValueError("Averaged CJP stress tensor disagrees with its direct force trace")
+        tensors[name] = {key:val[key] for key in ("area_mean_tensor_MPa","mises_of_mean_tensor_MPa")}
     out.update(
+        direct_tensor_traces=tensors,
         joint=r["joint"],
         target_mm=r["target_mm"],
         edge_target_mm=r.get("edge_target_mm"),

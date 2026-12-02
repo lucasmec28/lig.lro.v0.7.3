@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "analysis": {
+    "rod_pitch_diameter": 17.0,
+    "steel_E": 200000.0,
+    "steel_nu": 0.3,
+    "concrete_E": 27000.0,
+    "concrete_nu": 0.2,
+    "grout_E": 33000.0,
+    "grout_nu": 0.2,
+    "mesh_size": 40.0,
+    "convergence_percent": 5.0
+  },
+  "hardware": {
+    "washer_hole": 20.55,
+    "nut_bearing_area": 300.0,
+    "nut_height": 12.0,
+    "lower_nut_diameter": 30.0,
+    "lower_nut_height": 12.0,
+    "hardware_reference": "Explicit synthetic elastic collars, Dlower=30 mm, Hlower=12 mm; not standard hex nuts and not dimensions supplied for a project."
+  }
+}

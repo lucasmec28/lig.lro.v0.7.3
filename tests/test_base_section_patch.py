@@ -115,3 +115,15 @@ def test_free_tip_uses_common_origin_and_outward_normal(outward):
     for side in ("minus", "plus"):
         np.testing.assert_allclose(out["horizontal_cut"][side]["force_N"], forces)
         np.testing.assert_allclose(out["horizontal_cut"][side]["moment_Nmm"], moments)
+
+
+def test_extended_window_requires_a_matching_physical_boundary():
+    from tools.base_cfe.section_patch import window_box
+
+    outer = {"window":5, "margin_mm":12., "bounds_mm":[[28,18,-12],[52,82,37]]}
+    data = {"section_box":outer}
+    assert window_box(data,5,12,12) == outer
+    assert window_box(data,5,7,7) is None
+    for window, radius, height in [(3,12,12),(5,10,10),(5,12,11)]:
+        with pytest.raises(ValueError,match="physical box"):
+            window_box(data,window,radius,height)

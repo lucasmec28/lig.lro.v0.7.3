@@ -21,7 +21,16 @@ def confirms_pardiso(log):
     return re.search(r"Factoring the system of equations using the (?:un)?symmetric pardiso solver", log, re.I) is not None
 
 
+def model_digest(model):
+    # In-memory meshes can use integer node IDs; manifests store them as JSON keys.
+    canonical=json.loads(json.dumps(model))
+    return sha256(json.dumps(canonical,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
 def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solver='SPOOLES',contact_method='mortar',normal_penalty=None):
+    mesh_path = Path(model).resolve() if isinstance(model,(str,Path)) else None
+    if mesh_path is not None:
+        model = json.loads(mesh_path.read_text())
     connection=model.get('input',{}).get('base',{}).get('connection',{})
     if all(k in connection and connection[k]==0. for k in ('N','M','V')):
         raise ValueError('N/M/V nulos: não há caso de carregamento para analisar; nenhum resultado de dimensionamento será gerado.')
@@ -40,7 +49,7 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
         for path in directory.glob(pattern):path.unlink()
     provenance={'solver':'CalculiX 2.24','executable_sha256':sha256(executable.read_bytes()).hexdigest(),
                 'input_sha256':sha256((directory/'base.inp').read_bytes()).hexdigest(),
-                'model_sha256':sha256(json.dumps(json.loads(json.dumps(model)),sort_keys=True,separators=(',',':')).encode()).hexdigest(),
+                'model_sha256':model_digest(model),
                 'load_equilibrium':balance,'qualified_for_design':False,
                 'completed':False,'linear_solver':linear_solver,'contact_method':contact_method,
                 'normal_penalty_N_per_mm3':normal_penalty,
@@ -51,6 +60,9 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
                 'coarse_diagnostic_mesh':model.get('coarse_diagnostic_mesh',False),
                 'numerically_equilibrated':False,'force_recovery_checked':False}
     (directory/'solver_result.json').write_text(json.dumps(provenance,indent=2))
+    if mesh_path is not None:
+        # Drop the mesh while the native contact solver is using its peak memory.
+        del model
     started=time.monotonic()
     with (directory/'solver.log').open('w') as log:
         try:
@@ -79,6 +91,10 @@ def solve(model,directory,executable,*,library_dir=None,timeout=600,linear_solve
     provenance['completed']=True
     provenance['output_sha256']={ext:sha256((directory/('base.'+ext)).read_bytes()).hexdigest() for ext in ('dat','frd','sta')}
     try:
+        if mesh_path is not None:
+            model=json.loads(mesh_path.read_text())
+            if model_digest(model) != provenance['model_sha256']:
+                raise ValueError('Malha alterada durante a execução do solver.')
         diagnostics=base_summary(directory,model)
         (directory/'diagnostics.json').write_text(json.dumps(diagnostics,indent=2))
         provenance['numerically_equilibrated']=diagnostics['numerically_equilibrated']
@@ -107,7 +123,7 @@ if __name__=='__main__':
     parser.add_argument('--contact-method',choices=['mortar','penalty'],default='mortar')
     parser.add_argument('--normal-penalty',type=float)
     args=parser.parse_args()
-    result=solve(json.loads(Path(args.mesh_json).read_text()),args.output_dir,args.executable,
+    result=solve(Path(args.mesh_json),args.output_dir,args.executable,
                  library_dir=args.library_dir,timeout=args.timeout,linear_solver=args.linear_solver,
                  contact_method=args.contact_method,normal_penalty=args.normal_penalty)
     print(json.dumps(result,indent=2))

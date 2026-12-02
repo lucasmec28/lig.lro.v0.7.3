@@ -10,7 +10,7 @@ from .rib_weld_lines import load_packaged_weld_solver
 from .unit_welds import fillet_summary
 
 
-def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=()):
+def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=(), local_cjps=()):
     """Design-level applied actions and ordinary-combination factors. Diagnostic only."""
     load_packaged_weld_solver()
     from lro.column_base_weld import G1, G2, cjp_resistance, fillet_line_resistance
@@ -82,26 +82,73 @@ def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=()):
             units=entries,
             governing=max(entries, key=lambda e: e["ratio"]),
         )
-    for joint, sections in cjp["joints"].items():
-        result["cjp"][joint] = {}
-        for component in ("normal", "shear"):
-            rd = result["CJP_Rd_N_per_mm"][component]
+
+    def governing_components(rows):
+        ans = {}
+        for component, rd in result["CJP_Rd_N_per_mm"].items():
             col = component + "_N_per_mm"
-            trace, unit = max(
-                (
-                    (trace, unit)
-                    for trace, values in sections.items()
-                    for unit in values["unit_lengths"]
-                ),
-                key=lambda e: abs(e[1][col]),
-            )
-            result["cjp"][joint][component] = dict(
+            trace, unit = max(rows, key=lambda e: abs(e[1][col]))
+            ans[component] = dict(
                 trace=trace,
                 interval_mm=unit["height_mm"],
                 normal_Sd_N_per_mm=unit["normal_N_per_mm"],
                 shear_Sd_N_per_mm=unit["shear_N_per_mm"],
                 ratio=abs(unit[col]) / rd,
             )
+        return ans
+
+    for joint, sections in cjp["joints"].items():
+        result["cjp"][joint] = governing_components(
+            [
+                (trace, unit)
+                for trace, values in sections.items()
+                for unit in values["unit_lengths"]
+            ]
+        )
+    result["cjp_terminal"] = {}
+    for path in local_cjps:
+        local = read(path)
+        length = local["length_mm"]
+        if (
+            local["parent_frd"] != global_frd
+            or local["joint"] not in result["cjp"]
+            or not math.isclose(length, 1.0)
+            or not math.isclose(local["area_mm2"], section["A_MB_mm2"], rel_tol=1e-7)
+        ):
+            raise ValueError(
+                "Terminal joint requires matching global source and effective unit section"
+            )
+        high = c["flange_stiffener_height"]
+        limits = [high - length, high]
+        rows = [
+            (f"nodal/{name}", dict(height_mm=limits, **row))
+            for name, row in local["traces"]["0.0"].items()
+        ]
+        for side, reading in local["rib_tip_horizontal_cut"].items():
+            fx, fy, fz = reading["force_N"]
+            rows.append(
+                (
+                    f"tip_equilibrium/{side}",
+                    dict(
+                        height_mm=limits,
+                        normal_N_per_mm=fy / length,
+                        shear_N_per_mm=math.hypot(fx, fz) / length,
+                    ),
+                )
+            )
+        tensors = {}
+        for solid, properties in local["direct_tensor_traces"].items():
+            fy = rib_fy if solid == "rib" else flange_fy
+            vm = properties["mises_of_mean_tensor_MPa"]
+            tensors[solid] = dict(**properties, elastic_average_ratio=vm / (fy / G1))
+        result["cjp_terminal"][local["frd_sha256"]] = dict(
+            joint=local["joint"],
+            target_mm=local["target_mm"],
+            margin_mm=local["margin_mm"],
+            deck_sha256=local["deck_sha256"],
+            components=governing_components(rows),
+            elastic_tensor_check=tensors,
+        )
     return result
 
 
@@ -114,7 +161,10 @@ if __name__ == "__main__":
     p.add_argument("--rib-fy", type=float, required=True)
     p.add_argument("--flange-fy", type=float, required=True)
     p.add_argument("--local-fillet", action="append", type=Path, default=[])
+    p.add_argument("--local-cjp", action="append", type=Path, default=[])
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
-    report = evaluate(a.directory, a.fw, a.rib_fy, a.flange_fy, a.local_fillet)
+    report = evaluate(
+        a.directory, a.fw, a.rib_fy, a.flange_fy, a.local_fillet, a.local_cjp
+    )
     a.output.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")

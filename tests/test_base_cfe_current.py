@@ -148,3 +148,24 @@ def test_explicit_project_drawing_uses_the_same_dimensions_as_the_mesh():
     assert closest_washer_to_weld(c)[0] == pytest.approx(7.75)
     svg = image_bytes(c, "svg").decode()
     assert all(label in svg for label in ("L = 200", "B = 140", "7,75 mm", "penetração total"))
+
+
+def test_streamlit_export_supplies_drawn_external_geometry_and_actual_leg():
+    from pathlib import Path
+    from tools.base_cfe.current import from_app_export
+    import json
+
+    supplement = json.loads((Path(__file__).resolve().parents[1] / 'examples/base_W_complemento_MEF.json').read_text())
+    sample, _ = fixture('nmv','anchor_bearing')
+    base = replace(sample.base, a1=25.,a2=60.,anchor_washer_side=35.,rib_fillet_leg=5.)
+    derived, mounting = from_app_export(base.to_dict(),supplement)
+    assert (derived.L,derived.B) == (base.L,base.B)
+    assert derived.anchor_coordinates == base.anchor_coordinates
+    assert mounting.plate_hole == base.direct_shear.hole_diameter
+    assert mounting.grout_length == base.L and mounting.grout_width == base.B
+    assert derived.rib_fillet_leg == 5. and derived.N == base.N
+    revised = replace(base,M=-base.M, rib_fillet_leg=6.)
+    changed,_ = from_app_export(revised.to_dict(),supplement)
+    assert changed.M == revised.M and changed.rib_fillet_leg == 6.
+    with pytest.raises(ValueError,match='geometria'):
+        from_app_export(base.to_dict(),dict(supplement,analysis=dict(supplement['analysis'],plate_length=999.)))

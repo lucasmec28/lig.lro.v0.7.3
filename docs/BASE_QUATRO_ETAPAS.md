@@ -4,10 +4,10 @@
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
-| 1. Esforços na placa e no chumbador | Em verificação | A R09 compara dois modelos globais e os dois lados de onze cortes da placa. A força axial do A4 foi recuperada na face inferior da placa e conferida pelo equilíbrio do corpo inferior. Há momentos da placa com variação superior a 5%. |
+| 1. Esforços na placa e no chumbador | Em verificação | Na comparação E/A, os 11 fletores e 10 torsores atenderam a 5%. A janela 5 atingiu 6,89% no global e atendeu nos dois últimos pares de refinamentos locais com contorno E. O A4 foi conferido por equilíbrio. |
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
-| 3. Dimensionamento do conjunto | Em desenvolvimento | Na R09, o esforço no último milímetro das juntas de penetração total NM2 e NM4 foi conferido pelo equilíbrio da ponta. Faltam a envoltória dos esforços validados e os índices resistentes para as configurações oferecidas. |
-| 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê geometria e montagem de projeto. A publicação da ligação enrijecida depende das etapas resistentes. |
+| 3. Dimensionamento do conjunto | Em desenvolvimento | O cálculo por milímetro identifica as solicitações no metal dos filetes e no metal-base das juntas laterais. A ponta da NM4 ultrapassa a referência elástica para o aço de 250 MPa assumido no ensaio. Falta a envoltória para as configurações oferecidas. |
+| 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê o próprio JSON da tela e um complemento de montagem para as linhas externas. A publicação da ligação enrijecida depende das etapas resistentes. |
 
 A [verificação R10](BASE_REFERENCIAS_CONTATO_R10.md) registra o ensaio de contato no CalculiX, o equilíbrio de forças e momentos nas interfaces da R09 e a comparação com o espécime físico nº 1. A idealização de placa rígida superestimou a rigidez medida em 72,7%.
 
@@ -18,6 +18,8 @@ A [revisão R11](BASE_ETAPA1_R11.md) confere o momento total dos dois balanços 
 A [verificação R09](BASE_ETAPA1_R09.md) acompanha onze seções da placa sob compressão de 40 kN, momento de 3 kN·m e cortante de 2 kN. No confronto das malhas globais F e E, os onze fletores atendem ao critério de 5%. Os torsores das janelas 0, 3 e 5 excedem esse limite. Na janela 5, o controle com contorno idêntico e alvo de 0,28 e 0,20 mm também excede 5% nos dois lados. No A4, as forças axiais nodais e pelo corpo inferior na malha E foram 69,1403 e 69,1395 N, respectivamente.
 
 Das oito gargantas em T, sete atendem em ambos os lados entre as malhas globais F e E. Na oitava, junto à mesa e à nervura central NA2, a média foi de 32,64 e 34,05 MPa nos dois últimos refinamentos locais, com variação de 4,16%. A revisão registra o efeito do contorno, o equilíbrio com a nervura inteira e as comparações com a força resistente unitária das juntas laterais de penetração total.
+
+Na R11, o equilíbrio dos dois balanços fecha em 0,70% e 2,36% no global E. O corte 5 tem grande cancelamento do torsor entre parcelas da seção. O refinamento local na aresta superior passou no par 0,10/0,065 mm com margem de 9 mm e contorno E. A comparação dos modelos globais e o efeito da posição do contorno também fazem parte da verificação. Na garganta vertical NA2, o trecho crítico de 39 a 40 mm chegou a 91,03 MPa para perna de 6 mm e contorno E. No metal-base da ponta NM4 a tensão equivalente do tensor médio atingiu 232,16 MPa no alvo de 0,065 mm e margem de 14 mm. Para o material de ensaio assumido, de 250 MPa, o valor de referência é 227,27 MPa.
 
 #### Histórico das revisões anteriores
 
@@ -121,7 +123,16 @@ O máximo se aproxima do mesmo canto de espessuras desiguais enquanto cresce com
 
 ### 4 · Aplicativo e reprodução
 
-Na presença das nervuras, o índice abaixo do desenho e nas memórias identifica o caráter de referência do cálculo da base sem contribuição delas. O maior valor e a verificação governante vêm da avaliação atual das entradas. A entrada por projeto do adaptador numérico usa o modelo completo e exige a montagem explícita. Para reproduzir o exemplo geométrico a partir da raiz do repositório:
+Na presença das nervuras, o índice abaixo do desenho e nas memórias identifica o caráter de referência do cálculo da base sem contribuição delas. O maior valor e a verificação governante vêm da avaliação atual das entradas. A entrada por projeto do adaptador numérico usa o modelo completo e exige a montagem explícita. O JSON baixado pela tela da base engastada com chumbadores externos também pode ser usado diretamente com um complemento de montagem. Nesse fluxo, as dimensões da placa, a posição e a quantidade das hastes, a perna, o furo físico e as ações vêm do projeto exibido. O complemento fornece as propriedades elásticas e as dimensões das porcas e do furo da arruela. O exemplo de complemento contém dimensões sintéticas. As dimensões e propriedades devem corresponder à montagem analisada.
+
+```sh
+python -m tools.base_cfe.current --project Placa_de_base_LRO.json \
+  --app-assembly examples/base_W_complemento_MEF.json \
+  --mesh-factor 1 --joint-size 7.5 --far-scale 2.5 --fillet-size 3 \
+  --contact-method penalty --normal-penalty 1000000 --output-dir montagem_do_app
+```
+
+Para reproduzir o exemplo de geometria independente a partir da raiz do repositório:
 
 ```sh
 python -m tools.base_cfe.current --project examples/base_W_CJP_montagem_R07.json \

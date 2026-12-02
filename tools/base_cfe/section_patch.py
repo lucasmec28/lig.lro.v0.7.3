@@ -604,6 +604,14 @@ def patch_binary(exe, parent_hash, explicit_hash, env):
     return digest
 
 
+
+def window_box(model, index, radius, height):
+    boxes = [model["section_box"], *model.get("inner_section_boxes", [])] if "section_box" in model else []
+    box = next((b for b in boxes if b["window"] == index and b["margin_mm"] == radius == height), None)
+    if index is not None and max(radius, height) > 9 and box is None:
+        raise ValueError("An extended section needs an explicit matching physical box")
+    return box
+
 def solve(
     parent,
     directory,
@@ -649,7 +657,8 @@ def solve(
         )
         or (
             window_id is not None
-            and not (0 <= window_id < 11 and 2 <= radius <= 9 and 2 <= height <= 9)
+            and not (0 <= window_id < 11 and 2 <= radius and 2 <= height
+                     and (max(radius,height) <= 9 or (section_mesh is not None and radius == height and level == 0)))
         )
     ):
         raise ValueError("Section or mesh parameters outside the R06 benchmark range")
@@ -686,6 +695,7 @@ def solve(
         geometry_hash = sha256(
             json.dumps(m, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
+    box = window_box(m,window_id,radius,height)
     if (
         m["assembly"]["shear_path"] != "anchor_bearing"
         or not m.get("solid_rib_fillets")
@@ -784,8 +794,6 @@ def solve(
         )
     xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = mesh
     box_audit = None
-    boxes = [m["section_box"], *m.get("inner_section_boxes", [])] if "section_box" in m else []
-    box = next((b for b in boxes if b["window"] == window_id and b["margin_mm"] == radius == height), None)
     if box:
         if buffer_section or complete_web_rib:
             raise ValueError(

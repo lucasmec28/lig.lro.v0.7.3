@@ -122,7 +122,7 @@ class SectionField:
                 moment += (size[:,None] * product).sum(axis=0) / 12
         return dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist())
 
-    def cut(self, axis, level, origin, *, bounds=(), side='minus', first_axis=None, z_geometry=False):
+    def cut(self, axis, level, origin, *, bounds=(), side='minus', first_axis=None, z_geometry=False, mean_tensor=False):
         """Positive coordinate normal. bounds contains (axis, lower, upper)."""
         origin = np.asarray(origin, float)
         if (axis not in (0, 1, 2) or first_axis not in (None, 0, 1, 2) or side not in ('minus', 'plus') or origin.shape != (3,)
@@ -141,6 +141,7 @@ class SectionField:
         area, force, moment = 0., np.zeros(3), np.zeros(3)
         z_first = np.zeros(3)
         first = np.zeros(3)
+        stress_integral = np.zeros((3,3)) if mean_tensor else None
         z_area = z2_area = 0.0
         for i in np.flatnonzero(use):
             if not self.straight[i]:
@@ -157,6 +158,8 @@ class SectionField:
                 shapes = np.column_stack([1 - natural.sum(axis=1), natural])
                 traction = shapes @ self.stress[i, :, :, axis]
                 area += da
+                if mean_tensor:
+                    stress_integral += da * np.einsum("v,vij->ij", shapes.mean(axis=0), self.stress[i])
                 if z_geometry:
                     z = quadrature[:, 2] - origin[2]
                     z_area += da * z.mean()
@@ -169,6 +172,11 @@ class SectionField:
                     first += da * (lever[:,None] * traction).mean(axis=0)
         result = dict(area_mm2=float(area), force_N=force.tolist(), moment_Nmm=moment.tolist(),
                       z_first_traction_Nmm=z_first.tolist())
+        if mean_tensor and area > 0:
+            tensor = stress_integral / area
+            deviator = tensor - np.eye(3)*np.trace(tensor)/3
+            result["area_mean_tensor_MPa"] = tensor.tolist()
+            result["mises_of_mean_tensor_MPa"] = float(np.sqrt(1.5*np.sum(deviator**2)))
         if z_geometry and area > 0:
             result['centroid_z_mm'] = float(origin[2] + z_area / area)
             result['centroidal_int_z2_mm4'] = float(z2_area - z_area*z_area/area)

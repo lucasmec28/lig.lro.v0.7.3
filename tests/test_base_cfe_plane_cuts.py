@@ -30,7 +30,9 @@ def test_clipped_force_bending_and_shear_moment():
     xyz = cube()
     field = SectionField(xyz, patch(xyz), 100, 0)
     for side in ('minus','plus'):
-        cut = field.cut(0, .37, [.37,.5,.5], bounds=[(1,.2,.8)], side=side)
+        cut = field.cut(0, .37, [.37,.5,.5], bounds=[(1,.2,.8)], side=side, mean_tensor=True)
+        np.testing.assert_allclose(cut['area_mean_tensor_MPa'], [[200,0,10],[0,0,0],[10,0,0]],atol=1e-12)
+        assert cut['mises_of_mean_tensor_MPa'] == pytest.approx(np.sqrt(200**2 + 3*10**2))
         assert cut['area_mm2'] == pytest.approx(.6)
         assert cut['force_N'] == pytest.approx([120.,0.,6.])
         assert cut['moment_Nmm'] == pytest.approx([0.,10.,0.], abs=1e-12)

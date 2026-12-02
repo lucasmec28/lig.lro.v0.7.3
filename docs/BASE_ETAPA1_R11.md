@@ -79,15 +79,32 @@ Os valores são da malha de 48 × 48 células. No último ponto selecionado, a f
 
 Díaz, Nuñez e Oyarzo-Vera apresentam equações de linhas de plastificação específicas para três arranjos enrijecidos nas Tabelas 4, 5 e 6. A resistência à flexão decorre do menor momento entre cinco mecanismos que combinam a plastificação da chapa, a ruptura da haste e o esmagamento do apoio. A Figura 12 compara os resultados com seis simulações enrijecidas do próprio estudo. A Figura 1 usa um HEB 300, oito hastes, placa de 480 × 480 × 19 mm e nervuras de 10 mm nos casos SBP. Há diferenças na direção e na posição das nervuras em relação às do aplicativo. Os modelos do artigo também omitem grout e porcas de nivelamento e representam as soldas por união monolítica. As equações oferecem um controle independente do mecanismo último correspondente à sua geometria. As incógnitas locais da nossa ligação incluem a partilha da compressão entre grout e porcas e as ações unitárias nos cordões. [Artigo, Figuras 1 e 12, Tabelas 1 e 4 a 6](https://doi.org/10.3390/met10030396).
 
+Como conferência numérica da expressão LS4 das Tabelas 2 e 4, adotou-se a hipótese de quatro hastes tracionadas com seção circular bruta de 22 mm e pressão retangular uniforme de 25 MPa. O artigo informa 50 toneladas-força de compressão, distância de 45 mm do eixo das hastes à borda e resistências últimas de haste de 408 ou 878 MPa. Nesta reprodução, 50 tf = 490,33 kN. Para o equilíbrio do mecanismo isolado, sejam T a tração somada das quatro hastes, C = P + T a compressão total, Y = C/(Bp) o comprimento de contato e e a distância da linha de hastes à borda tracionada. Tomando momentos no centro da placa, M = C(L − Y)/2 + T(L/2 − e).
+
+| Resistência nominal usada na haste | Y calculado | Momento nominal do mecanismo LS4 |
+|---|---:|---:|
+| 408 MPa | 92,6 mm | 336,1 kN·m |
+| 878 MPa | 152,1 mm | 559,6 kN·m |
+
+O valor de p foi igualado à resistência característica informada para explicitar a hipótese. O uso de área roscada efetiva, confinamento ou coeficientes de cálculo altera os números. Os valores caracterizam um dos cinco mecanismos da geometria publicada. A resistência do conjunto depende da avaliação dos mecanismos concorrentes.
+
 ## Esforços e resistências unitárias no caso ensaiado numericamente
 
 Para comparar com as rotinas resistentes já usadas no app, adotaram-se **somente neste exemplo** metal de solda com resistência mínima de 485 MPa e nervura e mesa com resistência ao escoamento de 250 MPa. A combinação é normal. Essas propriedades não estão confirmadas no projeto sintético. Pela Tabela 9 da ABNT NBR 8800:2024, a resistência por milímetro do metal do filete de perna 6 mm é 914,52 N/mm. Na garganta vertical NA2, a solicitação de 386,20 N/mm do recorte de 0,16 mm dá índice **0,422**.
 
-As juntas laterais de topo têm espessura efetiva de 10 mm. A resistência por milímetro é 2.272,73 N/mm para força normal e 1.363,64 N/mm para cisalhamento. No global E, os maiores índices individuais da NM4 foram 0,520 (compressão) e 0,636 (cisalhamento), ambos entre 39 e 40 mm. Para NM2, os índices foram 0,173 e 0,233. O extrator conserva as componentes concorrentes e a indicação da face física. Esses índices cobrem os componentes indicados e não constituem uma utilização global da base.
+As juntas laterais de topo têm espessura efetiva de 10 mm. A resistência por milímetro é 2.272,73 N/mm para força normal e 1.363,64 N/mm para cisalhamento. No global E, os maiores índices individuais da NM4 foram 0,520 (compressão) e 0,636 (cisalhamento), ambos entre 39 e 40 mm. Para NM2, os índices foram 0,173 e 0,233. O extrator conserva as componentes concorrentes e a indicação da face física. Esses índices cobrem os componentes indicados. No recorte terminal mais fino do que o modelo global, com alvo de 0,10 mm, margem de 14 mm e o contorno E, o equilíbrio da ponta elevou os índices individuais da NM4 a 0,623 na normal e 0,840 no cisalhamento. Na NM2, corresponderam a 0,208 e 0,310.
+
+Para observar a ação simultânea no metal-base, foram integradas as seis componentes do tensor elástico na área física do último milímetro (10 mm²). Com a invariante de von Mises do tensor médio, obtiveram-se 233,19 MPa pela nervura NM4 e 198,32 MPa pela mesa. Com alvo de 0,065 mm e o mesmo contorno, 232,16 e 204,65 MPa. Com margem de 10 mm, 230,33 e 202,96 MPa nesse mesmo alvo. A comparação usa a média de uma área definida, com recuperação elástica direta em cada material. Para a hipótese de 250 MPa e γa1 = 1,10, a referência de escoamento é 227,27 MPa. A face da nervura ultrapassa essa referência nas três leituras. A comparação elástica é adicional aos limites individuais da Tabela 9 e não constitui, sozinha, critério de ruptura do conjunto.
 
 ## Origem da variação do torsor na janela 5
 
-Dividiu-se a superfície do corte em oito faixas na largura e cinco na espessura. A soma com sinal das 40 parcelas recupera o torsor pela integração direta. Entre os alvos de 0,65/0,45, 0,45/0,36 e 0,36/0,28 mm, os 5 mm superiores da placa concentraram 91,6%, 95,3% e 89,0% da soma dos módulos das variações das parcelas nos dois lados. Esse diagnóstico mede variação entre malhas, não fração do torsor suportada pela camada. No método nodal equilibrado, o par 0,36/0,28 mm deu 4,589/4,316 N·mm/mm pelo lado negativo e 4,105/3,930 pelo lado positivo. As variações foram 5,96% e 4,26%. Esse resultado motivou um controle de malha adicional na aresta superior do corte.
+Dividiu-se a superfície do corte em oito faixas na largura e cinco na espessura. A soma com sinal das 40 parcelas recupera o torsor pela integração direta. Entre os alvos de 0,65/0,45, 0,45/0,36 e 0,36/0,28 mm, os 5 mm superiores da placa concentraram 91,6%, 95,3% e 89,0% da soma dos módulos das variações das parcelas nos dois lados. Esse diagnóstico mede variação entre malhas, não fração do torsor suportada pela camada. No método nodal equilibrado, o par 0,36/0,28 mm deu 4,589/4,316 N·mm/mm pelo lado negativo e 4,105/3,930 pelo lado positivo. As variações foram 5,96% e 4,26%. No refinamento restrito à aresta superior, a seção conservou alvo de 0,45 mm no restante da espessura. Os torsores para alvos de aresta de 0,10 e 0,065 mm foram 3,248/3,146 e 3,108/3,049 N·mm/mm nas faces negativa/positiva. A comparação atendeu aos 5% nos dois lados com o mesmo contorno E e margem física de 9 mm.
+
+A malha global A emprega 242.933 nós e alvos de 2,40 mm nas juntas e 1,05 mm nos filetes. Em relação à malha E, as onze janelas atenderam ao critério do fletor (maior variação de 0,36%). Dez janelas atenderam ao torsor e a janela 5 chegou a 6,89%. O A4 deu 69,19994 N pelo corte nodal e 69,19993 N pelo equilíbrio do corpo superior. Nos balanços negativo e positivo, as diferenças entre equilíbrio externo e integração do aço foram 1,59% e 0,70%. Na malha local com contorno E, um terceiro alvo de aresta de 0,042 mm deu 3,030 e 2,990 N·mm/mm, com variações de 2,54% e 1,94% em relação a 0,065 mm.
+
+![Torsor da janela 5 e distribuição do esforço ao longo do filete NA2](BASE_CONVERGENCIA_R11.svg)
+
+O guia de análise avançada do Ansys recomenda conferir as tensões na região em que os deslocamentos globais são impostos ao submodelo. A comparação de contornos e as médias sobre intervalos físicos complementam a comparação de tamanhos de elemento. [Ansys Mechanical APDL, §7.2](https://ansyshelp.ansys.com/public/Views/Secured/corp/v252/en/ans_adv/Hlp_G_ADV4_2.html).
 
 ## Reprodução
 
@@ -105,7 +122,9 @@ python -m tools.base_cfe.plate_tiles recorte --output recorte/tiles.json
 python -m tools.base_cfe.current --case nmv --shear-path anchor_bearing --washer-side 35 --solid-fillet-leg 6 --mesh-factor 1 --far-scale 2.5 --joint-size 2.75 --fillet-size 1.2 --align-plate-sections --vertical-fillet-tip-size 0.16 --contact-method penalty --normal-penalty 1000000 --output-dir ponta
 python -m tools.base_cfe.section_patch E nervura --section-mesh ponta/mesh.json --window 10 --radius 9 --height 9 --level 0 --complete-web-rib --match-cylinder-traces --linear-solver PARDISO --executable "$CCX_PARDISO"
 python -m tools.base_cfe.unit_welds nervura --whole-rib-mesh ponta/mesh.json --output nervura/unidades.json
-python -m tools.base_cfe.unit_resistance E --fw 485 --rib-fy 250 --flange-fy 250 --local-fillet nervura/unidades.json --output E/resistencias.json
+python -m tools.base_cfe.cjp_tip E ponta_NM4 --joint NM4 --margin 14 --target 0.10 --executable "$CCX_PARDISO"
+python -m tools.base_cfe.cjp_nodal ponta_NM4 --output ponta_NM4/nodal.json
+python -m tools.base_cfe.unit_resistance E --fw 485 --rib-fy 250 --flange-fy 250 --local-fillet nervura/unidades.json --local-cjp ponta_NM4/nodal.json --output E/resistencias.json
 ```
 
 O [patch do critério PCG](../tools/base_cfe/calculix224_pcg_tolerance.patch) altera a tolerância efetivamente usada em pcgsolver.c. Para usar nos recortes um binário diferente do global, informar também seu hash SHA-256 verificado mediante a opção --patch-executable-sha256.
