@@ -15,6 +15,7 @@ from .plane_cuts import SectionField
 from .results import frd_nodal
 from .section_review import change
 from .section_study import plate_window, plate_windows
+from .strip_balance import read_patch
 
 
 def throats(model, name):
@@ -119,6 +120,27 @@ def mesh_samples(model,nodes):
         h=np.mean([np.linalg.norm(xyz[:,i]-xyz[:,j],axis=1) for i,j in EDGES],axis=0)
         samples[label]=dict(cells=len(h),median_mean_edge_mm=float(np.median(h)))
     return samples
+
+
+def whole_rib_throats(directory, mesh_path):
+    """Measure the complete horizontal and vertical fillets on the uncut web rib."""
+    record, xyz, displacement, groups, material, prescribed = read_patch(directory)
+    model = json.loads(mesh_path.read_text())
+    signature = hashlib.sha256(json.dumps(model, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if not record.get('complete_web_rib') or signature != record['parent_mesh']:
+        raise ValueError('The submodel requires its original complete web-rib mesh')
+    window = record['window']
+    sign = 1 if window[3] > 0 else -1
+    rib, weld = ('NA2', 'W_NA2_P') if sign > 0 else ('NA1', 'W_NA1_M')
+    if any(np.intersect1d(np.unique(groups[g]), list(prescribed)).size for g in (rib, weld)):
+        raise ValueError('A prescribed cut crosses the rib or its weld')
+    conn = groups[weld]
+    leg = model['solid_rib_fillets']['leg_mm']
+    values = {weld + '/' + joint: throat_cut(xyz[conn], displacement[conn], material, leg, *geom)
+              for joint, *geom in throats(model, weld)}
+    return dict(throats=values, geometry_sha256=signature, solution_frd_sha256=record['frd_sha256'],
+                source_frd_sha256=record.get('boundary_source_frd') or record['parent_frd'],
+                qualified_for_design=False)
 
 
 def review(directory):
@@ -250,7 +272,11 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cases',nargs='+',type=Path)
     parser.add_argument('--output',required=True,type=Path)
+    parser.add_argument('--whole-rib-mesh',type=Path,help='Read complete web-rib submodels and use this parent mesh geometry')
     args=parser.parse_args()
-    cases=[review(path) for path in args.cases]
-    result=dict(cases=cases,comparisons=[compare(a,b) for a,b in zip(cases,cases[1:])],qualified_for_design=False)
+    if args.whole_rib_mesh is None:
+        cases=[review(path) for path in args.cases]
+        result=dict(cases=cases,comparisons=[compare(a,b) for a,b in zip(cases,cases[1:])],qualified_for_design=False)
+    else:
+        result=dict(cases=[whole_rib_throats(path,args.whole_rib_mesh) for path in args.cases],qualified_for_design=False)
     args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')

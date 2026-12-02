@@ -169,6 +169,7 @@ def patch_mesh(
     complete_web_rib=False,
     section_collar=False,
     buffer_section=False,
+    refine_vertical_fillet=False,
 ):
     xyz = np.zeros((len(model["nodes"]) + 1, 3))
     u = np.zeros_like(xyz)
@@ -259,7 +260,20 @@ def patch_mesh(
         selected_groups.extend([group] * sum(use))
         outside.append(conn[~use, :4])
     cell_levels = [level] * len(rows)
-    if root_pass:
+    if refine_vertical_fillet:
+        # Keep the full vertical fillet and a surrounding element ring on the
+        # fine level. Interfaces between levels lie outside the measured throat.
+        wing = 1 if window[3] > 0 else -1
+        flange_face = model["input"]["base"]["connection"]["column"]["d"] / 2
+        leg = model["solid_rib_fillets"]["leg_mm"]
+        weld_corners = groups[weld][:, :4]
+        distance = wing * xyz[weld_corners, 0] - flange_face
+        vertical_cells = weld_corners[distance.min(axis=1) <= leg + 1e-7]
+        if not len(vertical_cells):
+            raise ValueError("No vertical fillet cells in the complete web-rib submodel")
+        touching = np.isin(np.asarray(rows)[:, :4], np.unique(vertical_cells)).any(axis=1)
+        cell_levels = np.where(touching, level, level - 1).tolist()
+    elif root_pass:
         # The starting mesh is uniformly subdivided once. Subdivide its cells
         # again only in successive bands around the actual welded/contact line.
         v = xyz[np.asarray(rows)[:, :4]]
@@ -599,6 +613,7 @@ def solve(
     section_mesh=None,
     section_collar=False,
     buffer_section=False,
+    refine_vertical_fillet=False,
 ):
     if (
         level not in (range(4) if joint or section_collar else range(3))
@@ -633,6 +648,8 @@ def solve(
         raise ValueError(
             "The complete web-rib control requires window 9 or 10 and at least 8 mm lateral margin"
         )
+    if refine_vertical_fillet and (not complete_web_rib or level != 2 or focused or section_collar):
+        raise ValueError("Vertical-fillet refinement requires the two-level complete web-rib domain")
     if full_hardware and (
         window_id is not None
         or joint
@@ -662,6 +679,7 @@ def solve(
     ):
         raise ValueError("This patch requires the R06 synthetic fixture")
     c, local = m["input"]["base"]["connection"], m["input"]["local"]
+    symmetric_model = m["symmetry_y"]
     window = None if window_id is None else list(plate_windows(c, local))[window_id]
     if buffer_section and window is None:
         raise ValueError("A buffered cut requires a plate window")
@@ -747,11 +765,13 @@ def solve(
             complete_web_rib=complete_web_rib,
             section_collar=section_collar,
             buffer_section=buffer_section,
+            refine_vertical_fillet=refine_vertical_fillet,
         )
     xyz, global_u, cells, sets, facets, spc, pairs, anchor, equations = mesh
     box_audit = None
-    box = m.get("section_box")
-    if box and window_id == box["window"] and radius == height == box["margin_mm"]:
+    boxes = [m["section_box"], *m.get("inner_section_boxes", [])] if "section_box" in m else []
+    box = next((b for b in boxes if b["window"] == window_id and b["margin_mm"] == radius == height), None)
+    if box:
         if buffer_section or complete_web_rib:
             raise ValueError(
                 "A fitted box uses its imprinted faces and centroid selection"
@@ -1084,13 +1104,15 @@ def solve(
         full_upper_hardware=full_hardware,
         refined_free_span=refine_span,
         complete_web_rib=complete_web_rib,
+        refined_vertical_fillet=refine_vertical_fillet,
         conforming_section_collar=section_collar,
         buffered_section=buffer_section,
         fitted_box=box_audit,
+        symmetry_y=symmetric_model,
         plate_xy_bounds_mm=[
             -local["plate_length"] / 2,
             local["plate_length"] / 2,
-            0.0,
+            0.0 if symmetric_model else -local["plate_width"] / 2,
             local["plate_width"] / 2,
         ],
         rib_symmetry_work_N=rib_work,
@@ -1167,6 +1189,8 @@ if __name__ == "__main__":
         action="store_true",
         help="Transfer identified anchor cylindrical nodes at equal height and azimuth",
     )
+    p.add_argument("--refine-vertical-fillet", action="store_true",
+                   help="Use H2 on the vertical fillet and adjoining cells, H1 in the rest of the complete rib patch")
     p.add_argument("--fine-root", action="store_true")
     p.add_argument("--root-grading", type=float, default=0.0)
     p.add_argument("--window", type=int)
@@ -1201,6 +1225,7 @@ if __name__ == "__main__":
         a.section_mesh,
         a.section_collar,
         a.buffer_section,
+        a.refine_vertical_fillet,
     )
     (a.directory / "results.json").write_text(
         json.dumps(output, indent=2, allow_nan=False) + "\n"

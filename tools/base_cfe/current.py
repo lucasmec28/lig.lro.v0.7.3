@@ -66,7 +66,8 @@ def main():
     p.add_argument('--align-plate-sections',action='store_true',help='Imprint the eleven physical sections into one continuous plate')
     p.add_argument('--section-window',type=int,choices=range(11),help='Plate window for full-thickness local sizing')
     p.add_argument('--section-size',type=float,help='Element size at the selected plate window, mm')
-    p.add_argument('--section-margin',type=float,help='Imprint the six planes of a fixed local box at this margin, mm')
+    p.add_argument('--section-margin',type=float,action='append',
+                   help='Imprint a fixed box at this margin in mm. Repeat to compare nested cuts on one mesh.')
     p.add_argument('--washer-side',type=float,help='Upper square washer side for the synthetic case, mm')
     p.add_argument('--executable')
     p.add_argument('--library-dir')

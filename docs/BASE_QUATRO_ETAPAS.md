@@ -4,12 +4,18 @@
 
 | Etapa | Situação | Evidência e condição de conclusão |
 |---|---|---|
-| 1. Esforços na placa e no chumbador | Em verificação | A R08 confirmou a estabilidade das oito gargantas em T e conferiu as resultantes do A4 por dois corpos livres e por transferência do trecho livre da haste. A placa ainda excede o critério individual de 5% e o corte direto do A4 junto ao contato diverge das resultantes. |
+| 1. Esforços na placa e no chumbador | Em verificação | A R09 compara dois modelos globais e os dois lados de onze cortes da placa. A força axial do A4 foi recuperada na face inferior da placa e conferida pelo equilíbrio do corpo inferior. Há momentos da placa com variação superior a 5%. |
 | 2. Detalhamento construtivo | Concluída a definição do detalhe | Quatro juntas laterais de topo de penetração total quando a família de nervuras de mesa está ativa. Demais juntas em T com dois filetes contínuos de perna informada. A tela e as memórias usam as dimensões ativas da arruela e dos cordões. O exemplo de montagem tem 7,75 mm de folga. |
-| 3. Dimensionamento do conjunto | Em desenvolvimento | As juntas de penetração total têm esforços por milímetro e comparação com o equilíbrio da extremidade livre. A aprovação depende de esforços validados, da resistência dos componentes e da faixa de configurações coberta. |
+| 3. Dimensionamento do conjunto | Em desenvolvimento | Na R09, o esforço no último milímetro das juntas de penetração total NM2 e NM4 foi conferido pelo equilíbrio da ponta. Faltam a envoltória dos esforços validados e os índices resistentes para as configurações oferecidas. |
 | 4. Integração e publicação | Em desenvolvimento | A tela e ambas as memórias mostram o mesmo índice de referência calculado. O adaptador lê geometria e montagem de projeto. A publicação da ligação enrijecida depende das etapas resistentes. |
 
 ### 1 · Placa e A4
+
+A [verificação R09](BASE_ETAPA1_R09.md) acompanha onze seções da placa sob compressão de 40 kN, momento de 3 kN·m e cortante de 2 kN. No confronto das malhas globais F e E, os onze fletores atendem ao critério de 5%. Os torsores das janelas 0, 3 e 5 excedem esse limite. Na janela 5, o controle com contorno idêntico e alvo de 0,28 e 0,20 mm também excede 5% nos dois lados. No A4, as forças axiais nodais e pelo corpo inferior na malha E foram 69,1403 e 69,1395 N, respectivamente.
+
+Das oito gargantas em T, sete atendem em ambos os lados entre as malhas globais F e E. Na oitava, junto à mesa e à nervura central NA2, a média foi de 32,64 e 34,05 MPa nos dois últimos refinamentos locais, com variação de 4,16%. A revisão registra o efeito do contorno, o equilíbrio com a nervura inteira e as comparações com a força resistente unitária das juntas laterais de penetração total.
+
+#### Histórico das revisões anteriores
 
 A [verificação R08](BASE_ETAPA1_R08.md) aplicou a carga integral em quatro malhas globais e isolou o efeito do contorno nos mesmos recortes locais. Com a nervura completa no modelo global D, o torsor na janela 10 vale 334,75 N·mm/mm pelo assento e 321,82 a 331,01 pelo lado soldado. No recorte de raiz mais fino, com contorno C, o corte direto dá 235,51 e o controle pelo assento no mesmo recorte, 295,61 N·mm/mm. Das seis faixas críticas, somente a janela 4 atende ao critério do torsor entre H1 e F2. A comparação direta das malhas globais C e D também identifica o fletor da janela 6. No A4 global D, a força axial pelos corpos superior e inferior é de 69,2857 e 69,2858 N. A transferência das tensões do trecho livre dá 69,2855 N com peso uniforme. Esses resultados descrevem o ensaio de compressão de 40 kN, momento de 3 kN·m e cortante de 2 kN.
 
@@ -69,6 +75,10 @@ O exemplo usa placa de 200 × 140 × 25 mm, quatro arruelas superiores de 40 × 
 ![Planta e perfis da montagem de 200 × 140 mm, com arruelas, filetes e juntas de penetração total.](BASE_MONTAGEM_CJP_R07.svg)
 
 ### 3 · Esforços nas juntas de penetração total
+
+Na [R09](BASE_ETAPA1_R09.md), a recuperação por forças nodais nas duas peças foi comparada com o equilíbrio da ponta da nervura. Na NM4, com alvo de 0,10 mm e margem de 14 mm, a diferença máxima na força normal e no cortante do último milímetro foi de 2,64%. A R09 também registra a comparação na NM2. A aprovação resistente do conjunto depende das solicitações nos demais trechos e do dimensionamento de cada componente.
+
+#### Histórico da integração direta das tensões
 
 O ensaio R06 tem área geométrica de 400 mm² por junta, com 40 mm de altura e 10 mm de espessura comum. Foram integradas as trações dos elementos da mesa e da nervura com a mesma normal +y. As faixas físicas de 1 mm de altura recompõem as forças e os momentos do corte inteiro. Na NM4 da malha C, o último milímetro superior apresenta força normal de −1.183,8 N/mm pelo lado da nervura e −602,1 N/mm pelo lado da mesa. Há uma diferença local de recuperação na extremidade que impede usar essas leituras para aprovar a junta. A Tabela 9, nota d, da ABNT NBR 8800:2024 orienta a verificação por comprimento efetivo unitário quando as tensões são não uniformes. A análise em faixas oferece um diagnóstico da distribuição. [Resultados por lado e por faixa](BASE_CJP_R07.json).
 

@@ -132,7 +132,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
         from .section_study import plate_windows
         inputs=c.to_dict()
         window=list(plate_windows(inputs["base"]["connection"],inputs["local"]))[section_window]
-    if section_margin is not None and (section_size is None or not math.isfinite(section_margin) or section_margin<=0):
+    margins = section_margin if isinstance(section_margin, (list, tuple)) else ([] if section_margin is None else [section_margin])
+    if margins and (section_size is None or any(
+            isinstance(margin, bool) or not isinstance(margin, (int, float))
+            or not math.isfinite(margin) or margin <= 0 for margin in margins)):
         raise ValueError("A fixed submodel boundary needs a positive margin and a sized plate window")
     errors=c.validate()
     if errors:raise ValueError('; '.join(errors))
@@ -294,14 +297,17 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             groups={name:list(dict.fromkeys(t for old in items for t in mapped[old] if t[0]==3))
                     for name,items in groups.items()}
             groups={name:items for name,items in groups.items() if items}
-        if section_margin is not None:
+        section_boxes = []
+        for margin in sorted(set(margins), reverse=True):
             # Partition all materials at the very same submodel boundary.
             # The fragment is only a tool. Discard its volume outside the solids.
             _, axis, cut, low, high = window
             box_low=np.empty(3); box_high=np.empty(3)
-            box_low[axis],box_high[axis]=cut-section_margin,cut+section_margin
-            box_low[1-axis],box_high[1-axis]=low-section_margin,high+section_margin
-            box_low[2],box_high[2]=-section_margin,c.tp+section_margin
+            box_low[axis],box_high[axis]=cut-margin,cut+margin
+            box_low[1-axis],box_high[1-axis]=low-margin,high+margin
+            box_low[2],box_high[2]=-margin,c.tp+margin
+            section_boxes.append(dict(window=section_window, margin_mm=margin,
+                                      bounds_mm=[box_low.tolist(), box_high.tolist()]))
             entities=list(dict.fromkeys(v for items in groups.values() for v in items))
             tool=occ.addBox(*box_low,*(box_high-box_low))
             _, mapping=occ.fragment(entities,[(3,tool)])
@@ -647,9 +653,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             model['aligned_plate_sections'] = dict(x_mm=xcuts, y_mm=ycuts)
             if section_size is not None:
                 model['window_mesh_control'] = dict(index=section_window, window=window, target_mm=section_size, growth=0.45)
-            if section_margin is not None:
-                model["section_box"] = dict(window=section_window, margin_mm=section_margin,
-                                            bounds_mm=[box_low.tolist(),box_high.tolist()])
+            if section_boxes:
+                model["section_box"] = section_boxes[0]
+                if len(section_boxes) > 1:
+                    model["inner_section_boxes"] = section_boxes[1:]
         from lro.base_stiffeners import lateral_joint
         if lateral_joint(c) is not None:
             model['lateral_rib_joint'] = lateral_joint(c)

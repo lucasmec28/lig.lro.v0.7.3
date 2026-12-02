@@ -353,10 +353,11 @@ def evaluate(directory):
         c = m["input"]["base"]["connection"]
         windows = list(enumerate(plate_windows(c, local)))
         tp = c["tp"]
+        symmetric_model = bool(m["symmetry_y"])
         xy_bounds = (
             -local["plate_length"] / 2,
             local["plate_length"] / 2,
-            0.0,
+            0.0 if symmetric_model else -local["plate_width"] / 2,
             local["plate_width"] / 2,
         )
         material = local["steel_E"], local["steel_nu"]
@@ -367,6 +368,7 @@ def evaluate(directory):
     else:
         rec, xyz, u, groups, material, fixed = read_patch(directory)
         xy_bounds = rec["plate_xy_bounds_mm"]
+        symmetric_model = rec.get("symmetry_y", xy_bounds[2] == 0.0)
         if rec.get("transition_nodes") and not rec.get("conforming_section_collar"):
             raise ValueError(
                 "Nodal recovery requires compatible interface test functions; use a uniform patch mesh"
@@ -397,7 +399,16 @@ def evaluate(directory):
         qualified_for_design=False,
         windows={
             str(i): section(
-                xyz, u, groups, material, w, tp, fixed, gp, xy_bounds=xy_bounds
+                xyz,
+                u,
+                groups,
+                material,
+                w,
+                tp,
+                fixed,
+                gp,
+                symmetric=symmetric_model,
+                xy_bounds=xy_bounds,
             )
             for i, w in windows
         },
