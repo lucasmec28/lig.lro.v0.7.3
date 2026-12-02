@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from .forces import read_stresses
-from .global_weld_review import throat_cut, throats
+from .global_weld_review import throat_cut, throats, whole_rib_throats
 from .plate_nodal import global_fields
 
 
@@ -71,8 +71,15 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument(
+        "--whole-rib-mesh", type=Path, help="Geometry of a complete web-rib submodel"
+    )
     args = p.parse_args()
-    report = review_fillets(args.directory)
+    report = (
+        whole_rib_throats(args.directory, args.whole_rib_mesh, unit_lengths=True)
+        if args.whole_rib_mesh
+        else review_fillets(args.directory)
+    )
     report["governing_unit_per_side"] = fillet_summary(report)
     args.output.write_text(
         json.dumps(report, separators=(",", ":"), allow_nan=False) + "\n"

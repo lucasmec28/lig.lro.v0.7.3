@@ -4,6 +4,8 @@
 
 A montagem de referência recebe 40 kN de compressão, 3 kN·m e 2 kN de cortante. A placa tem 180 × 140 × 25 mm, o pilar tem 80 mm de altura de seção e as faces externas das mesas estão em x = ±40 mm. O conjunto contém seis nervuras, porcas inferiores em contato direto com a placa, grout e arruelas superiores. O furo ajustado à haste pertence ao modelo elástico. O detalhe construtivo mantém a folga real. A verificação numérica do projeto exige variação de até 5% em cada componente e em cada lado do mesmo corte físico.
 
+A ABNT NBR 8800:2024, item 6.7.1.1, delimita o método às bases da Figura 21 e admite outras configurações e métodos segundo 6.1.1.3. Para a geometria de seis nervuras, isso exige equilíbrio, resistência dos componentes, distribuição compatível com suas rigidezes e capacidade de deformação correspondente.
+
 ## Momento total do balanço da placa
 
 A seção 9.4.1(b) do código de estruturas de aço de Hong Kong admite análise elástica para bases sujeitas a momento. A equação 9.38 relaciona a resistência à flexão da nervura com o momento devido à pressão de apoio ou à tração dos chumbadores. O guia australiano do ASI, *Design Guide 7*, trata de bases rotuladas e limita expressamente seu escopo quanto a placas enrijecidas. O guia europeu de pórticos do projeto Steel Buildings in Europe apresenta o uso de chapas de enrijecimento em bases sujeitas a grandes momentos. Essas referências sustentam uma conferência do momento total do balanço. A participação de cada uma das seis nervuras depende da ligação entre chapa, pilar, soldas e apoios. [Hong Kong Buildings Department, §9.4.1 e Fig. 9.14](https://www.bd.gov.hk/doc/en/resources/codes-and-references/code-and-design-manuals/SUOS2011.pdf#page=213) · [ASI DG7, p. 2](https://www.steel.org.au/resources/elibrary/resources/description-of-connections-in-design-guide-7-bk745/?view=download) · [Steel Buildings in Europe, Fig. 11.5](https://steelconstruction.info/upload/Wiki-Files/b/b8/SBE_SS4.pdf#page=67).
@@ -31,6 +33,23 @@ Na janela 5, dois recortes com os mesmos nós e deslocamentos impostos, alvo de 
 
 Os oito cordões representados no semimodelo foram integrados em intervalos físicos de 1 mm ao longo das gargantas. A soma vetorial dos intervalos reproduz a força do cordão inteiro. Na garganta vertical da nervura central NA2 junto à mesa, a média do cordão no global E foi 30,88 MPa. O trecho de 39 a 40 mm atingiu 89,31 MPa e 378,90 N/mm, com filete de perna 6 mm. Para o metal da solda, isso exige f_w/γ_w2 de 148,84 MPa pela expressão básica da Tabela 9 da ABNT NBR 8800:2024. A nota d da tabela trata das solicitações não uniformes por comprimento unitário. A convergência dessa solicitação local, o metal-base e os demais estados-limites integram o dimensionamento.
 
+### Refinamento junto à extremidade da solda
+
+O alvo de malha foi reduzido apenas na vizinhança do último milímetro das gargantas verticais. O modelo inclui a nervura central inteira, a solda em todo seu comprimento e os materiais vizinhos. As condições impostas provêm do global E, com contato na interface nervura–mesa. A seção e a perna de 6 mm são as mesmas nas quatro análises. Para a NA2, os resultados da garganta vertical são:
+
+| Alvo junto à ponta (mm) | Média dos 40 mm (MPa) | Média de 39 a 40 mm (MPa) |
+|---:|---:|---:|
+| 0,80 | 30,98 | 89,29 |
+| 0,45 | 31,17 | 89,67 |
+| 0,25 | 31,35 | 90,04 |
+| 0,16 | 31,38 | 91,03 |
+
+A diferença entre os dois últimos alvos foi de 0,10% na média global do cordão e 1,08% no milímetro crítico. Esse trecho solicita 386,20 N/mm de comprimento; a resistência específica exigida, f_w/γ_w2, é 151,71 MPa. O resultado se refere ao metal da solda, à perna testada e ao contorno global indicado.
+
+### Critério efetivo do solver iterativo
+
+Alterar somente o argumento eps de 10⁻⁴ para 10⁻⁸ na rotina preiter manteve as mesmas 35 iterações e os valores 0,853 / 1,205 no ensaio cujo torsor exato é 3,000 N·mm/mm. A rotina pcgsolver.c do CalculiX 2.24 usa o critério ram ≤ c1 × qam. Aqui, ram é o máximo absoluto do resíduo e qam é a média dos módulos não desprezíveis do vetor do lado direito inicial, após a transformação realizada pelo solver. Com c1 = 10⁻⁷ em vez de 0,005, o mesmo problema deu 2,99926 / 3,00072. A solução direta deu 2,99921 / 3,00074. A alteração do solver é uma experiência de verificação do erro algébrico.
+
 ## Comparação com o ensaio independente nº 1
 
 O ensaio de Behboud, Zareian e Rezaeian mediu 9.756 kN·m/rad de rigidez inicial e primeiro escoamento em +85,19 e −89,01 kN·m. Os autores identificaram fissuração precoce, danos no grout cimentício e punção sob um chumbador na inspeção final. Descreveram um losango central íntegro após o ensaio. A geometria interna desse losango durante os ciclos iniciais é desconhecida. [Artigo, seção de observações e Tabela 7](https://doi.org/10.1177/87552930231165322).
@@ -43,6 +62,33 @@ O ensaio de Behboud, Zareian e Rezaeian mediu 9.756 kN·m/rad de rigidez inicial
 
 O losango é uma hipótese geométrica de sensibilidade. Para o apoio apenas nas porcas há uma solução fechada independente, K = 4 k_h x², com duas hastes por linha e x = 140 mm. Os valores de escoamento da tabela extrapolam a distribuição elástica até 885 MPa na área roscada medida. Todas as hipóteses superestimaram os momentos de primeiro escoamento. A rigidez experimental está entre dois casos calculados. Esses resultados não identificam univocamente o estado do grout, a flexão das hastes ou a flexibilidade da ancoragem.
 
+## Força de tração dos chumbadores nos ensaios de Gomez
+
+O benchmark previamente fornecido contém sete ensaios de bases convencionais. Foram usados o ensaio monotônico M1, com chapa de 25,4 mm e axial nulo, e o M6, com chapa de 50,8 mm e compressão de 92,45 kip. As comparações usam as forças por haste inferidas pelos autores, preservando a ordem e as unidades originais das planilhas. O programa lê os arquivos originais por hash. Os casos têm porca e arruela de nivelamento e são distintos do espécime enrijecido acima. [Identificação dos dados e geometria da montagem](BASE_BENCHMARK_AUDIT.md).
+
+O cálculo acopla a placa rígida às quatro hastes e ao grout unilateral sobre semiespaço. Usa a área da haste de 0,75 in no trecho liso e de 0,65 in no roscado, embutimento de 22 in e grout de 2 in. A área das arruelas inferiores quadradas é descontada do apoio do grout. O trecho ativo da haste varia entre os planos inferior e superior da placa conforme o sentido da força. Os módulos elásticos são os adotados por Gomez em sua modelagem. Adotou-se força inicial nula diante da ausência de protensão quantificada. A simplificação do bloco escalonado em semiespaço e a flexibilidade da placa influem na comparação.
+
+| Caso e intervalo registrado | Pontos | Erro quadrático médio da tração por haste | Maior erro absoluto por haste |
+|---|---:|---:|---:|
+| M1, linhas 7 a 10 da aba Data | 4 | 2,16 kN | 2,39 kN |
+| M6, linhas 7 a 13 da aba Data | 7 | 4,83 kN | 8,58 kN |
+
+Os valores são da malha de 48 × 48 células. No último ponto selecionado, a força calculada ficou 3,64% acima da experimental no M1 e 10,85% abaixo no M6. Esses desvios são diferenças perante ensaio físico. O critério de 5% desta revisão é aplicado às comparações entre discretizações.
+
+## Capacidade analítica de bases enrijecidas na literatura
+
+Díaz, Nuñez e Oyarzo-Vera apresentam equações de linhas de plastificação específicas para três arranjos enrijecidos nas Tabelas 4, 5 e 6. A resistência à flexão decorre do menor momento entre cinco mecanismos que combinam a plastificação da chapa, a ruptura da haste e o esmagamento do apoio. A Figura 12 compara os resultados com seis simulações enrijecidas do próprio estudo. A Figura 1 usa um HEB 300, oito hastes, placa de 480 × 480 × 19 mm e nervuras de 10 mm nos casos SBP. Há diferenças na direção e na posição das nervuras em relação às do aplicativo. Os modelos do artigo também omitem grout e porcas de nivelamento e representam as soldas por união monolítica. As equações oferecem um controle independente do mecanismo último correspondente à sua geometria. As incógnitas locais da nossa ligação incluem a partilha da compressão entre grout e porcas e as ações unitárias nos cordões. [Artigo, Figuras 1 e 12, Tabelas 1 e 4 a 6](https://doi.org/10.3390/met10030396).
+
+## Esforços e resistências unitárias no caso ensaiado numericamente
+
+Para comparar com as rotinas resistentes já usadas no app, adotaram-se **somente neste exemplo** metal de solda com resistência mínima de 485 MPa e nervura e mesa com resistência ao escoamento de 250 MPa. A combinação é normal. Essas propriedades não estão confirmadas no projeto sintético. Pela Tabela 9 da ABNT NBR 8800:2024, a resistência por milímetro do metal do filete de perna 6 mm é 914,52 N/mm. Na garganta vertical NA2, a solicitação de 386,20 N/mm do recorte de 0,16 mm dá índice **0,422**.
+
+As juntas laterais de topo têm espessura efetiva de 10 mm. A resistência por milímetro é 2.272,73 N/mm para força normal e 1.363,64 N/mm para cisalhamento. No global E, os maiores índices individuais da NM4 foram 0,520 (compressão) e 0,636 (cisalhamento), ambos entre 39 e 40 mm. Para NM2, os índices foram 0,173 e 0,233. O extrator conserva as componentes concorrentes e a indicação da face física. Esses índices cobrem os componentes indicados e não constituem uma utilização global da base.
+
+## Origem da variação do torsor na janela 5
+
+Dividiu-se a superfície do corte em oito faixas na largura e cinco na espessura. A soma com sinal das 40 parcelas recupera o torsor pela integração direta. Entre os alvos de 0,65/0,45, 0,45/0,36 e 0,36/0,28 mm, os 5 mm superiores da placa concentraram 91,6%, 95,3% e 89,0% da soma dos módulos das variações das parcelas nos dois lados. Esse diagnóstico mede variação entre malhas, não fração do torsor suportada pela camada. No método nodal equilibrado, o par 0,36/0,28 mm deu 4,589/4,316 N·mm/mm pelo lado negativo e 4,105/3,930 pelo lado positivo. As variações foram 5,96% e 4,26%. Esse resultado motivou um controle de malha adicional na aresta superior do corte.
+
 ## Reprodução
 
 Os modelos e os recortes mantêm o detalhe elástico da R09. O adaptador registra o método linear e verifica no log a fatoração PARDISO quando ela é solicitada. A compilação usada nesta revisão foi feita com a distribuição CalculiX 2.24, GNU Fortran 14 e oneMKL 2025.3.0 LP64, com a camada GNU de threads. O [patch do driver](../tools/base_cfe/calculix224_pardiso_ooc.patch) expõe a opção de fatoração em disco pela variável LRO_OOC e interrompe a execução se PARDISO comunicar erro. Os hashes dos binários e das soluções constam do arquivo numérico.
@@ -54,6 +100,14 @@ python -m tools.base_cfe.unit_welds E --output E/unit_welds.json
 python -m tools.base_cfe.lateral_cjp E --output E/unit_cjp.json
 python -m tools.base_cfe.anchor_nodal E --output E/a4.json
 python -m tools.base_cfe.stiffened_test1 ensaio_1.json
+python -m tools.base_cfe.anchor_benchmark_gomez "$GOMEZ_ZIP" --output hastes.json
+python -m tools.base_cfe.plate_tiles recorte --output recorte/tiles.json
+python -m tools.base_cfe.current --case nmv --shear-path anchor_bearing --washer-side 35 --solid-fillet-leg 6 --mesh-factor 1 --far-scale 2.5 --joint-size 2.75 --fillet-size 1.2 --align-plate-sections --vertical-fillet-tip-size 0.16 --contact-method penalty --normal-penalty 1000000 --output-dir ponta
+python -m tools.base_cfe.section_patch E nervura --section-mesh ponta/mesh.json --window 10 --radius 9 --height 9 --level 0 --complete-web-rib --match-cylinder-traces --linear-solver PARDISO --executable "$CCX_PARDISO"
+python -m tools.base_cfe.unit_welds nervura --whole-rib-mesh ponta/mesh.json --output nervura/unidades.json
+python -m tools.base_cfe.unit_resistance E --fw 485 --rib-fy 250 --flange-fy 250 --local-fillet nervura/unidades.json --output E/resistencias.json
 ```
+
+O [patch do critério PCG](../tools/base_cfe/calculix224_pcg_tolerance.patch) altera a tolerância efetivamente usada em pcgsolver.c. Para usar nos recortes um binário diferente do global, informar também seu hash SHA-256 verificado mediante a opção --patch-executable-sha256.
 
 [Resultados, ações concorrentes e identificação dos modelos](BASE_ESFORCOS_R11.json) · [Quatro etapas da ligação](BASE_QUATRO_ETAPAS.md)

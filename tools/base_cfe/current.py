@@ -62,10 +62,12 @@ def main():
     p.add_argument('--far-scale',type=float,default=1.,help='Upper column and deep footing coarsening.')
     p.add_argument('--solid-fillet-leg',type=float,help='Explicit equal-leg fillets for the synthetic welded case, mm')
     p.add_argument('--fillet-size',type=float,help='Mesh target in and around explicit fillets, mm')
+    p.add_argument('--vertical-fillet-tip-size',type=float,help='Local size at the terminal millimetre of both web-rib vertical fillets, mm')
     p.add_argument('--root-size',type=float,help='Size across plate roots and lower shank sections, mm')
     p.add_argument('--align-plate-sections',action='store_true',help='Imprint the eleven physical sections into one continuous plate')
     p.add_argument('--section-window',type=int,choices=range(11),help='Plate window for full-thickness local sizing')
     p.add_argument('--section-size',type=float,help='Element size at the selected plate window, mm')
+    p.add_argument('--section-top-size',type=float,help='Smaller target on the upper edge of the selected plate window, mm')
     p.add_argument('--section-margin',type=float,action='append',
                    help='Imprint a fixed box at this margin in mm. Repeat to compare nested cuts on one mesh.')
     p.add_argument('--washer-side',type=float,help='Upper square washer side for the synthetic case, mm')
@@ -99,7 +101,8 @@ def main():
         model=generate(c,a,args.output_dir,symmetry_y=args.project is None,mesh_factor=args.mesh_factor,
                        joint_size=args.joint_size,far_scale=args.far_scale,fillet_size=args.fillet_size,
                        root_size=args.root_size,align_plate_sections=args.align_plate_sections,
-                       section_window=args.section_window,section_size=args.section_size,section_margin=args.section_margin)
+                       section_window=args.section_window,section_size=args.section_size,section_margin=args.section_margin,vertical_tip_size=args.vertical_fillet_tip_size,
+                       section_top_size=args.section_top_size)
         from .deck import write
         write(model,args.output_dir,contact_method=args.contact_method,normal_penalty=args.normal_penalty)
         print(json.dumps({'stage':'mesh','nodes':len(model['nodes']),

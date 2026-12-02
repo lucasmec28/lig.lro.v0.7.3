@@ -21,7 +21,9 @@ K_MEASURED = 9756.0  # kN m/rad, Table 7
 THREAD_YIELD = 885.0  # MPa, coupon from threaded anchor, Materials section
 
 
-def compliance_matrix(x, y, pitch, e_concrete, e_grout, nu=0.20):
+def compliance_matrix(
+    x, y, pitch, e_concrete, e_grout, nu=0.20, grout_depth=GROUT_DEPTH
+):
     # Exact rectangle integral of 1/r at each collocation point on the surface.
     def primitive(a, b):
         return a * np.arcsinh(b / np.abs(a)) + b * np.arcsinh(a / np.abs(b))
@@ -36,7 +38,7 @@ def compliance_matrix(x, y, pitch, e_concrete, e_grout, nu=0.20):
         + primitive(dx - h, dy - h)
     )
     influence = (1 - nu**2) * value / (math.pi * e_concrete)
-    influence.flat[:: len(x) + 1] += GROUT_DEPTH / e_grout
+    influence.flat[:: len(x) + 1] += grout_depth / e_grout
     return influence
 
 

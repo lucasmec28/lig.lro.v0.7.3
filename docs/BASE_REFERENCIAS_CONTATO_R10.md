@@ -42,7 +42,7 @@ A mesma recuperação dos onze cortes do projeto foi aplicada à solução do Ca
 | 2,50 mm | 2,0562 / 2,7177 | 2,9961 / 3,0040 |
 | 1,67 mm | 0,8526 / 1,2054 | 2,9992 / 3,0007 |
 
-Em uma malha com orientação espelhada dos tetraedros, a solução direta mais fina deu 3,0009 / 2,9992. O ensaio mostra que o erro algébrico pode dominar uma pequena resultante por cancelamento, mesmo com campo contínuo e sem quina reentrante ou contato. No código distribuído do CalculiX 2.24, a rotina preiter usa tolerância interna de 10⁻⁴ para o método escolhido. O par de resultados diretos justifica repetir os recortes da base real com fatoração direta, conservando malha, contorno e lei de contato. O teste por si só não determina a causa na ligação completa. [Distribuição do solver](https://www.dhondt.de/).
+Em uma malha com orientação espelhada dos tetraedros, a solução direta mais fina deu 3,0009 / 2,9992. O ensaio mostra que o erro algébrico pode dominar uma pequena resultante por cancelamento, mesmo com campo contínuo e sem quina reentrante ou contato. A inspeção posterior do código identificou o critério efetivo da compilação distribuída. A rotina preiter passa um argumento de 10⁻⁴, mas o PCG encerra quando o maior resíduo em módulo fica abaixo de 0,005 vezes a média dos termos iniciais não desprezíveis do lado direito. Os ensaios da R11 confirmam essa distinção. O par de resultados diretos justifica repetir os recortes da base real com fatoração direta, conservando malha, contorno e lei de contato. O teste por si só não determina a causa na ligação completa. [Distribuição do solver](https://www.dhondt.de/).
 
 ## Espécime nº 1 de Behboud, Zareian e Rezaeian
 

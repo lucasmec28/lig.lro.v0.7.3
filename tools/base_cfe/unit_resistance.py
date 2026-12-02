@@ -1,0 +1,120 @@
+"""Compare concurrent unit-length weld actions with NBR 8800 Table 9 resistances."""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+from .inspect_current import verified_run
+from .rib_weld_lines import load_packaged_weld_solver
+from .unit_welds import fillet_summary
+
+
+def evaluate(directory, fw, rib_fy, flange_fy, local_fillets=()):
+    """Design-level applied actions and ordinary-combination factors. Diagnostic only."""
+    load_packaged_weld_solver()
+    from lro.column_base_weld import G1, G2, cjp_resistance, fillet_line_resistance
+
+    def read(path):
+        return json.loads(path.read_bytes())
+
+    for value in (fw, rib_fy, flange_fy):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("Positive finite material strengths in MPa are required")
+    run, model = verified_run(directory)
+    mesh_sha = run["model_sha256"]
+    c = model["input"]["base"]["connection"]
+    fillets = read(directory / "unit_welds.json")
+    cjp = read(directory / "unit_cjp.json")
+    if (
+        mesh_sha != fillets["model_sha256"]
+        or mesh_sha != cjp["model_sha256"]
+        or cjp["outputs"] != fillets["output_sha256"]
+        or run["output_sha256"] != cjp["outputs"]
+    ):
+        raise ValueError("Global weld records belong to different calculations")
+    leg = fillets["leg_mm"]
+    if leg != c["rib_fillet_leg"]:
+        raise ValueError("Reported fillet leg disagrees with project geometry")
+    fillet_rd = fillet_line_resistance(leg, fw)
+    section = cjp_resistance(
+        1.0, c["flange_stiffener_t"], c["column"]["tf"], rib_fy, flange_fy
+    )
+    global_frd = fillets["output_sha256"]["frd"]
+    result = dict(
+        qualified_for_design=False,
+        model_sha256=mesh_sha,
+        global_frd_sha256=global_frd,
+        assumed_strengths_MPa=dict(weld_fu=fw, rib_fy=rib_fy, flange_fy=flange_fy),
+        gamma_a1=G1,
+        gamma_w2=G2,
+        fillet_leg_mm=leg,
+        fillet_Rd_N_per_mm=fillet_rd,
+        CJP_Rd_N_per_mm=dict(normal=section["R_normal_N"], shear=section["R_shear_N"]),
+        fillets={},
+        cjp={},
+    )
+    reports = [("global", global_frd, fillets)]
+    for path in local_fillets:
+        local = read(path)
+        if local["source_frd_sha256"] != global_frd or local["leg_mm"] != leg:
+            raise ValueError(
+                "Local weld forces require matching global solution and leg"
+            )
+        reports.append(
+            (local["solution_frd_sha256"], local["solution_frd_sha256"], local)
+        )
+    for tag, frd, report in reports:
+        entries = []
+        for name, sides in fillet_summary(report).items():
+            for side, row in sides.items():
+                entries.append(
+                    dict(
+                        joint=name,
+                        side=side,
+                        interval_mm=row["interval_from_root_mm"],
+                        Sd_N_per_mm=row["demand_N_mm"],
+                        ratio=row["demand_N_mm"] / fillet_rd,
+                    )
+                )
+        result["fillets"][tag] = dict(
+            frd_sha256=frd,
+            units=entries,
+            governing=max(entries, key=lambda e: e["ratio"]),
+        )
+    for joint, sections in cjp["joints"].items():
+        result["cjp"][joint] = {}
+        for component in ("normal", "shear"):
+            rd = result["CJP_Rd_N_per_mm"][component]
+            col = component + "_N_per_mm"
+            trace, unit = max(
+                (
+                    (trace, unit)
+                    for trace, values in sections.items()
+                    for unit in values["unit_lengths"]
+                ),
+                key=lambda e: abs(e[1][col]),
+            )
+            result["cjp"][joint][component] = dict(
+                trace=trace,
+                interval_mm=unit["height_mm"],
+                normal_Sd_N_per_mm=unit["normal_N_per_mm"],
+                shear_Sd_N_per_mm=unit["shear_N_per_mm"],
+                ratio=abs(unit[col]) / rd,
+            )
+    return result
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("directory", type=Path)
+    p.add_argument(
+        "--fw", type=float, required=True, help="Specified weld ultimate strength, MPa"
+    )
+    p.add_argument("--rib-fy", type=float, required=True)
+    p.add_argument("--flange-fy", type=float, required=True)
+    p.add_argument("--local-fillet", action="append", type=Path, default=[])
+    p.add_argument("--output", type=Path, required=True)
+    a = p.parse_args()
+    report = evaluate(a.directory, a.fw, a.rib_fy, a.flange_fy, a.local_fillet)
+    a.output.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")

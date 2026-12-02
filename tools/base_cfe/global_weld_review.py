@@ -138,7 +138,7 @@ def mesh_samples(model,nodes):
     return samples
 
 
-def whole_rib_throats(directory, mesh_path):
+def whole_rib_throats(directory, mesh_path, *, unit_lengths=False):
     """Measure the complete horizontal and vertical fillets on the uncut web rib."""
     record, xyz, displacement, groups, material, prescribed = read_patch(directory)
     model = json.loads(mesh_path.read_text())
@@ -152,9 +152,9 @@ def whole_rib_throats(directory, mesh_path):
         raise ValueError('A prescribed cut crosses the rib or its weld')
     conn = groups[weld]
     leg = model['solid_rib_fillets']['leg_mm']
-    values = {weld + '/' + joint: throat_cut(xyz[conn], displacement[conn], material, leg, *geom)
+    values = {weld + '/' + joint: throat_cut(xyz[conn], displacement[conn], material, leg, *geom, unit_lengths=unit_lengths)
               for joint, *geom in throats(model, weld)}
-    return dict(throats=values, geometry_sha256=signature, solution_frd_sha256=record['frd_sha256'],
+    return dict(throats=values, leg_mm=leg, geometry_sha256=signature, solution_frd_sha256=record['frd_sha256'],
                 source_frd_sha256=record.get('boundary_source_frd') or record['parent_frd'],
                 qualified_for_design=False)
 

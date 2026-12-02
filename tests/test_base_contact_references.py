@@ -129,3 +129,105 @@ def test_alternate_patch_solver_requires_both_pin_and_version(tmp_path, monkeypa
     )
     with pytest.raises(ValueError, match="2.24"):
         patch_binary(solver, "old", digest, {})
+
+
+def test_reference_rods_under_centred_load_and_reversed_pure_moment():
+    from tools.base_cfe.anchor_benchmark_gomez import RigidBase
+
+    kernel = RigidBase(12, 25.4)
+    tension, slope = kernel.forces(40000.0, 0.0)
+    assert tension == 0.0
+    assert slope == pytest.approx(0.0, abs=1e-12)
+    pos = kernel.forces(0.0, 10e6)
+    neg = kernel.forces(0.0, -10e6)
+    assert pos[0] == pytest.approx(neg[0])
+    assert pos[1] == pytest.approx(-neg[1])
+    assert kernel.forces(0.0, 20e6)[0] == pytest.approx(2 * pos[0])
+
+
+def test_plate_tiles_integrate_exact_torque_through_depth(monkeypatch):
+    from tools.base_cfe.plate_tiles import evaluate
+    from tools.base_cfe.twist_benchmark import E, NU, T, WINDOW, mesh
+
+    xyz, cells = mesh(1, False)
+    u = np.zeros_like(xyz)
+    shear_modulus = E / (2 * (1 + NU))
+    u[:, 1] = 36 / (shear_modulus * T**3) * (xyz[:, 0] - 40) * (xyz[:, 2] - T / 2)
+    meta = {
+        "window": WINDOW,
+        "cut": {"origin_mm": [40, 50, T / 2]},
+        "frd_sha256": "example",
+    }
+    monkeypatch.setattr(
+        "tools.base_cfe.plate_tiles.read_patch",
+        lambda _: (meta, xyz, u, {"PLATE": cells}, (E, NU), None),
+    )
+    result = evaluate(None, across=4, deep=5)
+    for side in result["Mnt_Nmm_per_mm"].values():
+        assert side["total"] == pytest.approx(3.0)
+        parts = np.array(side["contributions"])
+        np.testing.assert_allclose(parts.sum(axis=1), 0.75)
+        np.testing.assert_allclose(parts[:, 0], parts[:, -1])
+
+
+def test_unit_resistances_keep_each_original_interval_and_source(tmp_path, monkeypatch):
+    from tools.base_cfe.unit_resistance import evaluate
+    import json
+
+    output = {"frd": "source"}
+    model = {
+        "input": {
+            "base": {
+                "connection": {
+                    "rib_fillet_leg": 6,
+                    "flange_stiffener_t": 12,
+                    "column": {"tf": 10},
+                }
+            }
+        }
+    }
+    monkeypatch.setattr(
+        "tools.base_cfe.unit_resistance.verified_run",
+        lambda _: ({"model_sha256": "mesh", "output_sha256": output}, model),
+    )
+    record = {
+        "whole_mean_MPa": 8.0,
+        "mean_MPa": 8.0,
+        "unit_lengths": [{"length_interval_mm": [0, 1], "resultant_N_per_mm": 200}],
+    }
+    (tmp_path / "unit_welds.json").write_text(
+        json.dumps(
+            {
+                "model_sha256": "mesh",
+                "output_sha256": output,
+                "leg_mm": 6,
+                "throats": {"w": {"minus": record}},
+            }
+        )
+    )
+    cjp = [
+        {"height_mm": [0, 1], "normal_N_per_mm": -500, "shear_N_per_mm": 20},
+        {"height_mm": [1, 2], "normal_N_per_mm": 10, "shear_N_per_mm": 400},
+    ]
+    (tmp_path / "unit_cjp.json").write_text(
+        json.dumps(
+            {
+                "model_sha256": "mesh",
+                "outputs": output,
+                "joints": {"rib": {"face": {"unit_lengths": cjp}}},
+            }
+        )
+    )
+    result = evaluate(tmp_path, 485, 250, 345)
+    assert result["fillets"]["global"]["governing"]["ratio"] == pytest.approx(
+        200 / (0.6 * 485 * 6 / np.sqrt(2) / 1.35)
+    )
+    assert result["cjp"]["rib"]["normal"]["shear_Sd_N_per_mm"] == 20
+    assert result["cjp"]["rib"]["shear"]["normal_Sd_N_per_mm"] == 10
+    assert result["cjp"]["rib"]["normal"]["ratio"] == pytest.approx(
+        500 * 1.1 / (250 * 10)
+    )
+    local = tmp_path / "local.json"
+    local.write_text(json.dumps({"source_frd_sha256": "different", "leg_mm": 6}))
+    with pytest.raises(ValueError, match="matching global"):
+        evaluate(tmp_path, 485, 250, 250, [local])

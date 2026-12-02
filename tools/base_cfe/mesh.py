@@ -105,7 +105,7 @@ class ContactAssembly(Assembly):
 
 
 def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_size=None, far_scale=1., fillet_size=None,
-             root_size=None, align_plate_sections=False, section_window=None, section_size=None, section_margin=None):
+             root_size=None, align_plate_sections=False, section_window=None, section_size=None, section_margin=None, vertical_tip_size=None, section_top_size=None):
     """Generate one full 3D mesh and an explicit, inspectable model manifest.
 
     No symmetry reduction is assumed. Upper washers may be welded or seated.
@@ -122,6 +122,11 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
     if root_size is not None and (fillet_size is None or not math.isfinite(root_size)
                                   or not 0 < root_size < fillet_size):
         raise ValueError('Root target must be positive and smaller than the surrounding weld target.')
+    if vertical_tip_size is not None and (
+            not isinstance(vertical_tip_size, (float,int)) or isinstance(vertical_tip_size, bool)
+            or not math.isfinite(vertical_tip_size) or fillet_size is None or not 0 < vertical_tip_size < fillet_size
+            or c.stiffener_detail not in ("web","both")):
+        raise ValueError("A web-rib tip target must be positive and smaller than its surrounding solid-fillet target")
     if (section_size is None) != (section_window is None):
         raise ValueError("Select both the aligned plate window and its mesh size")
     if section_size is not None:
@@ -132,6 +137,10 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
         from .section_study import plate_windows
         inputs=c.to_dict()
         window=list(plate_windows(inputs["base"]["connection"],inputs["local"]))[section_window]
+    if section_top_size is not None and (
+            isinstance(section_top_size, bool) or not isinstance(section_top_size, (int, float))
+            or not math.isfinite(section_top_size) or section_size is None or not 0 < section_top_size < section_size):
+        raise ValueError("The upper edge target must be positive and below the full-thickness section size")
     margins = section_margin if isinstance(section_margin, (list, tuple)) else ([] if section_margin is None else [section_margin])
     if margins and (section_size is None or any(
             isinstance(margin, bool) or not isinstance(margin, (int, float))
@@ -544,6 +553,20 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             for x,y in c.anchor_coordinates:
                 radial = f'Sqrt((x-({x}))^2+(y-({y}))^2)'
                 add_band(f'Max(0,{radial}-{c.rod_pitch_diameter/2})','0',outside('z',-.5,.5))
+        if vertical_tip_size is not None:
+            leg = c.base.rib_fillet_leg
+            # Both web rib tips and both sides of their welds, including the
+            # terminal 1 mm of physical throat. Symmetric models retain y >= 0.
+            extent = leg / 2
+            tip_z = c.tp + c.stiffener_height - 0.5
+            tip_x = p.d / 2 + extent
+            tip_y = c.stiffener_t / 2 + extent
+            dx = f"Max(0,Abs(Abs(x)-({tip_x}))-({extent}))"
+            dy = f"Max(0,Abs(Abs(y)-({tip_y}))-({extent}))"
+            dz = f"Max(0,Abs(z-({tip_z}))-0.5)"
+            tag = gmsh.model.mesh.field.add("MathEval")
+            gmsh.model.mesh.field.setString(tag, "F", f"{vertical_tip_size}+0.45*Sqrt(({dx})^2+({dy})^2+({dz})^2)")
+            field_ids.append(tag)
         if section_size is not None:
             _, axis, cut, low, high = window
             normal, transverse = ("x","y") if axis == 0 else ("y","x")
@@ -553,6 +576,11 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             tag = gmsh.model.mesh.field.add('MathEval')
             gmsh.model.mesh.field.setString(tag,'F',f"{section_size}+0.45*{distance}")
             field_ids.append(tag)
+            if section_top_size is not None:
+                top_distance = f"Sqrt(({normal}-({cut}))^2+({along})^2+(z-({c.tp}))^2)"
+                tag = gmsh.model.mesh.field.add("MathEval")
+                gmsh.model.mesh.field.setString(tag, "F", f"{section_top_size}+0.45*{top_distance}")
+                field_ids.append(tag)
         field=gmsh.model.mesh.field.add('Min')
         gmsh.model.mesh.field.setNumbers(field,'FieldsList',field_ids)
         gmsh.model.mesh.field.setAsBackgroundMesh(field)
@@ -567,6 +595,8 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
         gmsh.option.setNumber('Mesh.Algorithm3D',1)
         gmsh.model.mesh.generate(3)
         gmsh.model.mesh.setOrder(2)
+        # Run native high-order optimization serially for reproducible diagnostics.
+        gmsh.option.setNumber('General.NumThreads',1)
         gmsh.model.mesh.optimize('HighOrder')
         _,all_tags,_=gmsh.model.mesh.getElements(3)
         determinants=gmsh.model.mesh.getElementQualities(np.concatenate(all_tags),'minDetJac')
@@ -653,10 +683,15 @@ def generate(c, assembly, directory, *, symmetry_y=False, mesh_factor=1., joint_
             model['aligned_plate_sections'] = dict(x_mm=xcuts, y_mm=ycuts)
             if section_size is not None:
                 model['window_mesh_control'] = dict(index=section_window, window=window, target_mm=section_size, growth=0.45)
+                if section_top_size is not None:
+                    model["window_mesh_control"]["top_edge_target_mm"] = section_top_size
             if section_boxes:
                 model["section_box"] = section_boxes[0]
                 if len(section_boxes) > 1:
                     model["inner_section_boxes"] = section_boxes[1:]
+        if vertical_tip_size is not None:
+            model["vertical_fillet_tip_control"] = dict(target_mm=vertical_tip_size, end_length_mm=1.,
+                growth=0.45, x_center_abs_mm=tip_x, y_center_abs_mm=tip_y, z_center_mm=tip_z, plan_half_width_mm=extent)
         from lro.base_stiffeners import lateral_joint
         if lateral_joint(c) is not None:
             model['lateral_rib_joint'] = lateral_joint(c)
