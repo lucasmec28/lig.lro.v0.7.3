@@ -6,8 +6,8 @@
 <header><h1>Placa de base W com duas chapas laterais</h1><p>Contato biaxial, forças nas hastes e flexão na raiz das abas externas. Resultados parciais de dimensionamento.</p></header>
 <section><h2>Combinação na face inferior da placa</h2><p class="note">N positivo comprime. Mx* positivo comprime o lado +y e My* positivo comprime o lado +x. Informe os esforços já transportados ao centro da placa, com x paralelo às mesas. Mz positivo é anti-horário visto de cima.</p><div id="loads" class="inputs"></div></section>
 <details open><summary>Geometria e materiais</summary><div id="geom" class="inputs"></div><p class="note">Pilar centrado e hastes idênticas. Selecione a direção das duas fileiras. Os centros extremos ficam em x = ±ax e y = ±ay. As chapas laterais chegam às duas bordas em y. A altura informada é a seção útil na face da mesa.</p></details>
-<details open><summary>Apoio e transferência de cortante</summary><div id="supports" class="inputs"></div><p class="note">Após a cura, a compressão passa pelo graute sob a área líquida da placa que permanece em contato. As porcas inferiores servem ao nivelamento. A distribuição por haste pressupõe o detalhe horizontal selecionado, sem contribuição de atrito.</p><p class="note" id="shearNote"></p></details>
-<details open><summary>Ancoragem no concreto</summary><div id="concrete" class="inputs"></div><p class="note">Distâncias horizontais do centro da placa até as quatro faces livres do concreto estrutural. Meça o embutimento efetivo a partir do topo do concreto até a superfície resistente da ancoragem. Exclua o graute. Para cabeça ou porca, a superfície de referência é a face de apoio no concreto. Para gancho, informe hef conforme o detalhe de ancoragem. Os valores iniciais de geometria e material são ilustrativos.</p></details>
+<details open><summary>Apoio e transferência de cortante</summary><div id="supports" class="inputs"></div><p class="note">Após a cura, a compressão passa pelo graute sob a área líquida da placa que permanece em contato. As porcas inferiores servem ao nivelamento. A distribuição por haste pressupõe o detalhe horizontal selecionado, sem contribuição de atrito.</p><p class="note" id="table18"></p><p><strong>Arruela solta. Cisalhamento por contato direto após o deslizamento.</strong> A nota d da Tabela 18 prevê solda da arruela quando necessária à transferência do corte. Os resultados deste detalhe correspondem ao modelo mecânico alternativo.</p><label>Posição inicial de cada furo em relação à haste, Δx Δy em mm, uma linha por haste na ordem da planta. Em branco, todos centrados.<textarea id="offsets" rows="3" placeholder="0 0"></textarea></label><p class="note" id="shearNote"></p></details>
+<details open><summary>Ancoragem no concreto</summary><p>Barra reta concretada com porca de ancoragem na extremidade inferior.</p><div id="concrete" class="inputs"></div><p class="note">Distâncias horizontais do centro da placa até as quatro faces livres do concreto estrutural. Meça o embutimento efetivo a partir do topo do concreto até a superfície resistente da ancoragem. Exclua o graute. Meça até a face superior da porca inferior que trabalha por apoio. A dimensão construtiva h1 da tabela tem outra referência. Os valores iniciais de geometria e material são ilustrativos.</p></details>
 <details><summary>Conferências adicionais por combinação</summary><div id="localmode" class="inputs"></div><div id="localdata" class="inputs" hidden></div><p class="note">Informe valores de projeto. O braço da haste vai da aplicação do corte à restrição lateral efetiva e deve incluir a condição de montagem ou levantamento. O limite de pressão é o valor de cálculo aplicável ao apoio e à combinação.</p></details>
 <div role="alert" id="error" class="error" hidden></div><div id="results" aria-live="polite">
 <section><h2>Resultados da combinação</h2><div id="tiles" class="tiles"></div><div class="wide"><div><canvas width="500" height="460" id="plan" aria-label="Planta da placa, área comprimida, linhas das chapas e hastes identificadas"></canvas><p class="note">Azul-esverdeado indica graute comprimido. O traço escuro marca as linhas resistentes e os círculos numerados, as hastes. Planta esquemática.</p></div><div><h3>Chumbadores</h3><div class="table" id="rodtable"></div><p class="note" id="steel"></p></div></div></section>
@@ -83,7 +83,7 @@ const BaseAnalitica = (() => {
       throw Error("Confira a rigidez e o lado da área excluída por porca. As áreas devem caber na placa, conter a haste e ser distintas.");
   }
   const sample={N:84,Mx:44,My:12,Vx:48,Vy:-36,Mz:0,B:320,L:480,d:266,bf:148,ts:10,h:120,ax:120,ay:200,n:6,fy:250,ga1:1.10,db:19.05,fub:400,ga2:1.35,kc:20,ki:100000,mode:0,kn:100000,pad:36,layout:0,local:0,qRd:0,core:0,arm:0,fyb:0};
-  function calculate(p){
+  function calculate(p, lateral=null){
     validate(p);
     const {B,L,kc,ki}=p, basis=(x,y)=>[1,2*y/L,2*x/B];
     const anchors=[];
@@ -142,9 +142,11 @@ const BaseAnalitica = (() => {
     if(qmax===0)area=0;
     const J=anchors.reduce((a,[x,y])=>a+x*x+y*y,0),Ab=Math.PI*p.db**2/4;
     const TRd=0.75*Ab*p.fub/p.ga2/1000,VRd=0.45*Ab*p.fub/p.ga2/1000;
-    const rods=anchors.map(([x,y])=>{
+    const contact=lateral?distributeAfterSlip(anchors,p,p.hole,p.db,lateral.k,lateral.offsets):null;
+    const rods=anchors.map(([x,y],i)=>{
       const w=st.plane(x,y),T=ki*Math.max(0,-w)/1000,C=p.mode===0?0:p.kn*Math.max(0,w)/1000;
-      const vx=p.Vx/p.n-p.Mz*1000*y/J,vy=p.Vy/p.n+p.Mz*1000*x/J,V=Math.hypot(vx,vy);
+      const [vx,vy]=contact?contact.forces[i]:[p.Vx/p.n-p.Mz*1000*y/J,p.Vy/p.n+p.Mz*1000*x/J];
+      const V=Math.hypot(vx,vy);
       return {x,y,T,C,vx,vy,V,I:(T/TRd)**2+(V/VRd)**2};
     });
     const s=(p.bf+p.ts)/2, wings=[];
@@ -173,7 +175,7 @@ const BaseAnalitica = (() => {
       local={pressureIndex:withGrout?qmax/p.qRd:null,sections};
     }
     const Imax=Math.max(...rods.map(a=>a.I)),Iroot=Math.max(...wings.map(w=>w.I));
-    return {rods,wings,local,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
+    return {rods,wings,local,contact,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
       residual:[st.residual[0]/1000,st.residual[1]*L/2e6,st.residual[2]*B/2e6],d};
   }
     // Área da união de projeções retangulares, já cortadas pelas faces do pedestal.
@@ -241,7 +243,62 @@ const BaseAnalitica = (() => {
     for(const g of groups)if(g.length>1)for(const a of g)checks.push(capacity([a]));
     return {groups:checks,worst:checks.reduce((a,b)=>a.index>=b.index?a:b)};
   }
-  return {calculate,sample,breakout};
+  // Compatibilidade no plano da placa rígida. k em kN/mm, F em kN.
+  function distributeAfterSlip(anchors,load,dh,db,k,offsets){
+    const gap=(dh-db)/2;
+    if(!(gap>0 && k>0 && Number.isFinite(k)))throw Error("Confira a folga do furo e a rigidez lateral positiva por haste.");
+    if(offsets.length!==anchors.length || offsets.some(v=>v.length!==2||v.some(t=>!Number.isFinite(t))||Math.hypot(...v)>gap+1e-10))
+      throw Error("Informe um par de desvios por haste, com módulo menor ou igual à folga radial.");
+    const radius=Math.max(...anchors.map(a=>Math.hypot(...a)));
+    const maps=anchors.map(([x,y])=>[[1,0,-y/radius],[0,1,x/radius]]);
+    const F=[load.Vx,load.Vy,load.Mz*1000/radius];
+    const K0=zeros();
+    for(const [bx,by] of maps){addSpring(K0,bx,k);addSpring(K0,by,k);}
+    function evaluate(d){
+      const H=zeros(),R=[0,0,0],forces=[];let energy=-dot(d,F);
+      for(const [i,[bx,by]] of maps.entries()){
+        const x=offsets[i][0]+dot(bx,d),y=offsets[i][1]+dot(by,d),r=Math.hypot(x,y);
+        const extension=Math.max(0,r-gap);
+        if(extension===0){forces.push([0,0]);continue;}
+        const ex=x/r,ey=y/r,f=k*extension;
+        const normal=bx.map((b,j)=>b*ex+by[j]*ey), tangential=k*extension/r;
+        forces.push([f*ex,f*ey]);energy+=0.5*k*extension**2;
+        for(let j=0;j<3;j++)R[j]+=f*normal[j];
+        addSpring(H,bx,tangential);addSpring(H,by,tangential);addSpring(H,normal,k-tangential);
+      }
+      return {forces,H,energy,residual:F.map((v,i)=>v-R[i])};
+    }
+    const norm=Math.hypot(...F),step0=solve3(K0,F);
+    let d=[0,0,0];
+    if(norm>0){
+      // Advance to the first contact along the elastic predictor, including pure torsion.
+      let first=Infinity;
+      for(const [i,[bx,by]] of maps.entries()){
+        const dx=dot(bx,step0),dy=dot(by,step0),v2=dx*dx+dy*dy;
+        if(!v2)continue;
+        const [ox,oy]=offsets[i],b=ox*dx+oy*dy;
+        first=Math.min(first,(-b+Math.sqrt(Math.max(0,b*b+v2*(gap**2-ox**2-oy**2))))/v2);
+      }
+      d=step0.map(v=>v*(1+first));
+    }
+    let state=evaluate(d);
+    const tolerance=1e-9*(1+norm);
+    for(let iter=0;Math.hypot(...state.residual)>tolerance && iter<100;iter++){
+      for(let j=0;j<3;j++)state.H[j][j]+=1e-7*k*anchors.length;
+      const direction=solve3(state.H,state.residual),slope=dot(direction,state.residual);
+      let changed=false;
+      for(let j=0;j<48;j++){
+        const t=2**(-j),next=d.map((v,i)=>v+t*direction[i]),trial=evaluate(next);
+        if(trial.energy<=state.energy-1e-4*t*slope+1e-13*(1+Math.abs(state.energy))){
+          d=next;state=trial;changed=true;break;
+        }
+      }
+      if(!changed)break;
+    }
+    if(Math.hypot(...state.residual)>tolerance)throw Error("O cálculo de contato após o deslizamento não fechou o equilíbrio. Confira os desvios e a rigidez informados.");
+    return {gap,ux:d[0],uy:d[1],rotation:d[2]/radius,forces:state.forces};
+  }
+  return {calculate,sample,breakout,distributeAfterSlip};
 })();
 </script>
 <script>
@@ -252,18 +309,24 @@ const controls=[
   ["geom","B","Largura B em x (mm)"],["geom","L","Comprimento L em y (mm)"],["geom","d","Altura d do W (mm)"],["geom","bf","Largura bf da mesa (mm)"],
   ["geom","ts","Espessura da lateral (mm)"],["geom","h","Altura útil da raiz (mm)"],["geom","fy","fy da lateral (MPa)"],["geom","ga1","γa1 da lateral"],
   ["geom","layout","Orientação das fileiras",[[0,"x = ±ax"],[1,"y = ±ay"]]],["geom","n","Nº de hastes",[[4,"4"],[6,"6"],[8,"8"]]],["geom","ax","Afastamento ax (mm)"],["geom","ay","Afastamento ay (mm)"],
-  ["geom","db","Diâmetro nominal (pol.)",[[12.7,'1/2″'],[15.875,'5/8″'],[19.05,'3/4″'],[22.225,'7/8″'],[25.4,'1″'],[28.575,'1 1/8″'],[31.75,'1 1/4″'],[38.1,'1 1/2″']]],
+  ["geom","db","Diâmetro nominal (pol.)",[[19.05,'3/4″'],[22.225,'7/8″'],[25.4,'1″'],[31.75,'1 1/4″'],[38.1,'1 1/2″'],[44.45,'1 3/4″'],[50.8,'2″']]],
   ["geom","fub","fu da haste (MPa)"],["geom","ga2","γa2 da haste"],
-  ["supports","hole","Furo real da placa (mm)"],["supports","shear","Detalhe de transferência de corte",[[0,"A definir"],[1,"Arruela com furo padrão soldada à placa"],[2,"Contato direto idealizado · estudo"]]],
+  ["supports","hole","Furo real da placa (mm)"],["supports","kh","Rigidez lateral equivalente por haste (kN/mm)"],
   ["supports","kc","Rigidez do apoio kc (N/mm³)"],["supports","ki","Rigidez à tração ki (N/mm)"],
-  ["concrete","end","Extremidade concretada",[[0,"Selecione o detalhe"],[1,"Cabeça ou porca embutida"],[2,"Porca com chapa de ancoragem"],[3,"Gancho J ou L"]]],
   ["concrete","hef","Embutimento efetivo hef (mm)"],["concrete","fc","Resistência cilíndrica f′c (MPa)"],["concrete","depth","Altura do bloco (mm)"],
   ["concrete","left","Face −x (mm)"],["concrete","right","Face +x (mm)"],["concrete","back","Face −y (mm)"],["concrete","front","Face +y (mm)"],
   ["localmode","local","Dados do detalhe",[[0,"Omitir conferências adicionais"],[1,"Informar para a combinação"]]],
   ["localdata","qRd","Pressão resistente qRd (MPa)"],["localdata","core","Raiz da rosca dr (mm)"],
   ["localdata","arm","Braço de flexão lv (mm)"],["localdata","fyb","fy da haste (MPa)"]
 ];
-const formDefaults={...BaseAnalitica.sample,hole:32,shear:2,end:0,hef:250,fc:30,depth:650,left:400,right:400,back:450,front:450};
+// Furo da base, lado e espessura da arruela, h1, en, Nb,min, fck,min. Er1:2025.
+const presets=new Map([
+  [19.05,[33,50,6.3,450,40,900,20]],[22.225,[40,65,6.3,465,50,900,20]],
+  [25.4,[45,75,8,465,60,900,25]],[31.75,[50,75,9.5,525,60,1100,25]],
+  [38.1,[60,90,9.5,610,70,1300,25]],[44.45,[70,100,12.5,700,80,1600,25]],
+  [50.8,[80,125,16,850,90,1800,30]]
+]);
+const formDefaults={...BaseAnalitica.sample,hole:33,kh:20,hef:250,fc:30,depth:950,left:400,right:400,back:450,front:450};
 const fmt=(n,d=3)=>n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 for(const [group,key,label,choices] of controls){
   const field=document.createElement("label"),input=document.createElement(choices?"select":"input");
@@ -271,7 +334,10 @@ for(const [group,key,label,choices] of controls){
   if(choices){for(const [value,title] of choices)input.add(new Option(title,String(value)));}
   else{input.type="number";input.step="any";}
   input.value=group==="localdata"?"":formDefaults[key];
-  field.append(input);el(group).append(field);input.addEventListener("input",update);
+  field.append(input);el(group).append(field);input.addEventListener("input",()=>{
+    if(key==="db")el("in-hole").value=presets.get(Number(input.value))[0];
+    update();
+  });
 }
 function tab(headers,rows){
   const t=document.createElement("table"),head=t.createTHead().insertRow();
@@ -310,36 +376,34 @@ function update(){
   el("localdata").hidden=p.local===0;
   if(!p.local)for(const k of ["qRd","core","arm","fyb"])p[k]=0;
   p.mode=0;p.pad=0;p.kn=0;
-  const hasShear=p.Vx!==0 || p.Vy!==0 || p.Mz!==0;
-  const showShear=!hasShear || p.shear!==0;
-  el("shearNote").textContent=[
-    "Preencha o detalhe horizontal para exibir as solicitações de cisalhamento e a interação das hastes.",
-    "Distribuição elástica entre hastes de igual rigidez, condicionada ao ajuste simultâneo e ao dimensionamento das arruelas e de suas soldas.",
-    "Hipótese de contato simultâneo de todas as hastes, com folga efetiva nula no cálculo. No furo alargado com arruela solta, o primeiro contato depende da montagem. Os índices desta opção são condicionais."
-  ][p.shear];
+  const row=presets.get(p.db);
+  el("table18").textContent="Tabela 18 corrigida · Ø de furo de referência "+fmt(row[0],1)+" mm, arruela "+row[1]+" × "+row[1]+" × "+fmt(row[2],1)+" mm, h1 = "+row[3]+" mm, graute en = "+row[4]+" mm, Nb,mín = "+row[5]+" mm e fck,mín = "+row[6]+" MPa. Valores de referência do detalhe com barras A36 e arruelas fy = 345 MPa. O embutimento efetivo e o bloco abaixo são entradas independentes. A tabela prescritiva também exige a armadura da nota h.";
+  const centered=el("offsets").value.trim()==="";
+  const offsets=centered?Array.from({length:p.n},()=>[0,0]):el("offsets").value.trim().split(/\n/).map(row=>row.trim().split(/[;\s]+/).map(v=>Number(v.replace(",","."))));
   const c={};
   for(const [group,key] of controls)if(group==="concrete"){c[key]=p[key];delete p[key];}
   try{
     if(Math.max(p.B/2-c.left,p.B/2-c.right,p.L/2-c.back,p.L/2-c.front)>0)
       throw Error("A placa avança além do concreto informado. O contato global atual exige apoio sob o contorno da placa.");
     if(!(p.hole>p.db))throw Error("O diâmetro do furo alargado deve superar o diâmetro da haste.");
-    const r=BaseAnalitica.calculate(p);el("error").hidden=true;el("results").hidden=false;
+    const r=BaseAnalitica.calculate(p,{k:p.kh,offsets});el("error").hidden=true;el("results").hidden=false;
+    const h=r.contact,engaged=r.rods.filter(a=>a.V>1e-8).length;
+    el("shearNote").textContent="Folga radial nominal "+fmt(h.gap,3)+" mm. Translação relativa (ux, uy) = ("+fmt(h.ux)+", "+fmt(h.uy)+") mm. Giro em planta "+fmt(h.rotation*1000)+" mrad. Hastes transmitindo corte: "+engaged+" de "+p.n+". "+(centered?"Cenário nominal com centros coincidentes. As tolerâncias de locação podem alterar a distribuição.":"Distribuição condicionada aos desvios informados.")+" A rigidez lateral do exemplo é ilustrativa.";
     const tiles=[
       ["Área de graute comprimida",r.pct===null?"Sem graute":fmt(r.pct,2)+" %"],
       ["Pressão máxima",fmt(r.qmax)+" MPa"],["Tração máxima",fmt(Math.max(...r.rods.map(a=>a.T)))+" kN"],
-      ["Interação máxima da haste",showShear?fmt(r.Imax):"Detalhe pendente"],["Flexão máxima na raiz",fmt(r.Iroot)]
+      ["Interação máxima da haste",fmt(r.Imax)],["Flexão máxima na raiz",fmt(r.Iroot)]
     ];
     el("tiles").replaceChildren(...tiles.map(([name,value])=>{const box=document.createElement("div"),b=document.createElement("b");box.className="tile";b.textContent=value;box.append(name,b);return box;}));
     el("rodtable").replaceChildren(tab(["Haste","x (mm)","y (mm)","T (kN)","Vx (kN)","Vy (kN)","V (kN)","I aço"],
-      r.rods.map((a,i)=>[String(i+1),fmt(a.x,1),fmt(a.y,1),fmt(a.T),...[a.vx,a.vy,a.V,a.I].map(v=>showShear?fmt(v):"—")])));
+      r.rods.map((a,i)=>[String(i+1),fmt(a.x,1),fmt(a.y,1),fmt(a.T),...[a.vx,a.vy,a.V,a.I].map(v=>fmt(v))])));
     el("steel").textContent="TRd = "+fmt(r.TRd,2)+" kN. VRd = "+fmt(r.VRd,2)+" kN. I aço = (T/TRd)² + (V/VRd)². Limite por haste igual a 1,000.";
     el("wingtable").replaceChildren(tab(["Aba","Linha x (mm)","V (kN)","M (kN·m)","|σ| na raiz (MPa)","|σ| / (fy/γa1)"],
       r.wings.map(w=>[w.side>0?"+y":"−y",fmt(w.line,1),fmt(w.V),fmt(w.M),fmt(w.sigma,1),fmt(w.I)])));
     el("equil").textContent="Reação do graute "+fmt(r.Cg)+" kN. Soma das trações "+fmt(r.rods.reduce((s,a)=>s+a.T,0))+" kN. Resíduos da força axial e dos dois momentos (ação menos reação): "+r.residual.map(v=>v.toExponential(2)).join(" / ")+" (kN / kN·m / kN·m).";
     const box=el("coneTable");box.replaceChildren();
     try{
-      if(!c.end)throw Error("Selecione a extremidade concretada para verificar o cone.");
-      const result=BaseAnalitica.breakout(r.rods,{...c,headed:c.end===1});
+      const result=BaseAnalitica.breakout(r.rods,{...c,headed:true});
       const worst=result.worst;
       el("coneStatus").textContent=worst?
         "Maior índice do cone = "+fmt(worst.index)+". Haste(s) "+worst.ids.join(", ")+". Tração = "+fmt(worst.load,2)+" kN. Resistência de cálculo = "+fmt(worst.rd,2)+" kN. "+(worst.index>1?"Solicitação superior à resistência.":"Solicitação dentro da resistência calculada para o cone."):
@@ -351,11 +415,12 @@ function update(){
     if(r.local){
       el("presscheck").textContent=r.local.pressureIndex===null?"Montagem sem reação de graute.":"Pressão de apoio qmax / qRd = "+fmt(r.qmax)+" / "+fmt(p.qRd)+" = "+fmt(r.local.pressureIndex)+".";
       el("localtable").replaceChildren(tab(["Haste","M na haste (kN·m)","σ equivalente (MPa)","Índice elástico"],
-        r.local.sections.map((sec,i)=>[String(i+1),showShear?fmt(sec.moment):"—",showShear?fmt(sec.stress,1):"—",showShear?fmt(sec.index):"—"])));
+        r.local.sections.map((sec,i)=>[String(i+1),fmt(sec.moment),fmt(sec.stress,1),fmt(sec.index)])));
     }
     plan(p,r);
-  }catch(err){el("error").textContent=err.message;el("error").hidden=false;el("results").hidden=true;}
+  }catch(err){el("shearNote").textContent="";el("error").textContent=err.message;el("error").hidden=false;el("results").hidden=true;}
 }
-el("reset").addEventListener("click",()=>{for(const [group,key] of controls)el("in-"+key).value=group==="localdata"?"":formDefaults[key];update();});
+el("offsets").addEventListener("input",update);
+el("reset").addEventListener("click",()=>{el("offsets").value="";for(const [group,key] of controls)el("in-"+key).value=group==="localdata"?"":formDefaults[key];update();});
 update();
 </script></body></html>

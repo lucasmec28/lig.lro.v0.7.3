@@ -140,3 +140,36 @@ test("placa sobre graute com furos alargados; contato líquido e nenhuma compres
   near(r.Ag,320*480-6*Math.PI*16**2);near(r.area,r.Ag,1e-6);near(r.qmax,450000/r.Ag);near(r.Cg,450);
   near(r.rods.reduce((sum,a)=>sum+a.C,0),0);assert.throws(()=>calc({hole:15}));assert.throws(()=>calc({hole:81}));
 });
+const positions=api.calculate(api.sample).rods.map(a=>[a.x,a.y]);
+const centered=positions.map(()=>[0,0]);
+function balanceShear(contact,loads){
+  const forces=contact.forces;
+  near(forces.reduce((s,f)=>s+f[0],0),loads.Vx,1e-6);
+  near(forces.reduce((s,f)=>s+f[1],0),loads.Vy,1e-6);
+  near(forces.reduce((s,f,i)=>s+(positions[i][0]*f[1]-positions[i][1]*f[0])/1000,0),loads.Mz,1e-6);
+}
+test("furo 33 mm, barra 3/4 pol. centrada, solução fechada de translação",()=>{
+  const r=api.distributeAfterSlip(positions,api.sample,33,19.05,20,centered);
+  near(r.gap,6.975);near(r.rotation,0);near(Math.hypot(r.ux,r.uy),6.975+60/(6*20));
+  for(const [vx,vy] of r.forces){near(vx,8);near(vy,-6);}
+  balanceShear(r,api.sample);
+});
+test("desvios de locação podem mobilizar duas hastes em vez de seis",()=>{
+  const offsets=[[5,0],[0,2],[-1,0],[0,2],[0,-2],[4,-2]];
+  const r=api.calculate({...api.sample,hole:33},{k:20,offsets});
+  assert.equal(r.rods.filter(a=>a.V>0.001).length,2);
+  assert.ok(r.Imax>1);balanceShear(r.contact,api.sample);
+  for(const [i,a] of r.rods.entries()){
+    const displacement=[offsets[i][0]+r.contact.ux-a.y*r.contact.rotation,offsets[i][1]+r.contact.uy+a.x*r.contact.rotation];
+    near(a.V,20*Math.max(0,Math.hypot(...displacement)-6.975),1e-6);
+  }
+});
+test("torção pura, combinação geral, reversão, repouso e desvios incompatíveis",()=>{
+  for(const [Vx,Vy,Mz] of [[0,0,17],[-12,50,-9],[0,0,0],[1e-5,0,1e-8]]){
+    const load={Vx,Vy,Mz};const r=api.distributeAfterSlip(positions,load,33,19.05,20,centered);
+    balanceShear(r,load);
+    if(!Vx&&!Vy&&!Mz)near(Math.hypot(r.ux,r.uy,r.rotation),0);
+  }
+  assert.throws(()=>api.distributeAfterSlip(positions,api.sample,33,19.05,20,[[7,0],...centered.slice(1)]));
+  assert.throws(()=>api.distributeAfterSlip(positions,api.sample,33,19.05,20,[]));
+});
