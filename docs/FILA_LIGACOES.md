@@ -1,27 +1,24 @@
 # Fila de revisão — Ligações LRO
 
-Atualizada por orientação do usuário em 27/11/2026. Trabalhar em uma
-ligação por vez e concluir antes de iniciar a seguinte.
+Ordem definida em 27/11/2026. Em 03/12/2026, o usuário autorizou avançar à rotulada enquanto a engastada aguarda validação.
 
 ## Etapa corrente
 
-Emenda W por talas: revisão iniciada. Modelos existentes e fontes comparados;
-aguarda-se definição do usuário sobre momento somente no eixo forte ou
-também no eixo fraco antes de definir o novo domínio de esforços.
+Base W rotulada, com uma apresentação analítica Tipo 2 no cartão existente.
 
 ## Próximas etapas, em ordem
 
-1. **Emenda W por talas — EM ANDAMENTO, NOVA PRIORIDADE.** Unificar os cartões
+1. **Emenda W por talas — REVISÃO NMV PUBLICADA.** Unificar os cartões
    “Emenda W · tração axial” e “Emenda W · N/M/V” em uma única ligação.
    Cobrir N de tração/compressão, momentos e cortante pelos métodos
    tecnicamente sustentados. Rever entradas necessárias, automações,
    desenho dinâmico cotado, salvar/abrir JSON e Word completo/resumido.
    Resumo com duas tabelas: entradas/propriedades e resultados.
    Análise inicial e decisões em aberto: `W_SPLICE_R01_REVIEW.md`.
-2. **Placa de base W engastada — EM ANDAMENTO, RETOMAR APÓS EMENDA.**
+2. **Placa de base W engastada — ANALÍTICA PUBLICADA, VALIDAÇÃO PARCIAL.**
    Concluir revisão incluindo motor local já autorizado, disposições de
    chumbadores externas e entre mesas, nervuras e exportações.
-3. **Placa de base W rotulada — PENDENTE.** Rever após a base engastada.
+3. **Placa de base W rotulada — REVISÃO ANALÍTICA EM VALIDAÇÃO.** Configuração tabulada, quatro hastes internas e N/V. Dois caminhos de corte, por atrito ou por arruelas soldadas. A geometria, as limitações e os índices parciais constam das duas memórias.
 4. **Ligação de duas talas à alma de coluna ou viga — PENDENTE.**
    Trata-se de ligação viga–apoio, distinta da emenda W prioritária acima.
 5. **Investigar K do recorte W — PENDENTE, ÚLTIMA PRIORIDADE.**

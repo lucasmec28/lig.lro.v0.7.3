@@ -30,9 +30,10 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py',
          'lro/w_splice.py','lro/w_splice_bolts.py','lro/w_splice_slip.py','lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
          'lro/w_splice_biaxial.py','lro/w_splice_biaxial_checks.py','lro/w_splice_biaxial_drawing.py','lro/w_splice_biaxial_report.py','lro/w_splice_biaxial_ui.py','lro/w_splice_distribution.py',
-         'data/catalogue_native/w_splice_conventional.png','data/catalogue_native/base_plate_w_analytical.png',
+         'data/catalogue_native/w_splice_conventional.png','data/catalogue_native/base_plate_w_analytical.png','data/catalogue_native/base_plate_pinned.png',
          'lro/base_analitica.py','lro/base_analitica_ui.py','lro/base_analitica_motor.js',
-         'lro/base_analitica_desenho.py','lro/base_analitica_mc.py')
+         'lro/base_analitica_desenho.py','lro/base_analitica_mc.py','lro/pinned_base_plate_drawing.py',
+         'lro/rotulada_analitica.py','lro/rotulada_analitica_mc.py','lro/rotulada_analitica_ui.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}

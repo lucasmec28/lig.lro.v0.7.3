@@ -1,0 +1,102 @@
+"""Uma fonte de conteúdo para as exportações da combinação Tipo 2."""
+from .base_analitica import fmt
+from .base_analitica_mc import word,pdf
+from .base_plate import DETAIL
+from .rotulada_analitica import governing,index_text,STANDARDS,SCOPE
+
+
+def value(v,unit):
+    divisor,label={'N':(1000,'kN'),'Nmm':(1e6,'kN·m')}.get(unit,(1,unit))
+    return fmt(v/divisor,3),label
+
+
+def results(r,short=False):
+    rows=[]
+    checks=r.checks
+    if short:
+        groups={}
+        for row in checks:
+            if row.id.startswith(('bp_uw_leg','bp_uw_length','bp_uw_overlap','bp_uw_shelf','bp_uw_edge','bp_anchor_washer_')):
+                group='Detalhamento governante'
+            else:
+                group=row.id
+            if group not in groups or row.ratio>groups[group].ratio:
+                groups[group]=row
+        checks=list(groups.values())
+    for row in checks:
+        sd,u=value(row.demand,row.unit)
+        rd,_=value(row.resistance,row.unit)
+        rows.append((row.name,sd,rd,u,index_text(row.ratio)))
+    return rows
+
+
+def contents(data,c,r,cone,short):
+    a=r.geometry
+    t=DETAIL[data['bolt']]
+    inputs=[
+        ('Perfil e aço da placa',f"{c.column.name} · {c.plate_steel}"),
+        ('Placa L × B × t',f"{fmt(c.L,1)} × {fmt(c.B,1)} × {fmt(c.tp,2)} mm"),
+        ('Ações ELU na face superior',f"N = {fmt(c.N/1000)} kN · V = {fmt(c.V/1000)} kN · M aplicado = 0"),
+        ('Hastes e corte',f"4 × {data['bolt']} A36 · porca enterrada ASTM A563 A heavy hex · passo {fmt(c.a2,0)} mm · {data['path']}"),
+        ('Bloco e embutimento',f"{fmt(data['block_l'],0)} × {fmt(data['block_b'],0)} × {fmt(c.block_h,0)} mm · hef = {fmt(c.hef,1)} mm"),
+        ('Concreto e graute',f"fck = {fmt(c.fck,1)} MPa · graute {fmt(c.grout_t,1)} mm, {fmt(c.grout_fck,1)} MPa")]
+    gov=governing(r)
+    warnings=[i.text for i in r.issues if i.severity in ('noncompliance','interference','model')]
+    first=[('title','Placa de base W rotulada · memória '+('simplificada' if short else 'completa')),
+        ('p',c.project),('table',['Entrada','Valor de projeto'],inputs,[.33,.67]),('image',),
+        ('table',['Verificação','Sd','Rd','Un.','Índice'],results(r,short=True),[.46,.16,.16,.09,.13]),
+        ('p',(f"Maior utilização resistente parcial {index_text(gov.ratio)} · {gov.name}. " if gov else 'Combinação sem verificação resistente solicitada. ')+SCOPE)]
+    first.extend(('p',text) for text in warnings)
+    if short:first.append(('p','Para as disposições das arruelas, apresenta-se o maior índice entre as dimensões verificadas. A memória completa discrimina cada condição.'))
+    if short and any(not row.passed for row in r.checks):
+        first.append(('p','Verificações que excedem o limite: '+', '.join(row.name for row in r.checks if not row.passed)+'.'))
+    if short:return [first]
+    p=c.column
+    detail=[('title','Geometria, equilíbrio e componentes'),('p',STANDARDS),
+        ('eq',f"L = d + 4a₁ = {fmt(p.d,1)} + 4 × {fmt(c.a1,1)} = {fmt(c.L,1)} mm"),
+        ('eq',f"B = a₂ + 2a₁ = {fmt(c.a2,1)} + 2 × {fmt(c.a1,1)} = {fmt(c.B,1)} mm"),
+        ('p',f"Furos da placa e da arruela = {fmt(t['df'],1)} e {fmt(c.db+1.5,2)} mm. Arruela quadrada {fmt(t['washer_side'],0)} × {fmt(t['washer_side'],0)} × {fmt(t['washer_t'],1)} mm."),
+        ('p',f"Regime {a['case']}. N positivo comprime. Momento externo nulo. Corte na direção da alma, adotado na face superior. Os quatro chumbadores ocupam as coordenadas (±{fmt(c.a,1)}, ±{fmt(c.a,1)}) mm."),
+        ('eq',f"C − ΣTi = {fmt(a['C']/1000,3)} − {fmt(a['T_total']/1000,3)} = {fmt(c.N/1000,3)} kN"),
+        ('p',f"Comprimento comprimido = {fmt(a['lc'],2)} mm. Tração por haste = {fmt(a['Ft_max']/1000,3)} kN. Espessura de placa requerida = {fmt(a['t_required'],3)} mm.")]
+    if c.N>0:
+        detail.extend([('eq','m = (L − 0,95d)/2     n = (B − 0,80bf)/2     n₀ = √(d bf)/4'),
+                       ('eq','X = [4d bf/(d + bf)²] N/(L B σRd)     λ = mín[1, 2√X/(1 + √(1−X))]'),
+                       ('eq',f"lmax = máx(m, n, λn₀) = máx({fmt(c.m,2)}, {fmt(c.n,2)}, {fmt(a['lambda']*c.n0,2)}) = {fmt(a['lmax'],2)} mm")])
+    if c.N<0:
+        detail.append(('eq',f"Tᵢ = |N|/4 = {fmt(abs(c.N)/1000,3)}/4 = {fmt(a['Ft_max']/1000,3)} kN"))
+    if c.native_anchor_shear:
+        detail.append(('p',f"Quatro filetes contínuos em cada arruela superior, perna {fmt(data['weld'],1)} mm, SMAW/E7018 em passe único. A solda de cada arruela recebe a resistência não reduzida de uma haste. O modelo de corte inclui a flexão local da haste."))
+    else:detail.append(('p','Corte exclusivamente por atrito mobilizado pela compressão na interface placa–graute.'))
+    if cone:
+        detail.extend([('h','Cone em tração'),('eq','Nb = 24 √f′c hcalc^1,5 (lbf, psi e pol.)     ANco = 9 hcalc²'),
+                       ('p',f"hef físico = {fmt(c.hef,1)} mm, hcalc = {fmt(cone['hcalc'],1)} mm e borda mínima = {fmt(cone['cmin'],1)} mm. Foram comparadas as hastes isoladas e o grupo quando aplicável.")])
+    else:detail.append(('p','O cone de tração está sem solicitação nesta combinação.'))
+    pages=[first,detail]
+    ash=a.get('anchor_shear')
+    if ash and c.washer_clearance>=0:
+        rod=ash['rods'][0]
+        pages.append([('title','Corte nas quatro hastes e solda das arruelas'),
+            ('p','A mesma tração atua nas quatro hastes desta configuração centrada. As resistências das quatro hastes mobilizadas são somadas. As ações de entrada já estão majoradas.'),
+            ('eq','Ab = π db²/4     Fv,Rd = 0,45 Ab fu/γa2     Ft,Rd = 0,75 Ab fu/γa2'),
+            ('eq',f"Fv,Rd = {fmt(ash['shear_unreduced_rd']/1000,3)} kN     Ft,Rd = {fmt(ash['tension_rd']/1000,3)} kN"),
+            ('eq','α = 1,45 [(tp + ta/2)/db] (fu/fy) (γa1/γa2)     si = 0,533 Ti/Fv,Rd'),
+            ('eq',f"α = 1,45 [({fmt(c.tp,2)} + {fmt(c.anchor_washer_t,2)}/2)/{fmt(c.db,2)}] × (400/250) × (1,10/1,35) = {fmt(ash['alpha'],5)}"),
+            ('eq','Vespecial,i = Fv,Rd [√(1 + α² − si²) − α smax] / (1 + α²)'),
+            ('eq','Vinteração,i = Fv,Rd √[1 − (Ti/Ft,Rd)²]     Vconcreto,i = 5 db² σc,Rd'),
+            ('eq',f"VRd,i = mín({fmt(rod['steel_rd']/1000,3)}, {fmt(rod['combined_rd']/1000,3)}, {fmt(ash['concrete_cap']/1000,3)}) = {fmt(rod['rd']/1000,3)} kN"),
+            ('eq',f"VRd,grupo = ΣVRd,i = {fmt(ash['group_rd']/1000,3)} kN"),
+            ('p',f"Esforço para a solda de cada arruela = Fv,Rd = {fmt(ash['weld_force_per_washer']/1000,3)} kN. O furo da placa é alargado e o da arruela é padrão. Conferir execução do detalhe centrado em quatro bordas e transferência local à placa."),
+            ('p','As expressões especiais exigem tração admissível, radicando não negativo e si ≤ 1. Fora desse domínio o aplicativo atribui resistência de grupo nula.')])
+    for start in range(0,len(r.checks),5):
+        page=[('title','Verificações dos componentes')]
+        for row in r.checks[start:start+5]:
+            page.extend([('h',row.name),('eq',row.equation),('p',row.substitution),
+                         ('p',row.reference+' · índice '+index_text(row.ratio))])
+        pages.append(page)
+    return pages
+
+
+def exports(data,c,r,cone,image,short):
+    pages=contents(data,c,r,cone,short)
+    return tuple(f(None,short,image,content=pages,title="Placa de base W rotulada",image_width=146) for f in (word,pdf))

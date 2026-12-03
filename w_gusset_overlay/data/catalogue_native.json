@@ -78,13 +78,13 @@
     {
       "id": "base_plate_pinned",
       "file": "base_plate_pinned.png",
-      "sha256": "57938b8277dd5b9fbf98cc5720e9951150f71a744a35c2f3cc3842f930aa726c",
+      "sha256": "f1967f2571be45de0e476c795c7db9baec3f1ba0360fa672a57af3c70e421224",
       "width": 1984,
-      "height": 1364,
-      "preset": "Preset ilustrativo: Chumbadores · arruelas soldadas. Eventuais resultados impressos pertencem somente ao exemplo.",
-      "renderer": "lro.pinned_base_plate_drawing.image_bytes",
-      "alt": "Base W · rotulada · desenho nativo 0.9.69 de preset identificado, sem relação com o projeto atual",
-      "title": "Base W · rotulada",
+      "height": 1456,
+      "preset": "Exemplo W 250 × 44,8 · N = +150 kN e V = 22 kN · arruelas soldadas.",
+      "renderer": "lro.rotulada_analitica.picture",
+      "alt": "Planta cotada e corte da base W rotulada com quatro hastes internas",
+      "title": "Base W · rotulada · analítica",
       "group": "bases"
     },
     {

@@ -335,7 +335,16 @@ if family==BASE_CHANNEL:
     st.stop()
 
 if family==BASE_PINNED:
-    from lro.pinned_base_plate_ui import render
+    modes=('Cálculo analítico · Tipo 2','Opções avançadas e projetos anteriores')
+    if 'tipo2_modo' not in st.session_state:
+        st.session_state['tipo2_modo']=st.session_state.get('_tipo2_preferido',modes[1] if st.session_state.get('_pinned_base_plate_project') else modes[0])
+    mode=st.radio('Placa de base rotulada · apresentação',modes,
+                  horizontal=True,key='tipo2_modo',label_visibility='collapsed')
+    st.session_state['_tipo2_preferido']=mode
+    if mode==modes[0]:
+        from lro.rotulada_analitica_ui import render
+    else:
+        from lro.pinned_base_plate_ui import render
     render()
     st.stop()
 

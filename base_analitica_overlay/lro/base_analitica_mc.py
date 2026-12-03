@@ -100,7 +100,7 @@ def pages(s, short):
                  ("p",SCOPE)])
     return [first,support,steel,anch]
 
-def word(s, short, picture):
+def word(s, short, picture, *, content=None, title="Placa de base W", image_width=None):
     from docx import Document
     from docx.shared import Mm, Pt, RGBColor
     from docx.oxml import OxmlElement
@@ -111,9 +111,9 @@ def word(s, short, picture):
     style=doc.styles["Normal"];style.font.name="Times New Roman";style.font.size=Pt(11)
     style.paragraph_format.space_after=Pt(3);style.paragraph_format.line_spacing=1.03
     doc.core_properties.author="LRO Soluções de Engenharia LTDA."
-    doc.core_properties.title="Placa de base W · "+("MC simplificada" if short else "MC completa")
+    doc.core_properties.title=title+" · "+("MC simplificada" if short else "MC completa")
     foot=sec.footer.paragraphs[0];foot.add_run("Desenvolvido por LRO Soluções de Engenharia LTDA.").font.size=Pt(9)
-    for page_no,elements in enumerate(pages(s,short)):
+    for page_no,elements in enumerate(content if content is not None else pages(s,short)):
         if page_no:doc.add_page_break()
         for kind,*items in elements:
             if kind=="table":
@@ -126,7 +126,7 @@ def word(s, short, picture):
                         cell.width=Mm(178*width);par=cell.paragraphs[0];par.paragraph_format.space_after=Pt(1)
                         run=par.add_run(str(value));run.font.size=Pt(10);run.bold=j==0;run.font.name="Times New Roman"
             elif kind=="image":
-                par=doc.add_paragraph();par.alignment=1;par.add_run().add_picture(BytesIO(picture),width=Mm(172))
+                par=doc.add_paragraph();par.alignment=1;par.add_run().add_picture(BytesIO(picture),width=Mm(image_width or 172))
             elif kind=="eq":
                 par=doc.add_paragraph();m=OxmlElement("m:oMath");run=OxmlElement("m:r");t=OxmlElement("m:t");t.text=items[0]
                 run.append(t);m.append(run);par._p.append(m)
@@ -136,7 +136,7 @@ def word(s, short, picture):
                     run.bold=True;run.font.size=Pt(16 if kind=="title" else 12);run.font.color.rgb=RGBColor.from_string("183F4D")
     out=BytesIO();doc.save(out);return out.getvalue()
 
-def pdf(s,short,picture):
+def pdf(s,short,picture, *, content=None, title="Placa de base W", image_width=None):
     from matplotlib.font_manager import FontProperties, findfont
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -150,12 +150,16 @@ def pdf(s,short,picture):
             pdfmetrics.registerFont(TTFont(name,findfont(FontProperties(family="DejaVu Sans",weight=weight))))
     def par(t,size=9,bold=False):
         return Paragraph(escape(str(t)),ParagraphStyle("LRO",fontName="LROBold" if bold else "LROText",fontSize=size,leading=size*1.23,textColor=colors.HexColor("#1b323b")))
-    out=BytesIO();doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=14*mm,rightMargin=14*mm,topMargin=12*mm,bottomMargin=15*mm,title="Placa de base W · memória de cálculo",author="LRO Soluções de Engenharia LTDA.")
+    out=BytesIO();doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=14*mm,rightMargin=14*mm,topMargin=12*mm,bottomMargin=15*mm,title=title+" · memória de cálculo",author="LRO Soluções de Engenharia LTDA.")
     story=[]
-    for idx,page in enumerate(pages(s,short)):
+    for idx,page in enumerate(content if content is not None else pages(s,short)):
         if idx:story.append(PageBreak())
         for kind,*items in page:
-            if kind=="image":story.append(Image(BytesIO(picture),width=170*mm,height=170*890/1500*mm))
+            if kind=="image":
+                plot=Image(BytesIO(picture))
+                plot.drawWidth=(image_width or 170)*mm
+                plot.drawHeight=plot.drawWidth*plot.imageHeight/plot.imageWidth
+                story.append(plot)
             elif kind=="table":
                 headers,rows,ws=items
                 table=Table([[par(value,8,i==0) for value in row] for i,row in enumerate([headers,*rows])],colWidths=[w*176*mm for w in ws],repeatRows=1)
