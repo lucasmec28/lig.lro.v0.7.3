@@ -64,6 +64,18 @@
       "group": "bases"
     },
     {
+      "id": "base_plate_w_analytical",
+      "file": "base_plate_w_analytical.png",
+      "sha256": "b66558777020b8453ec5c246658d9e42982647a09f16822ada3e677d8d2e9bda",
+      "width": 1500,
+      "height": 890,
+      "preset": "Exemplo ilustrativo · W 250 × 44,8 · seis hastes. Índices parciais do exemplo.",
+      "renderer": "lro.base_analitica_desenho.drawing",
+      "alt": "Planta e elevação cotadas de base W com duas chapas laterais contínuas",
+      "title": "Base W · duas chapas laterais · analítica",
+      "group": "bases"
+    },
+    {
       "id": "base_plate_pinned",
       "file": "base_plate_pinned.png",
       "sha256": "57938b8277dd5b9fbf98cc5720e9951150f71a744a35c2f3cc3842f930aa726c",

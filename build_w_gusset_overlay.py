@@ -5,12 +5,12 @@ from hashlib import sha256
 import re
 
 ROOT=Path(__file__).resolve().parent
-sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay', ROOT/'w_splice_overlay')
+sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay', ROOT/'w_splice_overlay', ROOT/'base_analitica_overlay')
 archive=ROOT/'dg39_candidate.zip'
 with ZipFile(archive) as z:entries={i.filename:z.read(i) for i in z.infolist() if not i.is_dir()}
 for source in sources:
     for p in source.rglob('*'):
-        if p.is_file() and p.suffix in ('.py','.json','.png'):entries[p.relative_to(source).as_posix()]=p.read_bytes()
+        if p.is_file() and p.suffix in ('.py','.json','.png','.js'):entries[p.relative_to(source).as_posix()]=p.read_bytes()
 temp=archive.with_suffix('.zip.tmp')
 with ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=9) as z:
     for name,data in sorted(entries.items()):
@@ -30,7 +30,9 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/end_plate_prying.py','lro/end_plate_inclined.py','lro/end_plate_pinned_nv.py','lro/end_plate_pinned_report.py',
          'lro/w_splice.py','lro/w_splice_bolts.py','lro/w_splice_slip.py','lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
          'lro/w_splice_biaxial.py','lro/w_splice_biaxial_checks.py','lro/w_splice_biaxial_drawing.py','lro/w_splice_biaxial_report.py','lro/w_splice_biaxial_ui.py','lro/w_splice_distribution.py',
-         'data/catalogue_native/w_splice_conventional.png')
+         'data/catalogue_native/w_splice_conventional.png','data/catalogue_native/base_plate_w_analytical.png',
+         'lro/base_analitica.py','lro/base_analitica_ui.py','lro/base_analitica_motor.js',
+         'lro/base_analitica_desenho.py','lro/base_analitica_mc.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}
