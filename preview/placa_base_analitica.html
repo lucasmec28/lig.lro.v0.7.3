@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Placa de base W · análise biaxial</title>
+<style>
+:root{font:15px/1.45 "Inter","Segoe UI",sans-serif;color:#172d38;background:#f2f5f5;--blue:#164e63;--rule:#c6d2d3}*{box-sizing:border-box}body{margin:0}main{max-width:1300px;margin:auto;padding:20px}header,section,details{background:white;border:1px solid var(--rule);padding:16px 20px;margin-bottom:12px;border-radius:8px}h1{font-size:26px;margin:0 0 4px}h2,summary{color:var(--blue);font-weight:700;font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:12px 0 5px}p{margin:6px 0 10px}label{display:flex;flex-direction:column;gap:4px;color:#344956;font-size:13px}.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.wide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.table{overflow:auto}input,select,button{font:inherit;padding:7px;border-radius:4px;border:1px solid #98aab0;background:white;color:#173440;max-width:100%}button{cursor:pointer;background:var(--blue);color:white;padding:7px 13px}canvas{width:100%;max-width:420px;height:auto;margin:auto;display:block}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{white-space:nowrap;text-align:right;padding:6px;border-bottom:1px solid #dce4e5;font-size:13px}th{color:var(--blue)}td:first-child,th:first-child{text-align:left}caption{text-align:left;font-weight:600}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}.tile{padding:10px;background:#edf5f5;border-left:3px solid #2b7777}.tile b{display:block;font-size:21px}.note{color:#48616a;font-size:13px}.bad{color:#a2351d;font-weight:700}.error{color:#902500;background:#fff1eb;padding:12px}summary{cursor:pointer}details[open] summary{margin-bottom:12px}[hidden]{display:none!important}@media(max-width:740px){.wide{display:block}main{padding:8px}section,header,details{padding:12px}.inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{main{padding:0}header,section,details{border:0}button{display:none}.wide{display:block}}
+</style></head><body><main>
+<header><h1>Placa de base W com duas chapas laterais</h1><p>Contato biaxial, forças nas hastes e flexão na raiz das abas externas. Resultados parciais de dimensionamento.</p></header>
+<section><h2>Combinação na face inferior da placa</h2><p class="note">N positivo comprime. Mx* positivo comprime o lado +y e My* positivo comprime o lado +x. Informe os esforços já transportados ao centro da placa, com x paralelo às mesas. Mz positivo é anti-horário visto de cima.</p><div id="loads" class="inputs"></div></section>
+<details open><summary>Geometria e materiais</summary><div id="geom" class="inputs"></div><p class="note">Pilar centrado e hastes idênticas. Selecione a direção das duas fileiras. Os centros extremos ficam em x = ±ax e y = ±ay. As chapas laterais chegam às duas bordas em y. A altura informada é a seção útil na face da mesa.</p></details>
+<details open><summary>Apoio e transferência de cortante</summary><div id="supports" class="inputs"></div><div id="nuts" class="inputs" hidden></div><p class="note" id="supportText"></p><p class="note">Corte integral pela rosca das hastes em contato inicial, com igual rigidez horizontal nos dois eixos e sem atrito. O índice de aço considera tração e cisalhamento. Furo real, flexão da haste, esmagamento e ancoragem são verificações adicionais.</p></details>
+<details><summary>Conferências adicionais por combinação</summary><div id="localmode" class="inputs"></div><div id="localdata" class="inputs" hidden></div><p class="note">Informe valores de projeto. O braço da haste vai da aplicação do corte à restrição lateral efetiva e deve incluir a condição de montagem ou levantamento. O limite de pressão é o valor de cálculo aplicável ao apoio e à combinação.</p></details>
+<div role="alert" id="error" class="error" hidden></div><div id="results" aria-live="polite">
+<section><h2>Resultados da combinação</h2><div id="tiles" class="tiles"></div><div class="wide"><div><canvas width="500" height="460" id="plan" aria-label="Planta da placa, área comprimida, linhas das chapas e hastes identificadas"></canvas><p class="note">Azul-esverdeado indica graute comprimido. O traço escuro marca as linhas resistentes e os círculos numerados, as hastes. Planta esquemática.</p></div><div><h3>Chumbadores</h3><div class="table" id="rodtable"></div><p class="note" id="steel"></p></div></div></section>
+<section><h2>Raiz das chapas laterais</h2><div class="table" id="wingtable"></div><p class="note">Flexão elástica no plano da chapa, na raiz de cada aba externa. A repartição por faixas supõe duas linhas simples de apoio. O sinal de M usa o braço local medido para fora a partir da mesa.</p></section>
+<section id="localresults" hidden><h2>Pressão de apoio e flexão da haste</h2><p id="presscheck"></p><div class="table" id="localtable"></div><p class="note">Verificação elástica suplementar na seção de raiz da rosca. Combina os máximos de tensão normal e cisalhante para formar uma envoltória. Para a normal usa a maior magnitude entre tração superior e compressão inferior. O braço é o informado para a combinação. A parede do furo e a estabilidade da haste comprimida exigem verificações próprias.</p></section>
+<details open><summary>Equilíbrio e alcance</summary><p id="equil"></p><p>O painel entre as mesas, a flexão transversal da placa, a alavanca, a estabilidade das laterais, as soldas, o W receptor, a ancoragem no concreto e a rigidez de engaste em serviço ainda exigem dimensionamento. A pressão mostrada é uma solicitação. Os índices exibidos são por componente.</p></details></div>
+<button id="reset" type="button">Restaurar exemplo do §17</button></main>
+<script id="motor">
+"use strict";
+// mm, N e MPa no motor. O contato equivale a uma fundação normal unilateral.
+const BaseAnalitica = (() => {
+  const dot = (a,b) => a.reduce((s,v,i)=>s+v*b[i],0);
+  const zeros = () => Array.from({length:3},()=>[0,0,0]);
+  const rect = (x0,x1,y0,y1) => [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  function clip(poly,field) {
+    const out=[];
+    for(let j=0;j<poly.length;j++){
+      const a=poly[j], b=poly[(j+1)%poly.length], fa=field(...a), fb=field(...b);
+      if(fa>=0) out.push(a);
+      if((fa<0 && fb>0)||(fb<0 && fa>0)){
+        const t=fa/(fa-fb);
+        out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+      }
+    }
+    return out;
+  }
+  // Exact for cubics, including pressure × transverse share × root lever.
+  function integrate(poly,fn) {
+    const a=poly[0];
+    for(let j=1;j+1<poly.length;j++){
+      const b=poly[j],c=poly[j+1];
+      const area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2;
+      if(!area)continue;
+      fn((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,-27*area/48);
+      for(const p of [a,b,c]){
+        fn((a[0]+b[0]+c[0]+2*p[0])/5,(a[1]+b[1]+c[1]+2*p[1])/5,25*area/48);
+      }
+    }
+  }
+  function solve3(H,f) {
+    const m=H.map((r,i)=>[...r,f[i]]), scale=Math.max(...H.flat().map(Math.abs));
+    for(let j=0;j<3;j++){
+      let k=j;
+      for(let i=j+1;i<3;i++) if(Math.abs(m[i][j])>Math.abs(m[k][j])) k=i;
+      if(Math.abs(m[k][j])<=scale*1e-13) throw Error("Rigidez singular. Confira a disposição e as rigidezes dos apoios.");
+      [m[j],m[k]]=[m[k],m[j]];
+      for(let i=j+1;i<3;i++){
+        const t=m[i][j]/m[j][j];
+        for(let n=j;n<4;n++)m[i][n]-=t*m[j][n];
+      }
+    }
+    const d=[0,0,0];
+    for(let i=2;i>=0;i--)d[i]=(m[i][3]-dot(m[i].slice(0,3),d))/m[i][i];
+    return d;
+  }
+  function addSpring(H,b,k){
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)H[i][j]+=k*b[i]*b[j];
+  }
+  function validate(p){
+    for(const [key,n] of Object.entries(p))if(!Number.isFinite(n))throw Error("Informe um valor numérico válido em "+key+".");
+    for(const k of ["B","L","d","bf","ts","h","ax","ay","kc","ki","db","fub","fy","ga1","ga2"])
+      if(!(p[k]>0))throw Error("Dimensões, rigidezes e resistências devem ser positivas.");
+    if(![4,6,8].includes(p.n)||![0,1,2].includes(p.mode)||![0,1].includes(p.layout)||![0,1].includes(p.local))throw Error("Escolha uma configuração prevista.");
+    if(p.bf+2*p.ts>=p.B||p.d>=p.L||2*p.ax>=p.B||2*p.ay>=p.L)throw Error("Confira se o W, as chapas e as hastes cabem na placa.");
+    const dx=2*p.ax/(p.layout===0?1:p.n/2-1),dy=2*p.ay/(p.layout===0?p.n/2-1:1);
+    if(p.local && (!(p.qRd>0)||!(p.core>0 && p.core<p.db)||!(p.arm>0)||!(p.fyb>0 && p.fyb<=p.fub)))
+      throw Error("Informe qRd e braço positivos, diâmetro de raiz inferior ao nominal e fy da haste compatível com fu.");
+    if(dx<=p.db||dy<=p.db||2*p.ax+p.db>=p.B||2*p.ay+p.db>=p.L)throw Error("Hastes sobrepostas ou sem espaço para a seção bruta junto à borda.");
+    if(p.mode!==0 && (!(p.kn>0)||!(p.pad>=p.db)||p.pad>=dx||p.pad>=dy||2*p.ax+p.pad>=p.B||2*p.ay+p.pad>=p.L))
+      throw Error("Confira a rigidez e o lado da área excluída por porca. As áreas devem caber na placa, conter a haste e ser distintas.");
+  }
+  const sample={N:84,Mx:44,My:12,Vx:48,Vy:-36,Mz:0,B:320,L:480,d:266,bf:148,ts:10,h:120,ax:120,ay:200,n:6,fy:250,ga1:1.10,db:19.05,fub:400,ga2:1.35,kc:20,ki:100000,mode:0,kn:100000,pad:36,layout:0,local:0,qRd:0,core:0,arm:0,fyb:0};
+  function calculate(p){
+    validate(p);
+    const {B,L,kc,ki}=p, basis=(x,y)=>[1,2*y/L,2*x/B];
+    const anchors=[];
+    for(const sign of [-1,1])for(let j=0;j<p.n/2;j++){
+      const f=-1+2*j/(p.n/2-1);
+      anchors.push(p.layout===0?[sign*p.ax,f*p.ay]:[f*p.ax,sign*p.ay]);
+    }
+    const boundary=rect(-B/2,B/2,-L/2,L/2), footprints=p.mode===0?[]:anchors.map(([x,y])=>rect(x-p.pad/2,x+p.pad/2,y-p.pad/2,y+p.pad/2));
+    const F=[p.N*1000,p.Mx*2e6/L,p.My*2e6/B],withGrout=p.mode!==2;
+    function state(d){
+      const plane=(x,y)=>dot(basis(x,y),d);
+      const poly=withGrout?clip(boundary,plane):[];
+      const patches=withGrout?footprints.map(g=>clip(g,plane)):[];
+      const H=zeros();
+      for(const [idx,g] of [poly,...patches].entries())integrate(g,(x,y,da)=>addSpring(H,basis(x,y),(idx===0?1:-1)*kc*da));
+      for(const [x,y] of anchors){
+        const b=basis(x,y),w=dot(b,d);
+        if(w<=0)addSpring(H,b,ki);
+        if(p.mode!==0 && w>=0)addSpring(H,b,p.kn);
+      }
+      const R=H.map(row=>dot(row,d)), residual=F.map((v,i)=>v-R[i]);
+      return {H,R,residual,energy:dot(d,R)/2-dot(F,d),poly,patches,plane};
+    }
+    let d=[0,0,0],st=state(d),nstep=0;
+    const tolerance=1e-8+1e-10*Math.hypot(...F);
+    while(Math.hypot(...st.residual)>tolerance && nstep++<70){
+      const step=solve3(st.H,st.residual),slope=-dot(step,st.residual);
+      let ok=false;
+      for(let m=0;m<36;m++){
+        const t=2**(-m),next=d.map((v,i)=>v+t*step[i]),trial=state(next);
+        if(trial.energy<=st.energy+1e-4*t*slope+1e-14*(1+Math.abs(st.energy))){
+          d=next;st=trial;ok=true;break;
+        }
+      }
+      if(!ok)break;
+    }
+    if(Math.hypot(...st.residual)>tolerance || !Number.isFinite(st.energy))throw Error("O equilíbrio da combinação não convergiu. Confira os dados.");
+    const all=[st.poly,...st.patches], pressure=(x,y)=>kc*Math.max(st.plane(x,y),0);
+    let area=0,Cg=0;
+    for(const [i,g] of all.entries())integrate(g,(x,y,da)=>{
+      const a=(i===0?1:-1)*da;area+=a;Cg+=a*pressure(x,y);
+    });
+    const Ag=withGrout?B*L-footprints.length*p.pad*p.pad:0;
+    const qmax=withGrout?Math.max(0,...boundary.map(v=>pressure(...v))):0;
+    // For zero vertical actions the entire plane is tangent with zero pressure.
+    if(qmax===0)area=0;
+    const J=anchors.reduce((a,[x,y])=>a+x*x+y*y,0),Ab=Math.PI*p.db**2/4;
+    const TRd=0.75*Ab*p.fub/p.ga2/1000,VRd=0.45*Ab*p.fub/p.ga2/1000;
+    const rods=anchors.map(([x,y])=>{
+      const w=st.plane(x,y),T=ki*Math.max(0,-w)/1000,C=p.mode===0?0:p.kn*Math.max(0,w)/1000;
+      const vx=p.Vx/p.n-p.Mz*1000*y/J,vy=p.Vy/p.n+p.Mz*1000*x/J,V=Math.hypot(vx,vy);
+      return {x,y,T,C,vx,vy,V,I:(T/TRd)**2+(V/VRd)**2};
+    });
+    const s=(p.bf+p.ts)/2, wings=[];
+    for(const side of [1,-1])for(const line of [-1,1]){
+      const lever=y=>side*y-p.d/2, share=x=>(1+line*x/s)/2;
+      let V=0,M=0;
+      for(const [idx,g] of all.entries())integrate(clip(g,(x,y)=>lever(y)),(x,y,da)=>{
+        const force=(idx===0?1:-1)*da*pressure(x,y)*share(x)/1000;
+        V+=force;M+=force*lever(y)/1000;
+      });
+      for(const a of rods)if(lever(a.y)>0){
+        const force=(a.C-a.T)*share(a.x);V+=force;M+=force*lever(a.y)/1000;
+      }
+      const sigma=6*Math.abs(M)*1e6/(p.ts*p.h**2);
+      wings.push({side,line:line*s,V,M,sigma,I:sigma/(p.fy/p.ga1)});
+    }
+    let local=null;
+    if(p.local){
+      const Ar=Math.PI*p.core**2/4,Wr=Math.PI*p.core**3/32;
+      const sections=rods.map(a=>{
+        const moment=a.V*p.arm/1000;
+        const normal=Math.max(a.C,a.T)*1000/Ar+moment*1e6/Wr;
+        const shear=4*a.V*1000/(3*Ar),stress=Math.hypot(normal,Math.sqrt(3)*shear);
+        return {moment,stress,index:stress/(p.fyb/p.ga1)};
+      });
+      local={pressureIndex:withGrout?qmax/p.qRd:null,sections};
+    }
+    const Imax=Math.max(...rods.map(a=>a.I)),Iroot=Math.max(...wings.map(w=>w.I));
+    return {rods,wings,local,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
+      residual:[st.residual[0]/1000,st.residual[1]*L/2e6,st.residual[2]*B/2e6],d};
+  }
+  return {calculate,sample};
+})();
+</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const controls=[
+  ["loads","N","N (kN)"],["loads","Mx","Mx* (kN·m)"],["loads","My","My* (kN·m)"],["loads","Vx","Vx (kN)"],["loads","Vy","Vy (kN)"],["loads","Mz","Mz (kN·m)"],
+  ["geom","B","Largura B em x (mm)"],["geom","L","Comprimento L em y (mm)"],["geom","d","Altura d do W (mm)"],["geom","bf","Largura bf da mesa (mm)"],
+  ["geom","ts","Espessura da lateral (mm)"],["geom","h","Altura útil da raiz (mm)"],["geom","fy","fy da lateral (MPa)"],["geom","ga1","γa1 da lateral"],
+  ["geom","layout","Orientação das fileiras",[[0,"x = ±ax"],[1,"y = ±ay"]]],["geom","n","Nº de hastes",[[4,"4"],[6,"6"],[8,"8"]]],["geom","ax","Afastamento ax (mm)"],["geom","ay","Afastamento ay (mm)"],
+  ["geom","db","Diâmetro nominal (pol.)",[[12.7,'1/2″'],[15.875,'5/8″'],[19.05,'3/4″'],[22.225,'7/8″'],[25.4,'1″'],[28.575,'1 1/8″'],[31.75,'1 1/4″'],[38.1,'1 1/2″']]],
+  ["geom","fub","fu da haste (MPa)"],["geom","ga2","γa2 da haste"],
+  ["supports","mode","Condição vertical",[[0,"Graute em área bruta · exemplo"],[1,"Graute e porcas em contato"],[2,"Montagem sobre porcas"]]],
+  ["supports","kc","Rigidez do apoio kc (N/mm³)"],["supports","ki","Rigidez à tração ki (N/mm)"],
+  ["nuts","kn","Rigidez à compressão por porca (N/mm)"],["nuts","pad","Lado da projeção equivalente (mm)"],
+  ["localmode","local","Dados do detalhe",[[0,"Omitir conferências adicionais"],[1,"Informar para a combinação"]]],
+  ["localdata","qRd","Pressão resistente qRd (MPa)"],["localdata","core","Raiz da rosca dr (mm)"],
+  ["localdata","arm","Braço de flexão lv (mm)"],["localdata","fyb","fy da haste (MPa)"]
+];
+const fmt=(n,d=3)=>n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+for(const [group,key,label,choices] of controls){
+  const field=document.createElement("label"),input=document.createElement(choices?"select":"input");
+  field.textContent=label;input.id="in-"+key;
+  if(choices){for(const [value,title] of choices)input.add(new Option(title,String(value)));}
+  else{input.type="number";input.step="any";}
+  input.value=group==="localdata"?"":BaseAnalitica.sample[key];
+  field.append(input);el(group).append(field);input.addEventListener("input",update);
+}
+function tab(headers,rows){
+  const t=document.createElement("table"),head=t.createTHead().insertRow();
+  for(const h of headers){const c=document.createElement("th");c.scope="col";c.textContent=h;head.append(c);}
+  const body=t.createTBody();
+  for(const row of rows){const tr=body.insertRow();for(const [j,value] of row.entries()){
+    const cell=tr.insertCell();cell.textContent=value;
+    if(j===row.length-1 && Number(value.replaceAll(".","").replace(",","."))>1)cell.className="bad";
+  }}
+  return t;
+}
+function plan(p,r){
+  const cv=el("plan"),c=cv.getContext("2d"),S=Math.min(370/p.B,350/p.L),px=x=>245+x*S,py=y=>222-y*S;
+  c.clearRect(0,0,cv.width,cv.height);
+  function polygon(poly,fill,stroke){
+    if(!poly.length)return;
+    c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(px(x),py(y)):c.moveTo(px(x),py(y)));c.closePath();
+    if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.stroke();}
+  }
+  c.fillStyle="#f1f3f4";c.fillRect(px(-p.B/2),py(p.L/2),p.B*S,p.L*S);
+  polygon(r.poly,"#8bc9c0",null);
+  for(const pad of r.footprints)polygon(pad,"#fff","#98a6ac");
+  c.strokeStyle="#203c49";c.lineWidth=1.7;c.strokeRect(px(-p.B/2),py(p.L/2),p.B*S,p.L*S);
+  const s=(p.bf+p.ts)/2;
+  function line(x1,y1,x2,y2,color,width){c.beginPath();c.moveTo(px(x1),py(y1));c.lineTo(px(x2),py(y2));c.strokeStyle=color;c.lineWidth=width;c.stroke();}
+  for(const x of [-s,s])line(x,-p.L/2,x,p.L/2,"#245479",Math.max(2,S*p.ts));
+  for(const y of [-p.d/2,p.d/2])line(-p.bf/2,y,p.bf/2,y,"#2b3944",4);
+  line(0,-p.d/2,0,p.d/2,"#2b3944",3);
+  c.font="13px sans-serif";c.textAlign="left";
+  r.rods.forEach((a,i)=>{c.beginPath();c.arc(px(a.x),py(a.y),Math.max(3,S*p.db/2),0,2*Math.PI);c.fillStyle="white";c.fill();c.strokeStyle="#172d38";c.lineWidth=1.6;c.stroke();c.fillStyle="#172d38";c.fillText(String(i+1),px(a.x)+8,py(a.y)-6);});
+  c.font="bold 15px sans-serif";c.textAlign="center";c.fillStyle="#233f47";c.fillText("+y",245,py(p.L/2)-12);c.fillText("+x",px(p.B/2)+18,222);c.fillText("B = "+fmt(p.B,1)+" mm   ·   L = "+fmt(p.L,1)+" mm",245,442);
+}
+function update(){
+  const p={};
+  for(const [,key] of controls){const raw=el("in-"+key).value;p[key]=raw.trim()===""?NaN:Number(raw);}
+  el("localdata").hidden=p.local===0;
+  if(!p.local)for(const k of ["qRd","core","arm","fyb"])p[k]=0;
+  el("in-qRd").disabled=p.mode===2;
+  if(p.local && p.mode===2)p.qRd=1; // no pressure resistance check before grouting
+  el("nuts").hidden=p.mode===0;
+  if(p.mode===0){p.kn=0;p.pad=0;}
+  el("in-kc").disabled=p.mode===2;
+  if(p.mode===2)p.kc=1; // unused when grout is absent
+  el("supportText").textContent=[
+    "Condição publicada no §17. A área bruta inclui os furos. As porcas inferiores não recebem reação neste exemplo.",
+    "Porca e graute tocam inicialmente a placa. Cada porca recebe compressão como mola pontual. Sua projeção quadrada equivalente, que inclui o furo, é descontada do graute. Calibre as rigidezes e a projeção para o detalhe real.",
+    "Antes da cura, toda a reação vertical de compressão passa pelas porcas inferiores. A altura livre de haste e a transferência lateral na montagem exigem verificação própria."
+  ][p.mode];
+  try{
+    const r=BaseAnalitica.calculate(p);el("error").hidden=true;el("results").hidden=false;
+    const tiles=[
+      ["Área de graute comprimida",r.pct===null?"Sem graute":fmt(r.pct,2)+" %"],
+      ["Pressão máxima",fmt(r.qmax)+" MPa"],["Tração máxima",fmt(Math.max(...r.rods.map(a=>a.T)))+" kN"],
+      ["Interação máxima da haste",fmt(r.Imax)],["Flexão máxima na raiz",fmt(r.Iroot)]
+    ];
+    el("tiles").replaceChildren(...tiles.map(([name,value])=>{const box=document.createElement("div"),b=document.createElement("b");box.className="tile";b.textContent=value;box.append(name,b);return box;}));
+    el("rodtable").replaceChildren(tab(["Haste","x (mm)","y (mm)","T (kN)","C porca (kN)","Vx (kN)","Vy (kN)","V (kN)","I aço"],
+      r.rods.map((a,i)=>[String(i+1),fmt(a.x,1),fmt(a.y,1),fmt(a.T),fmt(a.C),fmt(a.vx),fmt(a.vy),fmt(a.V),fmt(a.I)])));
+    el("steel").textContent="TRd = "+fmt(r.TRd,2)+" kN. VRd = "+fmt(r.VRd,2)+" kN. I aço = (T/TRd)² + (V/VRd)². Limite por haste igual a 1,000.";
+    el("wingtable").replaceChildren(tab(["Aba","Linha x (mm)","V (kN)","M (kN·m)","|σ| na raiz (MPa)","|σ| / (fy/γa1)"],
+      r.wings.map(w=>[w.side>0?"+y":"−y",fmt(w.line,1),fmt(w.V),fmt(w.M),fmt(w.sigma,1),fmt(w.I)])));
+    el("equil").textContent="Reação do graute "+fmt(r.Cg)+" kN. Soma das compressões nas porcas "+fmt(r.rods.reduce((s,a)=>s+a.C,0))+" kN. Soma das trações "+fmt(r.rods.reduce((s,a)=>s+a.T,0))+" kN. Resíduos da força axial e dos dois momentos (ação menos reação): "+r.residual.map(v=>v.toExponential(2)).join(" / ")+" (kN / kN·m / kN·m).";
+    el("localresults").hidden=!r.local;
+    if(r.local){
+      el("presscheck").textContent=r.local.pressureIndex===null?"Montagem sem reação de graute.":"Pressão de apoio qmax / qRd = "+fmt(r.qmax)+" / "+fmt(p.qRd)+" = "+fmt(r.local.pressureIndex)+".";
+      el("localtable").replaceChildren(tab(["Haste","M na haste (kN·m)","σ equivalente (MPa)","Índice elástico"],
+        r.local.sections.map((sec,i)=>[String(i+1),fmt(sec.moment),fmt(sec.stress,1),fmt(sec.index)])));
+    }
+    plan(p,r);
+  }catch(err){el("error").textContent=err.message;el("error").hidden=false;el("results").hidden=true;}
+}
+el("reset").addEventListener("click",()=>{for(const [group,key] of controls)el("in-"+key).value=group==="localdata"?"":BaseAnalitica.sample[key];update();});
+update();
+</script></body></html>
