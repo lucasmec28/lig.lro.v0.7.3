@@ -18,8 +18,8 @@ def image_bytes(c, r=None, fmt='png', *, si=False):
     unit="kN" if si else "kgf"
     divisor=1000. if si else KGF
     p=c.column;L=c.L;B=c.B;a=r.geometry;ref=detail_reference(c)
-    side=c.anchor_washer_side if c.native_anchor_shear else ref['washer_side']
-    ta=c.anchor_washer_t if c.native_anchor_shear else ref['washer_t']
+    side=c.anchor_washer_side if c.native_anchor_shear or si else ref['washer_side']
+    ta=c.anchor_washer_t if c.native_anchor_shear or si else ref['washer_t']
     m=max(40.,.11*L,.13*B);h=max(110.,.38*L);ground=-c.grout_t
     with plt.rc_context({'font.family':'DejaVu Sans','font.size':9,'svg.fonttype':'none'}):
         fig=plt.figure(figsize=(12.8,8.8),layout='constrained')
@@ -64,7 +64,13 @@ def image_bytes(c, r=None, fmt='png', *, si=False):
         plan.set_xlim(-B/2-m*1.5,B/2+m*1.55);plan.set_ylim(-L/2-m*1.4,L/2+m*1.25)
         sec.set_title('CORTE x · AÇÕES NO TOPO / REAÇÕES',loc='left',fontsize=10.5,fontweight='bold',color=INK)
         concrete=max(90.,L*.24)
-        rect(sec,-L/2-m,ground-concrete,L+2*m,concrete,'#e7e5e0','pinned_concrete',hatch='..')
+        block_half=L/2+m
+        if si:
+            from .channel_upper_washer import nut_geometry
+            heavy=nut_geometry(c.db,c.db)
+            concrete=min(c.block_h,c.hef+heavy['height']+c.db+m*.65)
+            block_half=min(c.block_xmax,L/2+1.2*m)
+        rect(sec,-block_half,ground-concrete,2*block_half,concrete,'#e7e5e0','pinned_concrete',hatch='..')
         grout=Polygon([(-L/2,0),(L/2,0),(L/2+c.grout_t,ground),(-L/2-c.grout_t,ground)],facecolor='#f3e7d3',edgecolor=INK,lw=.8)
         grout.set_gid('pinned_grout_section');sec.add_patch(grout)
         rect(sec,-L/2,0,L,c.tp,PLATE,'pinned_plate_section')
@@ -72,7 +78,12 @@ def image_bytes(c, r=None, fmt='png', *, si=False):
         for sign in (-1,1):
             x=sign*(p.d/2-p.tf/2);rect(sec,x-p.tf/2,c.tp,p.tf,h,COLUMN,'pinned_flange_'+str(sign))
         for x in (-c.a,c.a):
-            sec.plot([x,x],[ground-concrete*.8,c.tp+ta+c.db],color=INK,lw=2)
+            lower=ground-concrete*.8
+            if si:
+                lower=ground-c.hef-heavy['height']-c.db
+                rect(sec,x-heavy['Fmax']/2,ground-c.hef-heavy['height'],heavy['Fmax'],heavy['height'],
+                     COLUMN,'porca_enterrada_'+str(x))
+            sec.plot([x,x],[lower,c.tp+ta+c.db],color=INK,lw=2)
             rect(sec,x-side/2,c.tp,side,ta,'#f1d6a9','pinned_washer_section_'+str(x))
             rect(sec,x-c.db*.65,c.tp+ta,c.db*1.3,c.db*.7,COLUMN,'pinned_nut_'+str(x))
         if c.shear_path=='plate':
@@ -90,7 +101,13 @@ def image_bytes(c, r=None, fmt='png', *, si=False):
             sign=1 if c.V>0 else -1
             arrow(sec,(-sign*p.d*.3,c.tp+h*.72),(sign*p.d*.3,c.tp+h*.72),'pinned_applied_V')
             sec.text(0,c.tp+h*.72+10,'V',ha='center',color=INK)
-        sec.text(-L/2-m,ground-concrete-12,'Ancoragem esquemática; duas barras projetadas em cada linha.',fontsize=7.7,color=INK,va='top')
+        if si:
+            xdim=c.a+side/2+m*.50
+            dim(sec,xdim,ground-c.hef,xdim,ground,f"hef={display_format(c.hef,'g')}")
+            sec.plot([c.a+heavy['Fmax']/2,xdim],[ground-c.hef]*2,color=INK,lw=.5)
+            sec.text(-block_half,ground-concrete-8,'Trecho superior do bloco · duas hastes por linha',fontsize=7.2,color=INK,va='top')
+        else:
+            sec.text(-L/2-m,ground-concrete-12,'Ancoragem esquemática; duas barras projetadas em cada linha.',fontsize=7.7,color=INK,va='top')
         y0=ground-concrete-m*1.9;qh=m*.55
         sec.plot([-L/2,L/2],[y0,y0],color=INK,lw=.8)
         if a:

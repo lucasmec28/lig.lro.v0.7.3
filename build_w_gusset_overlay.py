@@ -33,7 +33,7 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'data/catalogue_native/w_splice_conventional.png','data/catalogue_native/base_plate_w_analytical.png','data/catalogue_native/base_plate_pinned.png',
          'lro/base_analitica.py','lro/base_analitica_ui.py','lro/base_analitica_motor.js',
          'lro/base_analitica_desenho.py','lro/base_analitica_mc.py','lro/pinned_base_plate_drawing.py',
-         'lro/rotulada_analitica.py','lro/rotulada_analitica_mc.py','lro/rotulada_analitica_ui.py')
+         'lro/rotulada_analitica.py','lro/rotulada_componentes.py','lro/rotulada_analitica_mc.py','lro/rotulada_analitica_ui.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",
             'allowed = item.filename in '+repr(allowed)+' or (len(path.parts)',text)
 required=set(allowed)|{'dg39_top_column_candidate/__init__.py','dg39_top_column_candidate/ui.py','dg39_top_column_candidate/direct4e_route.py'}

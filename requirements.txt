@@ -1,4 +1,4 @@
-# Deployment revision: analytical W pinned base, 2026-12-03. Reload packaged modules together.
+# Deployment revision: analytical W pinned base R02, 2026-12-03. Reload packaged modules together.
 streamlit==1.65.0
 pandas==2.2.3
 matplotlib==3.10.8

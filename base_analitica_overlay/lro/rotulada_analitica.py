@@ -4,6 +4,7 @@ from math import isfinite
 from dataclasses import replace
 
 from .base_plate import ANCHORS, DETAIL, STOCK
+from .rotulada_componentes import CURRENT, LEGACY, dimensions, add_components
 from .models import Check, Issue
 from .base_analitica import w_profiles, fmt
 from .pinned_base_plate import PinnedBasePlate, reactions, validate
@@ -16,13 +17,27 @@ from .base_analitica_desenho import font
 from PIL import Image, ImageDraw
 
 
-DEFAULTS=dict(project="Base W rotulada", profile="W 250 x 44,8", bolt='1"', plate='3/4"', steel="ASTM A36",
+DEFAULTS=dict(detail=CURRENT, project="Base W rotulada", profile="W 250 x 44,8", bolt='1"', plate='3/4"', steel="ASTM A36",
               axial=150., shear=22., path="Arruelas soldadas", fc=30., grout_fc=60., weld=5.,
               block_l=900., block_b=650., block_h=950., hef=300.)
-SCOPE=("Índices parciais. Verificar separadamente a união do pilar à placa, a transferência local "
-       "arruela–placa, a resistência mecânica da porca, os modos de concreto por corte e ruptura lateral, e o bloco de fundação.")
 PATHS=("Arruelas soldadas","Atrito placa–graute")
-STANDARDS="ABNT NBR 8800:2024, versão corrigida 2025, §§6.6.5 e 6.7 e Tabela 18. Cone de tração conforme ACI 318-19 §17.6.2 e AISC Design Guide 1, 3ª ed."
+STANDARDS="ABNT NBR 8800:2024, versão corrigida 2025, §§6.2, 6.5, 6.6.5 e 6.7. ACI 318-19, capítulo 17. AISC Design Guide 1, 3ª ed., §§4.3, 4.5 e exemplo 4.7-3."
+
+
+class AnalyticalPinnedBase(PinnedBasePlate):
+    @property
+    def detail_washer_side(self):
+        return self.anchor_washer_side
+
+
+def conclusion(r):
+    if any(not row.passed for row in r.checks) or any(i.severity in ('interference','noncompliance','model') for i in r.issues):
+        return "Não atende à combinação"
+    if r.geometry['pendencias_tipo2']:
+        return "Conclusão condicionada"
+    if not any(row.demand for row in r.checks if row.id in ('bp_contact','bp_plate_tension','p2_union','bp_shear')):
+        return "Sem solicitação"
+    return "Atende à combinação no domínio da ligação"
 
 
 def calculate(data):
@@ -36,15 +51,17 @@ def calculate(data):
         elif not isinstance(data[key],str):
             raise ValueError("Campo inválido em "+key+".")
     if (data['profile'] not in w_profiles() or data['bolt'] not in ANCHORS or data['plate'] not in STOCK
-            or data['path'] not in PATHS or data['steel'] not in ('ASTM A36','ASTM A572 Gr.50','USI-CIVIL 300','USI-CIVIL 350')):
+            or data['detail'] not in (CURRENT,LEGACY) or data['path'] not in PATHS or data['steel'] not in ('ASTM A36','ASTM A572 Gr.50','USI-CIVIL 300','USI-CIVIL 350')):
         raise ValueError("Perfil, bitola, aço, espessura ou caminho do corte fora do catálogo.")
     t=DETAIL[data['bolt']]
     via_hastes=data['path']==PATHS[0]
-    c=PinnedBasePlate(w_profiles()[data['profile']],project=data['project'],db=ANCHORS[data['bolt']],
-        a1=t['a1'],a2=t['a2'],plate_steel=data['steel'],tp=STOCK[data['plate']],fck=data['fc'],
+    pitch,side,thick=dimensions(data)
+    weldtype='cjp' if data['detail']==CURRENT else 'unspecified'
+    c=AnalyticalPinnedBase(w_profiles()[data['profile']],project=data['project'],db=ANCHORS[data['bolt']],
+        a1=t['a1'],a2=pitch,weld_web_type=weldtype,weld_flange_type=weldtype,plate_steel=data['steel'],tp=STOCK[data['plate']],fck=data['fc'],
         grout_fck=data['grout_fc'],grout_t=t['en'],N=1000*data['axial'],V=1000*data['shear'],
         shear_path='anchors' if via_hastes else 'friction',anchor_shear_model='welded_washer',
-        anchor_washer_t=t['washer_t'],anchor_washer_side=t['washer_side'],hef=data['hef'],
+        anchor_washer_t=thick,anchor_washer_side=side,hef=data['hef'],
         block_xmin=-data['block_l']/2,block_xmax=data['block_l']/2,block_ymin=-data['block_b']/2,
         block_ymax=data['block_b']/2,block_h=data['block_h'],anchor_type='buried_nut')
     if via_hastes:
@@ -70,7 +87,7 @@ def calculate(data):
     rods=anchor_tensions(c,r.geometry)
     active=[rod for rod in rods if rod['tension']>0]
     cone=None
-    if active:
+    if active and c.fck<=10000*.006894757293168361 and c.hef<=635:
         # N concentrado no centro: quatro trações idênticas em malha quadrada.
         bounds=(c.block_xmin,c.block_ymin,c.block_xmax,c.block_ymax)
         groups=[breakout_group([rod],bounds,c.hef,c.fck) for rod in active]
@@ -91,10 +108,11 @@ def calculate(data):
             f"Porca pesada ASTM A563 A, face plana integral em contato. Abr = π(Dface² − Drebaixo²)/4 = "
             f"π({fmt(nut['bearing_face'],3)}² − {fmt(nut['recess'],3)}²)/4 = {fmt(area,2)} mm². "
             f"ϕNp = 0,70 × 8 × {fmt(area,2)} × {fmt(c.fck,1)} = {fmt(rd/1000,3)} kN.",
-            "Área anular conservadora para a porca especificada. Resistência mecânica e engajamento da rosca a conferir."))
+            "Área anular conservadora para a porca especificada. Engajamento integral conforme detalhe especificado."))
     if c.shear_path=='friction' and c.V and not r.geometry['C']:
         r.checks.append(Check('p2_open_friction','Atrito sem compressão de contato',abs(c.V),0.,'N',
             'NBR 8800 §6.7.2','VRd = 0 se C = 0','Sem área comprimida. Resistência ao deslizamento igual a zero.',''))
+    add_components(data,c,r,rods,nut,cone)
     return c,r,cone
 
 
@@ -103,7 +121,8 @@ def governing(r):
     resistance_ids={'bp_contact','bp_plate_contact','bp_plate_tension','bp_anchor_steel','bp_shear',
                     'bp_anchor_shear_native','bp_anchor_shear_interaction','bp_anchor_shear_special',
                     'bp_uw_weld','bp_uw_hole','p2_cone','p2_pullout','p2_open_friction'}
-    physical=[row for row in r.checks if row.id in resistance_ids]
+    physical=[row for row in r.checks if row.id in resistance_ids or (row.id.startswith('p2_')
+              and not row.id.startswith('p2_geom_') and row.id!='p2_nut')]
     return max(physical,key=lambda row:row.ratio) if physical else None
 
 
@@ -118,9 +137,8 @@ def picture(c,r):
     out.paste(img)
     g=ImageDraw.Draw(out);gov=governing(r)
     g.rectangle((38,h,w-38,h+83),fill="#edf3f3")
-    title=("Maior utilização resistente parcial  "+index_text(gov.ratio)+"   ·   "+gov.name
+    title=("Maior utilização resistente  "+index_text(gov.ratio)+"   ·   "+gov.name
            if gov else "Combinação sem verificação resistente solicitada")
     g.text((57,h+9),title,font=font(24,True),fill="#8c382a" if gov and gov.ratio>1 else "#234651")
-    flags=any(not row.passed for row in r.checks) or any(i.severity in ('noncompliance','interference','model') for i in r.issues)
-    g.text((57,h+48),"Conferir ocorrências de geometria ou de enquadramento na memória." if flags else "Conferências de detalhamento na tabela.  ·  Embutimento hef = "+fmt(c.hef,1)+" mm.  ·  Graute = "+fmt(c.grout_t,1)+" mm.",font=font(18),fill="#344c59")
+    g.text((57,h+48),conclusion(r)+"  ·  Embutimento "+fmt(c.hef,1)+" mm  ·  Graute "+fmt(c.grout_t,1)+" mm",font=font(18),fill="#344c59")
     buf=BytesIO();out.save(buf,format="PNG",optimize=True);return buf.getvalue()

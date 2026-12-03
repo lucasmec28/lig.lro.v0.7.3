@@ -2,7 +2,8 @@
 from .base_analitica import fmt
 from .base_analitica_mc import word,pdf
 from .base_plate import DETAIL
-from .rotulada_analitica import governing,index_text,STANDARDS,SCOPE
+from .rotulada_analitica import governing,index_text,STANDARDS,conclusion
+from .rotulada_componentes import SPEC, CURRENT, FOUNDATION
 
 
 def value(v,unit):
@@ -18,6 +19,10 @@ def results(r,short=False):
         for row in checks:
             if row.id.startswith(('bp_uw_leg','bp_uw_length','bp_uw_overlap','bp_uw_shelf','bp_uw_edge','bp_anchor_washer_')):
                 group='Detalhamento governante'
+            elif row.id.startswith('p2_geom_'):
+                group='Dimensões da ancoragem'
+            elif row.id.startswith('p2_') and row.id not in ('p2_open_friction','p2_union','p2_bearing_column'):
+                group='Ancoragem e placa · condição governante'
             else:
                 group=row.id
             if group not in groups or row.ratio>groups[group].ratio:
@@ -40,14 +45,18 @@ def contents(data,c,r,cone,short):
         ('Hastes e corte',f"4 × {data['bolt']} A36 · porca enterrada ASTM A563 A heavy hex · passo {fmt(c.a2,0)} mm · {data['path']}"),
         ('Bloco e embutimento',f"{fmt(data['block_l'],0)} × {fmt(data['block_b'],0)} × {fmt(c.block_h,0)} mm · hef = {fmt(c.hef,1)} mm"),
         ('Concreto e graute',f"fck = {fmt(c.fck,1)} MPa · graute {fmt(c.grout_t,1)} mm, {fmt(c.grout_fck,1)} MPa")]
+    inputs.append(('Detalhe pilar–placa e arruelas',data['detail']+f" · arruelas {fmt(c.anchor_washer_side,1)} × {fmt(c.anchor_washer_side,1)} × {fmt(c.anchor_washer_t,3)} mm"))
     gov=governing(r)
     warnings=[i.text for i in r.issues if i.severity in ('noncompliance','interference','model')]
     first=[('title','Placa de base W rotulada · memória '+('simplificada' if short else 'completa')),
-        ('p',c.project),('table',['Entrada','Valor de projeto'],inputs,[.33,.67]),('image',),
+        ('p',c.project+' · '+conclusion(r)),('table',['Entrada','Valor de projeto'],inputs,[.33,.67]),('image',),
         ('table',['Verificação','Sd','Rd','Un.','Índice'],results(r,short=True),[.46,.16,.16,.09,.13]),
-        ('p',(f"Maior utilização resistente parcial {index_text(gov.ratio)} · {gov.name}. " if gov else 'Combinação sem verificação resistente solicitada. ')+SCOPE)]
+        ('p',(f"Maior utilização resistente {index_text(gov.ratio)} · {gov.name}. " if gov else 'Combinação sem verificação resistente solicitada. ')+conclusion(r)+'.')]
+    first.append(('p',a['ancoragem_aci']))
+    first.extend(('p',reason) for reason in dict.fromkeys(a['pendencias_tipo2']))
+    first.append(('p',FOUNDATION))
     first.extend(('p',text) for text in warnings)
-    if short:first.append(('p','Para as disposições das arruelas, apresenta-se o maior índice entre as dimensões verificadas. A memória completa discrimina cada condição.'))
+    if short:first.append(('p','A tabela apresenta os índices governantes de detalhamento e dos componentes adicionais. A memória completa discrimina cada condição.'))
     if short and any(not row.passed for row in r.checks):
         first.append(('p','Verificações que excedem o limite: '+', '.join(row.name for row in r.checks if not row.passed)+'.'))
     if short:return [first]
@@ -55,10 +64,15 @@ def contents(data,c,r,cone,short):
     detail=[('title','Geometria, equilíbrio e componentes'),('p',STANDARDS),
         ('eq',f"L = d + 4a₁ = {fmt(p.d,1)} + 4 × {fmt(c.a1,1)} = {fmt(c.L,1)} mm"),
         ('eq',f"B = a₂ + 2a₁ = {fmt(c.a2,1)} + 2 × {fmt(c.a1,1)} = {fmt(c.B,1)} mm"),
-        ('p',f"Furos da placa e da arruela = {fmt(t['df'],1)} e {fmt(c.db+1.5,2)} mm. Arruela quadrada {fmt(t['washer_side'],0)} × {fmt(t['washer_side'],0)} × {fmt(t['washer_t'],1)} mm."),
+        ('p',f"Furos da placa e da arruela = {fmt(t['df'],1)} e {fmt(c.db+1.5,2)} mm. Arruela quadrada {fmt(c.anchor_washer_side,1)} × {fmt(c.anchor_washer_side,1)} × {fmt(c.anchor_washer_t,3)} mm."),
         ('p',f"Regime {a['case']}. N positivo comprime. Momento externo nulo. Corte na direção da alma, adotado na face superior. Os quatro chumbadores ocupam as coordenadas (±{fmt(c.a,1)}, ±{fmt(c.a,1)}) mm."),
         ('eq',f"C − ΣTi = {fmt(a['C']/1000,3)} − {fmt(a['T_total']/1000,3)} = {fmt(c.N/1000,3)} kN"),
         ('p',f"Comprimento comprimido = {fmt(a['lc'],2)} mm. Tração por haste = {fmt(a['Ft_max']/1000,3)} kN. Espessura de placa requerida = {fmt(a['t_required'],3)} mm.")]
+    if data['detail']==CURRENT:
+        detail.append(('p',SPEC))
+    if 'arruela_axial' in a:
+        hole,side,thick=a['arruela_axial']
+        detail.append(('p',f"Arruela à tração · DG1 Tab. 4-3. Furo de referência ≤ {fmt(hole,2)} mm, lado ≥ {fmt(side,2)} mm e espessura ≥ {fmt(thick,3)} mm."))
     if c.N>0:
         detail.extend([('eq','m = (L − 0,95d)/2     n = (B − 0,80bf)/2     n₀ = √(d bf)/4'),
                        ('eq','X = [4d bf/(d + bf)²] N/(L B σRd)     λ = mín[1, 2√X/(1 + √(1−X))]'),
@@ -71,8 +85,21 @@ def contents(data,c,r,cone,short):
     if cone:
         detail.extend([('h','Cone em tração'),('eq','Nb = 24 √f′c hcalc^1,5 (lbf, psi e pol.)     ANco = 9 hcalc²'),
                        ('p',f"hef físico = {fmt(c.hef,1)} mm, hcalc = {fmt(cone['hcalc'],1)} mm e borda mínima = {fmt(cone['cmin'],1)} mm. Foram comparadas as hastes isoladas e o grupo quando aplicável.")])
-    else:detail.append(('p','O cone de tração está sem solicitação nesta combinação.'))
+    elif c.N>=0:detail.append(('p','O cone de tração está sem solicitação nesta combinação.'))
+    else:detail.append(('p','Cone fora do domínio declarado de cálculo.'))
     pages=[first,detail]
+    if c.native_anchor_shear and c.V:
+        pages.append([('title','Ancoragem em concreto fissurado · corte'),
+            ('p','As quatro hastes e as duas linhas alternativas equilibram a mesma força V. Para cada caso, o cálculo compara a borda na direção do corte e as duas bordas paralelas, conservando a geometria e os limites reais do bloco.'),
+            ('eq','Vb = mín[7 (le/db)^0,2 √db √f′c ca^1,5; 9 √f′c ca^1,5]'),
+            ('p','Expressão em lbf, pol. e psi. O motor converte 1 pol. = 25,4 mm, 1 psi = 0,0068947573 MPa e 1 lbf = 4,4482216 N. le = mín(hef, 8 db).'),
+            ('eq','AVco = 4,5 ca²     ϕVcb = 0,70 (AVc/AVco) ψec ψed ψh kpar Vb'),
+            ('p','AVc é a área projetada na face, limitada pelas bordas e pela profundidade real. Para carregamento perpendicular kpar = 1. Na construção perpendicular equivalente da borda paralela kpar = 2. O cálculo compara as linhas e apresenta o caso governante.'),
+            ('eq','ϕVcp = 0,70 kcp Ncp     kcp = 1 se hef < 63,5 mm, ou 2 se hef ≥ 63,5 mm'),
+            ('p','Ncp é a resistência nominal do cone do conjunto efetivamente solicitado ao corte. No estado com duas hastes a projeção considera aquela linha.'),
+            ('eq','βN = máx(Nu/ϕNn)     βV = máx(Vu/ϕVn)'),
+            ('p','Se βN e βV excedem 0,20, exige-se βN + βV ≤ 1,20. Os limites individuais βN ≤ 1 e βV ≤ 1 também se aplicam.')])
+
     ash=a.get('anchor_shear')
     if ash and c.washer_clearance>=0:
         rod=ash['rods'][0]
