@@ -6,14 +6,16 @@
 <header><h1>Placa de base W com duas chapas laterais</h1><p>Contato biaxial, forças nas hastes e flexão na raiz das abas externas. Resultados parciais de dimensionamento.</p></header>
 <section><h2>Combinação na face inferior da placa</h2><p class="note">N positivo comprime. Mx* positivo comprime o lado +y e My* positivo comprime o lado +x. Informe os esforços já transportados ao centro da placa, com x paralelo às mesas. Mz positivo é anti-horário visto de cima.</p><div id="loads" class="inputs"></div></section>
 <details open><summary>Geometria e materiais</summary><div id="geom" class="inputs"></div><p class="note">Pilar centrado e hastes idênticas. Selecione a direção das duas fileiras. Os centros extremos ficam em x = ±ax e y = ±ay. As chapas laterais chegam às duas bordas em y. A altura informada é a seção útil na face da mesa.</p></details>
-<details open><summary>Apoio e transferência de cortante</summary><div id="supports" class="inputs"></div><div id="nuts" class="inputs" hidden></div><p class="note" id="supportText"></p><p class="note">Corte integral pela rosca das hastes em contato inicial, com igual rigidez horizontal nos dois eixos e sem atrito. O índice de aço considera tração e cisalhamento. Furo real, flexão da haste, esmagamento e ancoragem são verificações adicionais.</p></details>
+<details open><summary>Apoio e transferência de cortante</summary><div id="supports" class="inputs"></div><p class="note">Após a cura, a compressão passa pelo graute sob a área líquida da placa que permanece em contato. As porcas inferiores servem ao nivelamento. A distribuição por haste pressupõe o detalhe horizontal selecionado, sem contribuição de atrito.</p><p class="note" id="shearNote"></p></details>
+<details open><summary>Ancoragem no concreto</summary><div id="concrete" class="inputs"></div><p class="note">Distâncias horizontais do centro da placa até as quatro faces livres do concreto estrutural. Meça o embutimento efetivo a partir do topo do concreto até a superfície resistente da ancoragem. Exclua o graute. Para cabeça ou porca, a superfície de referência é a face de apoio no concreto. Para gancho, informe hef conforme o detalhe de ancoragem. Os valores iniciais de geometria e material são ilustrativos.</p></details>
 <details><summary>Conferências adicionais por combinação</summary><div id="localmode" class="inputs"></div><div id="localdata" class="inputs" hidden></div><p class="note">Informe valores de projeto. O braço da haste vai da aplicação do corte à restrição lateral efetiva e deve incluir a condição de montagem ou levantamento. O limite de pressão é o valor de cálculo aplicável ao apoio e à combinação.</p></details>
 <div role="alert" id="error" class="error" hidden></div><div id="results" aria-live="polite">
 <section><h2>Resultados da combinação</h2><div id="tiles" class="tiles"></div><div class="wide"><div><canvas width="500" height="460" id="plan" aria-label="Planta da placa, área comprimida, linhas das chapas e hastes identificadas"></canvas><p class="note">Azul-esverdeado indica graute comprimido. O traço escuro marca as linhas resistentes e os círculos numerados, as hastes. Planta esquemática.</p></div><div><h3>Chumbadores</h3><div class="table" id="rodtable"></div><p class="note" id="steel"></p></div></div></section>
 <section><h2>Raiz das chapas laterais</h2><div class="table" id="wingtable"></div><p class="note">Flexão elástica no plano da chapa, na raiz de cada aba externa. A repartição por faixas supõe duas linhas simples de apoio. O sinal de M usa o braço local medido para fora a partir da mesa.</p></section>
-<section id="localresults" hidden><h2>Pressão de apoio e flexão da haste</h2><p id="presscheck"></p><div class="table" id="localtable"></div><p class="note">Verificação elástica suplementar na seção de raiz da rosca. Combina os máximos de tensão normal e cisalhante para formar uma envoltória. Para a normal usa a maior magnitude entre tração superior e compressão inferior. O braço é o informado para a combinação. A parede do furo e a estabilidade da haste comprimida exigem verificações próprias.</p></section>
-<details open><summary>Equilíbrio e alcance</summary><p id="equil"></p><p>O painel entre as mesas, a flexão transversal da placa, a alavanca, a estabilidade das laterais, as soldas, o W receptor, a ancoragem no concreto e a rigidez de engaste em serviço ainda exigem dimensionamento. A pressão mostrada é uma solicitação. Os índices exibidos são por componente.</p></details></div>
-<button id="reset" type="button">Restaurar exemplo do §17</button></main>
+<section><h2>Cone de concreto em tração</h2><p id="coneStatus"></p><div class="table" id="coneTable"></div><p class="note">ACI 318-19(22), §17.6.2 e AISC DG1. Concreto normal fissurado, ϕ = 0,70, sem crédito de armadura. Solicitação a partir da placa globalmente rígida, antes da possível amplificação por alavanca. A ruptura de borda ao corte, pryout, arrancamento local, ruptura lateral, fendilhamento e interação tração–corte no concreto são modos distintos. Conferir também espaçamentos, cobrimentos e instalação conforme §17.9.</p></section>
+<section id="localresults" hidden><h2>Pressão de apoio e flexão da haste</h2><p id="presscheck"></p><div class="table" id="localtable"></div><p class="note">Verificação elástica suplementar na seção de raiz da rosca. Combina os máximos de tensão normal e cisalhante para formar uma envoltória. A tensão normal inclui tração da haste e flexão no braço informado. O braço é o informado para a combinação. A parede do furo, a arruela e sua eventual solda exigem verificações próprias.</p></section>
+<details open><summary>Equilíbrio e alcance</summary><p id="equil"></p><p>O painel entre as mesas, a flexão transversal da placa, a alavanca, a estabilidade das laterais, as soldas, o W receptor, os demais modos de ancoragem e a transferência efetiva do cortante ainda exigem dimensionamento. A análise corresponde à fase definitiva após a cura do graute. Os índices exibidos são por componente.</p></details></div>
+<button id="reset" type="button">Restaurar exemplo ilustrativo</button></main>
 <script id="motor">
 "use strict";
 // mm, N e MPa no motor. O contato equivale a uma fundação normal unilateral.
@@ -74,6 +76,8 @@ const BaseAnalitica = (() => {
     const dx=2*p.ax/(p.layout===0?1:p.n/2-1),dy=2*p.ay/(p.layout===0?p.n/2-1:1);
     if(p.local && (!(p.qRd>0)||!(p.core>0 && p.core<p.db)||!(p.arm>0)||!(p.fyb>0 && p.fyb<=p.fub)))
       throw Error("Informe qRd e braço positivos, diâmetro de raiz inferior ao nominal e fy da haste compatível com fu.");
+    if(p.hole && (!(p.hole>p.db)||p.hole*1.001>=Math.min(dx,dy,p.B-2*p.ax,p.L-2*p.ay)))
+      throw Error("Confira o diâmetro do furo alargado, suas distâncias às bordas e o espaçamento.");
     if(dx<=p.db||dy<=p.db||2*p.ax+p.db>=p.B||2*p.ay+p.db>=p.L)throw Error("Hastes sobrepostas ou sem espaço para a seção bruta junto à borda.");
     if(p.mode!==0 && (!(p.kn>0)||!(p.pad>=p.db)||p.pad>=dx||p.pad>=dy||2*p.ax+p.pad>=p.B||2*p.ay+p.pad>=p.L))
       throw Error("Confira a rigidez e o lado da área excluída por porca. As áreas devem caber na placa, conter a haste e ser distintas.");
@@ -87,7 +91,16 @@ const BaseAnalitica = (() => {
       const f=-1+2*j/(p.n/2-1);
       anchors.push(p.layout===0?[sign*p.ax,f*p.ay]:[f*p.ax,sign*p.ay]);
     }
-    const boundary=rect(-B/2,B/2,-L/2,L/2), footprints=p.mode===0?[]:anchors.map(([x,y])=>rect(x-p.pad/2,x+p.pad/2,y-p.pad/2,y+p.pad/2));
+    const boundary=rect(-B/2,B/2,-L/2,L/2);
+    let footprints=[];
+    if(p.mode!==0)footprints=anchors.map(([x,y])=>rect(x-p.pad/2,x+p.pad/2,y-p.pad/2,y+p.pad/2));
+    else if(p.hole){
+      // Equal-area regular polygon for the round opening; no surface mesh.
+      const n=64,r=(p.hole/2)*Math.sqrt(2*Math.PI/(n*Math.sin(2*Math.PI/n)));
+      footprints=anchors.map(([x,y])=>Array.from({length:n},(_,i)=>{
+        const theta=2*Math.PI*i/n;return [x+r*Math.cos(theta),y+r*Math.sin(theta)];
+      }));
+    }
     const F=[p.N*1000,p.Mx*2e6/L,p.My*2e6/B],withGrout=p.mode!==2;
     function state(d){
       const plane=(x,y)=>dot(basis(x,y),d);
@@ -122,7 +135,8 @@ const BaseAnalitica = (() => {
     for(const [i,g] of all.entries())integrate(g,(x,y,da)=>{
       const a=(i===0?1:-1)*da;area+=a;Cg+=a*pressure(x,y);
     });
-    const Ag=withGrout?B*L-footprints.length*p.pad*p.pad:0;
+    const excluded=p.mode===0?footprints.length*Math.PI*(p.hole||0)**2/4:footprints.length*p.pad*p.pad;
+    const Ag=withGrout?B*L-excluded:0;
     const qmax=withGrout?Math.max(0,...boundary.map(v=>pressure(...v))):0;
     // For zero vertical actions the entire plane is tangent with zero pressure.
     if(qmax===0)area=0;
@@ -162,7 +176,72 @@ const BaseAnalitica = (() => {
     return {rods,wings,local,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
       residual:[st.residual[0]/1000,st.residual[1]*L/2e6,st.residual[2]*B/2e6],d};
   }
-  return {calculate,sample};
+    // Área da união de projeções retangulares, já cortadas pelas faces do pedestal.
+  function unionArea(boxes){
+    const xs=[...new Set(boxes.flatMap(b=>[b[0],b[1]]))].sort((a,b)=>a-b);
+    let area=0;
+    for(let i=1;i<xs.length;i++){
+      const band=boxes.filter(b=>b[0]<xs[i] && b[1]>xs[i-1]).sort((a,b)=>a[2]-b[2]);
+      let end=-Infinity,length=0;
+      for(const b of band){
+        length+=Math.max(0,b[3]-Math.max(end,b[2]));
+        end=Math.max(end,b[3]);
+      }
+      area+=(xs[i]-xs[i-1])*length;
+    }
+    return area;
+  }
+  function breakout(rods,c){
+    const {hef,fc,depth,left,right,back,front}=c;
+    for(const v of [hef,fc,depth,left,right,back,front])if(!Number.isFinite(v)||v<=0)
+      throw Error("Informe embutimento, resistência, altura e quatro distâncias às faces positivas.");
+    if(hef>=depth)throw Error("A face de apoio da ancoragem deve ficar dentro do bloco.");
+    if(fc>10000*0.006894757293168)throw Error("A resistência informada supera o limite de 10.000 psi deste modelo para chumbadores concretados.");
+    for(const a of rods)if(a.x<=-left || a.x>=right || a.y<=-back || a.y>=front)
+      throw Error("Há uma haste fora do contorno de concreto informado.");
+    if(rods.some(a=>![a.x,a.y,a.T].every(Number.isFinite)||a.T<0))throw Error("Tração ou coordenada inválida no grupo de hastes.");
+    const active=rods.map((a,i)=>({...a,id:i+1})).filter(a=>a.T>0);
+    if(!active.length)return {groups:[],worst:null};
+    const remaining=new Set(active),groups=[];
+    while(remaining.size){
+      const first=remaining.values().next().value, group=[first];remaining.delete(first);
+      for(let i=0;i<group.length;i++)for(const b of remaining){
+        if(Math.hypot(group[i].x-b.x,group[i].y-b.y)<3*hef){group.push(b);remaining.delete(b);}
+      }
+      groups.push(group);
+    }
+    function capacity(group){
+      const xs=group.map(a=>a.x),ys=group.map(a=>a.y),n=group.length;
+      const edge=[left+Math.min(...xs),right-Math.max(...xs),back+Math.min(...ys),front-Math.max(...ys)];
+      const near=edge.filter(d=>d<1.5*hef);
+      // Maximum adjacent spacing in the actual orthogonal anchor rows.
+      let spacing=0;
+      for(const [axis,along] of [["x","y"],["y","x"]]){
+        for(const line of new Set(group.map(a=>a[axis]))){
+          const vals=group.filter(a=>a[axis]===line).map(a=>a[along]).sort((a,b)=>a-b);
+          for(let j=1;j<vals.length;j++)spacing=Math.max(spacing,vals[j]-vals[j-1]);
+        }
+      }
+      const h=near.length>=3?Math.min(hef,Math.max(Math.max(...near)/1.5,spacing/3)):hef;
+      const reach=1.5*h,A0=9*h*h,boxes=group.map(({x,y})=>[
+        Math.max(-left,x-reach),Math.min(right,x+reach),Math.max(-back,y-reach),Math.min(front,y+reach)]);
+      const A=Math.min(n*A0,unionArea(boxes)),load=group.reduce((s,a)=>s+a.T,0);
+      const ecc=axis=>Math.abs(group.reduce((s,a)=>s+a[axis]*(a.T/load-1/n),0));
+      const ex=ecc("x"),ey=ecc("y"),psiEcc=1/((1+ex/reach)*(1+ey/reach));
+      const psiEdge=Math.min(1,0.7+0.3*Math.min(...edge)/reach);
+      // DG1 uses US customary coefficients. Convert only at the module boundary.
+      const hIn=h/25.4,psi=fc/0.006894757293168;
+      let nbLbf=24*Math.sqrt(psi)*hIn**1.5;
+      if(c.headed && hIn>=11 && hIn<=25)nbLbf=Math.max(nbLbf,16*Math.sqrt(psi)*hIn**(5/3));
+      const rd=0.70*nbLbf*0.0044482216152605*A/A0*psiEcc*psiEdge;
+      return {ids:group.map(a=>a.id).sort((a,b)=>a-b),h,A,A0,ex,ey,psiEcc,psiEdge,rd,load,index:load/rd};
+    }
+    const checks=groups.map(capacity);
+    // Also check individual anchor demands at a nearby free edge.
+    for(const g of groups)if(g.length>1)for(const a of g)checks.push(capacity([a]));
+    return {groups:checks,worst:checks.reduce((a,b)=>a.index>=b.index?a:b)};
+  }
+  return {calculate,sample,breakout};
 })();
 </script>
 <script>
@@ -175,20 +254,23 @@ const controls=[
   ["geom","layout","Orientação das fileiras",[[0,"x = ±ax"],[1,"y = ±ay"]]],["geom","n","Nº de hastes",[[4,"4"],[6,"6"],[8,"8"]]],["geom","ax","Afastamento ax (mm)"],["geom","ay","Afastamento ay (mm)"],
   ["geom","db","Diâmetro nominal (pol.)",[[12.7,'1/2″'],[15.875,'5/8″'],[19.05,'3/4″'],[22.225,'7/8″'],[25.4,'1″'],[28.575,'1 1/8″'],[31.75,'1 1/4″'],[38.1,'1 1/2″']]],
   ["geom","fub","fu da haste (MPa)"],["geom","ga2","γa2 da haste"],
-  ["supports","mode","Condição vertical",[[0,"Graute em área bruta · exemplo"],[1,"Graute e porcas em contato"],[2,"Montagem sobre porcas"]]],
+  ["supports","hole","Furo real da placa (mm)"],["supports","shear","Detalhe de transferência de corte",[[0,"A definir"],[1,"Arruela com furo padrão soldada à placa"],[2,"Contato direto idealizado · estudo"]]],
   ["supports","kc","Rigidez do apoio kc (N/mm³)"],["supports","ki","Rigidez à tração ki (N/mm)"],
-  ["nuts","kn","Rigidez à compressão por porca (N/mm)"],["nuts","pad","Lado da projeção equivalente (mm)"],
+  ["concrete","end","Extremidade concretada",[[0,"Selecione o detalhe"],[1,"Cabeça ou porca embutida"],[2,"Porca com chapa de ancoragem"],[3,"Gancho J ou L"]]],
+  ["concrete","hef","Embutimento efetivo hef (mm)"],["concrete","fc","Resistência cilíndrica f′c (MPa)"],["concrete","depth","Altura do bloco (mm)"],
+  ["concrete","left","Face −x (mm)"],["concrete","right","Face +x (mm)"],["concrete","back","Face −y (mm)"],["concrete","front","Face +y (mm)"],
   ["localmode","local","Dados do detalhe",[[0,"Omitir conferências adicionais"],[1,"Informar para a combinação"]]],
   ["localdata","qRd","Pressão resistente qRd (MPa)"],["localdata","core","Raiz da rosca dr (mm)"],
   ["localdata","arm","Braço de flexão lv (mm)"],["localdata","fyb","fy da haste (MPa)"]
 ];
+const formDefaults={...BaseAnalitica.sample,hole:32,shear:2,end:0,hef:250,fc:30,depth:650,left:400,right:400,back:450,front:450};
 const fmt=(n,d=3)=>n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 for(const [group,key,label,choices] of controls){
   const field=document.createElement("label"),input=document.createElement(choices?"select":"input");
   field.textContent=label;input.id="in-"+key;
   if(choices){for(const [value,title] of choices)input.add(new Option(title,String(value)));}
   else{input.type="number";input.step="any";}
-  input.value=group==="localdata"?"":BaseAnalitica.sample[key];
+  input.value=group==="localdata"?"":formDefaults[key];
   field.append(input);el(group).append(field);input.addEventListener("input",update);
 }
 function tab(headers,rows){
@@ -227,40 +309,53 @@ function update(){
   for(const [,key] of controls){const raw=el("in-"+key).value;p[key]=raw.trim()===""?NaN:Number(raw);}
   el("localdata").hidden=p.local===0;
   if(!p.local)for(const k of ["qRd","core","arm","fyb"])p[k]=0;
-  el("in-qRd").disabled=p.mode===2;
-  if(p.local && p.mode===2)p.qRd=1; // no pressure resistance check before grouting
-  el("nuts").hidden=p.mode===0;
-  if(p.mode===0){p.kn=0;p.pad=0;}
-  el("in-kc").disabled=p.mode===2;
-  if(p.mode===2)p.kc=1; // unused when grout is absent
-  el("supportText").textContent=[
-    "Condição publicada no §17. A área bruta inclui os furos. As porcas inferiores não recebem reação neste exemplo.",
-    "Porca e graute tocam inicialmente a placa. Cada porca recebe compressão como mola pontual. Sua projeção quadrada equivalente, que inclui o furo, é descontada do graute. Calibre as rigidezes e a projeção para o detalhe real.",
-    "Antes da cura, toda a reação vertical de compressão passa pelas porcas inferiores. A altura livre de haste e a transferência lateral na montagem exigem verificação própria."
-  ][p.mode];
+  p.mode=0;p.pad=0;p.kn=0;
+  const hasShear=p.Vx!==0 || p.Vy!==0 || p.Mz!==0;
+  const showShear=!hasShear || p.shear!==0;
+  el("shearNote").textContent=[
+    "Preencha o detalhe horizontal para exibir as solicitações de cisalhamento e a interação das hastes.",
+    "Distribuição elástica entre hastes de igual rigidez, condicionada ao ajuste simultâneo e ao dimensionamento das arruelas e de suas soldas.",
+    "Hipótese de contato simultâneo de todas as hastes, com folga efetiva nula no cálculo. No furo alargado com arruela solta, o primeiro contato depende da montagem. Os índices desta opção são condicionais."
+  ][p.shear];
+  const c={};
+  for(const [group,key] of controls)if(group==="concrete"){c[key]=p[key];delete p[key];}
   try{
+    if(Math.max(p.B/2-c.left,p.B/2-c.right,p.L/2-c.back,p.L/2-c.front)>0)
+      throw Error("A placa avança além do concreto informado. O contato global atual exige apoio sob o contorno da placa.");
+    if(!(p.hole>p.db))throw Error("O diâmetro do furo alargado deve superar o diâmetro da haste.");
     const r=BaseAnalitica.calculate(p);el("error").hidden=true;el("results").hidden=false;
     const tiles=[
       ["Área de graute comprimida",r.pct===null?"Sem graute":fmt(r.pct,2)+" %"],
       ["Pressão máxima",fmt(r.qmax)+" MPa"],["Tração máxima",fmt(Math.max(...r.rods.map(a=>a.T)))+" kN"],
-      ["Interação máxima da haste",fmt(r.Imax)],["Flexão máxima na raiz",fmt(r.Iroot)]
+      ["Interação máxima da haste",showShear?fmt(r.Imax):"Detalhe pendente"],["Flexão máxima na raiz",fmt(r.Iroot)]
     ];
     el("tiles").replaceChildren(...tiles.map(([name,value])=>{const box=document.createElement("div"),b=document.createElement("b");box.className="tile";b.textContent=value;box.append(name,b);return box;}));
-    el("rodtable").replaceChildren(tab(["Haste","x (mm)","y (mm)","T (kN)","C porca (kN)","Vx (kN)","Vy (kN)","V (kN)","I aço"],
-      r.rods.map((a,i)=>[String(i+1),fmt(a.x,1),fmt(a.y,1),fmt(a.T),fmt(a.C),fmt(a.vx),fmt(a.vy),fmt(a.V),fmt(a.I)])));
+    el("rodtable").replaceChildren(tab(["Haste","x (mm)","y (mm)","T (kN)","Vx (kN)","Vy (kN)","V (kN)","I aço"],
+      r.rods.map((a,i)=>[String(i+1),fmt(a.x,1),fmt(a.y,1),fmt(a.T),...[a.vx,a.vy,a.V,a.I].map(v=>showShear?fmt(v):"—")])));
     el("steel").textContent="TRd = "+fmt(r.TRd,2)+" kN. VRd = "+fmt(r.VRd,2)+" kN. I aço = (T/TRd)² + (V/VRd)². Limite por haste igual a 1,000.";
     el("wingtable").replaceChildren(tab(["Aba","Linha x (mm)","V (kN)","M (kN·m)","|σ| na raiz (MPa)","|σ| / (fy/γa1)"],
       r.wings.map(w=>[w.side>0?"+y":"−y",fmt(w.line,1),fmt(w.V),fmt(w.M),fmt(w.sigma,1),fmt(w.I)])));
-    el("equil").textContent="Reação do graute "+fmt(r.Cg)+" kN. Soma das compressões nas porcas "+fmt(r.rods.reduce((s,a)=>s+a.C,0))+" kN. Soma das trações "+fmt(r.rods.reduce((s,a)=>s+a.T,0))+" kN. Resíduos da força axial e dos dois momentos (ação menos reação): "+r.residual.map(v=>v.toExponential(2)).join(" / ")+" (kN / kN·m / kN·m).";
+    el("equil").textContent="Reação do graute "+fmt(r.Cg)+" kN. Soma das trações "+fmt(r.rods.reduce((s,a)=>s+a.T,0))+" kN. Resíduos da força axial e dos dois momentos (ação menos reação): "+r.residual.map(v=>v.toExponential(2)).join(" / ")+" (kN / kN·m / kN·m).";
+    const box=el("coneTable");box.replaceChildren();
+    try{
+      if(!c.end)throw Error("Selecione a extremidade concretada para verificar o cone.");
+      const result=BaseAnalitica.breakout(r.rods,{...c,headed:c.end===1});
+      const worst=result.worst;
+      el("coneStatus").textContent=worst?
+        "Maior índice do cone = "+fmt(worst.index)+". Haste(s) "+worst.ids.join(", ")+". Tração = "+fmt(worst.load,2)+" kN. Resistência de cálculo = "+fmt(worst.rd,2)+" kN. "+(worst.index>1?"Solicitação superior à resistência.":"Solicitação dentro da resistência calculada para o cone."):
+        "Nenhuma haste tracionada nesta combinação. Solicitação de cone em tração igual a zero.";
+      if(worst)box.append(tab(["Hastes","h usado (mm)","ANc (mm²)","ψec","ψed","Tração (kN)","ϕNcb (kN)","Índice"],result.groups.map(g=>[
+        g.ids.join(", "),fmt(g.h,1),fmt(g.A,0),fmt(g.psiEcc),fmt(g.psiEdge),fmt(g.load,2),fmt(g.rd,2),fmt(g.index)])));
+    }catch(err){el("coneStatus").textContent=err.message;}
     el("localresults").hidden=!r.local;
     if(r.local){
       el("presscheck").textContent=r.local.pressureIndex===null?"Montagem sem reação de graute.":"Pressão de apoio qmax / qRd = "+fmt(r.qmax)+" / "+fmt(p.qRd)+" = "+fmt(r.local.pressureIndex)+".";
       el("localtable").replaceChildren(tab(["Haste","M na haste (kN·m)","σ equivalente (MPa)","Índice elástico"],
-        r.local.sections.map((sec,i)=>[String(i+1),fmt(sec.moment),fmt(sec.stress,1),fmt(sec.index)])));
+        r.local.sections.map((sec,i)=>[String(i+1),showShear?fmt(sec.moment):"—",showShear?fmt(sec.stress,1):"—",showShear?fmt(sec.index):"—"])));
     }
     plan(p,r);
   }catch(err){el("error").textContent=err.message;el("error").hidden=false;el("results").hidden=true;}
 }
-el("reset").addEventListener("click",()=>{for(const [group,key] of controls)el("in-"+key).value=group==="localdata"?"":BaseAnalitica.sample[key];update();});
+el("reset").addEventListener("click",()=>{for(const [group,key] of controls)el("in-"+key).value=group==="localdata"?"":formDefaults[key];update();});
 update();
 </script></body></html>

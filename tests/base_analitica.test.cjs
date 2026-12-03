@@ -102,3 +102,41 @@ test("integração independente de pressão e braços em malha de pontos para o 
     near(force,p.N,.004);near(mx,p.Mx,.003);near(my,p.My,.003);
   }
 });
+
+const pedestal={hef:250,fc:30,depth:650,left:400,right:400,back:450,front:450,headed:true};
+const inch=25.4,kip=4.4482216152605,psi=.006894757293168;
+test("DG1 4.7-9: grupo de duas hastes tracionadas; 47 kip / aproximadamente 51,7 kip",()=>{
+  const c={hef:12*inch,depth:30*inch,fc:4000*psi,left:1000,right:1000,back:1000,front:1000,headed:true};
+  const a=[{x:-3*inch,y:0,T:23.5*kip},{x:3*inch,y:0,T:23.5*kip},{x:0,y:200,T:0}];
+  const g=api.breakout(a,c).worst;
+  near(g.A/inch**2,1512);near(g.A0/inch**2,1296);near(g.psiEcc,1);near(g.psiEdge,1);
+  near(g.load/kip,47);near(g.rd/kip,51.7,.30);near(g.index,47/51.979275,1e-6);
+});
+test("ACI figura R17.6.2.1.2: três bordas, profundidade equivalente 4 in e projeção 200 in²",()=>{
+  const c={hef:5.5*inch,fc:30,depth:300,left:5*inch,right:30*inch,front:6*inch,back:4*inch,headed:true};
+  const g=api.breakout([{x:0,y:0,T:10},{x:9*inch,y:0,T:10}],c).groups[0];
+  near(g.h/inch,4);near(g.A/inch**2,200);
+});
+test("cone de haste isolada com duas bordas e sem armadura",()=>{
+  const c={...pedestal,hef:150,left:100,front:150,right:900,back:900};
+  const g=api.breakout([{x:0,y:0,T:40}],c).worst;
+  near(g.A,(100+225)*(150+225));near(g.A0,450**2);near(g.psiEdge,.7+.3*100/225);
+  near(g.rd,.70*24*Math.sqrt(30/psi)*(150/inch)**1.5*kip/1000*g.A/g.A0*g.psiEdge);
+});
+test("excentricidades ortogonais, grupos independentes e combinação sem tração",()=>{
+  const c={...pedestal,left:1500,right:1500,front:1500,back:1500,hef:100};
+  const rods=[{x:0,y:0,T:10},{x:90,y:0,T:20},{x:0,y:90,T:70},{x:800,y:0,T:3}];
+  const r=api.breakout(rods,c);
+  near(r.groups[0].ex,12);near(r.groups[0].ey,33);near(r.groups[0].psiEcc,1/(1+12/150)/(1+33/150));
+  assert.ok(r.groups.some(g=>g.ids.length===1&&g.ids[0]===4));
+  assert.equal(api.breakout([{x:0,y:0,T:0}],c).worst,null);
+});
+test("embutimento incompatível, ausência de resistência e haste além da borda",()=>{
+  for(const c of [{...pedestal,hef:650},{...pedestal,fc:0},{...pedestal,fc:75},{...pedestal,left:100}])
+    assert.throws(()=>api.breakout([{x:-101,y:0,T:45}],c));
+});
+test("placa sobre graute com furos alargados; contato líquido e nenhuma compressão pelas porcas",()=>{
+  const r=calc({hole:32,N:450,Mx:0,My:0});
+  near(r.Ag,320*480-6*Math.PI*16**2);near(r.area,r.Ag,1e-6);near(r.qmax,450000/r.Ag);near(r.Cg,450);
+  near(r.rods.reduce((sum,a)=>sum+a.C,0),0);assert.throws(()=>calc({hole:15}));assert.throws(()=>calc({hole:81}));
+});
