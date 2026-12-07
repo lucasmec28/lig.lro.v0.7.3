@@ -27,6 +27,12 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest):
         raise ValueError('O arquivo de código não corresponde a esta versão do app.py.')
     if sha256(addon_bytes).hexdigest() != addon_digest:
         raise ValueError('Extensão DG39 não corresponde a esta revisão.')
+    # O Streamlit pode limpar o cache enquanto os módulos Python continuam vivos.
+    loaded = getattr(sys.modules.get('lro'), '_lro_loaded_bundle', None)
+    if loaded is not None and loaded[:2] == (digest, addon_digest):
+        _, _, root, holder = loaded
+        if root.is_dir():
+            return root, holder
     holder = TemporaryDirectory(prefix='lro973coverplate_')
     root = Path(holder.name)
     try:
@@ -105,6 +111,9 @@ def main():
                 st.stop()
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
+    import lro
+    # Mantém a extração válida durante a vida dos módulos desta revisão.
+    lro._lro_loaded_bundle = (BUNDLE_SHA256, ADDON_SHA256, root, holder)
     runpy.run_path(str(root / 'app.py'), run_name='__main__')
 
 
