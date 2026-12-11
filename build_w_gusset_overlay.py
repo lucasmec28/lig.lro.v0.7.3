@@ -19,6 +19,11 @@ with ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=9) as z:
 temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
+# Mantém o checkout e o ZIP portátil vinculados aos mesmos fontes da base biaxial.
+for name in ('lro/base_biaxial_componentes.py', 'lro/base_biaxial_ui.py'):
+    fingerprint = sha256(entries[name]).hexdigest()
+    text = re.sub(r"('" + re.escape(name) + r"': ')[0-9a-f]{64}'",
+                  lambda match: match.group(1) + fingerprint + "'", text)
 allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogue_native.json',
          'data/catalogue_native/w_brace_gusset.png','data/catalogue_native/end_plate_pinned.png','data/catalogue_native/end_plate_moment.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
          'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py',

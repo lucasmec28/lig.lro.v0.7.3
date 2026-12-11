@@ -155,3 +155,36 @@ def test_actual_form_shear_paths_and_validation(package):
     app.selectbox(key="bb_path").select("Atrito ou chave verificados separadamente").run()
     assert not app.error and not app.exception
     assert not any("pryout" in w.value.lower() for w in app.warning)
+
+
+def test_checkout_portable_and_integrity(package, tmp_path):
+    import runpy
+    import shutil
+    import subprocess
+    import sys
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    root = Path(__file__).resolve().parents[1]
+    _, _, _, _ = package
+    import lro
+    runtime = Path(lro.__file__).resolve().parents[1]
+    portable = tmp_path / "portable"
+    portable.mkdir()
+    for name in ("app.py","build_w_gusset_overlay.py","dg39_candidate.zip"):
+        shutil.copy(root/name, portable/name)
+    # O construtor usa as demais extensões já disponíveis no ZIP.
+    shutil.copytree(root/"base_analitica_overlay", portable/"base_analitica_overlay")
+    subprocess.run([sys.executable,str(portable/"build_w_gusset_overlay.py")],check=True)
+    loader = runpy.run_path(str(portable/"app.py"))
+    assert sha256((portable/"dg39_candidate.zip").read_bytes()).hexdigest() == loader["ADDON_SHA256"]
+    with ZipFile(portable/"dg39_candidate.zip") as z:
+        for name in z.namelist():
+            assert (runtime/name).read_bytes() == z.read(name), name
+    with pytest.raises(ValueError,match="ausente"):
+        loader["install_biaxial"](tmp_path, tmp_path, loader["BIAXIAL_FILES"])
+    name, fingerprint = next(iter(loader["BIAXIAL_FILES"].items()))
+    source = portable/"base_analitica_overlay"/name
+    source.write_text("fonte alterado")
+    with pytest.raises(ValueError,match="incompatível"):
+        loader["install_biaxial"](tmp_path, portable, {name:fingerprint})
