@@ -96,3 +96,25 @@ def test_special_routes_remain_accessible_and_menu_returns_home(route):
     if 'DG39' in route:
         app.selectbox(key='connection_family').select(route).run()
         assert app.text_input(key='dg39_N').value == '321'
+
+
+
+def test_clearing_resource_cache_reopens_same_revision_and_keeps_origin_guard(monkeypatch):
+    import sys
+    from types import ModuleType
+    import streamlit as st
+
+    app = launch()
+    first_root = Path(sys.modules["lro"].__file__).resolve().parent
+    st.cache_resource.clear()
+    app.run()
+    assert not app.error and not app.exception
+    assert_home(app)
+    assert Path(sys.modules["lro"].__file__).resolve().parent == first_root
+    assert first_root.is_dir()
+
+    foreign = ModuleType("lro.test_revision_anterior")
+    foreign.__file__ = str(ROOT / "revisao_anterior" / "lro" / "teste.py")
+    monkeypatch.setitem(sys.modules, foreign.__name__, foreign)
+    app.run()
+    assert any("versão anterior" in error.value for error in app.error)

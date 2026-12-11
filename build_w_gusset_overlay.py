@@ -19,6 +19,11 @@ with ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=9) as z:
 temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
+# Mantém o checkout e o ZIP portátil vinculados aos mesmos fontes da base biaxial.
+for name in ('lro/base_biaxial_componentes.py', 'lro/base_biaxial_ui.py'):
+    fingerprint = sha256(entries[name]).hexdigest()
+    text = re.sub(r"('" + re.escape(name) + r"': ')[0-9a-f]{64}'",
+                  lambda match: match.group(1) + fingerprint + "'", text)
 allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogue_native.json',
          'data/catalogue_native/w_brace_gusset.png','data/catalogue_native/end_plate_pinned.png','data/catalogue_native/end_plate_moment.png','lro/w_brace_gusset.py','lro/w_brace_gusset_ui.py',
          'lro/w_brace_gusset_drawing.py','lro/w_brace_gusset_report.py',
@@ -31,7 +36,7 @@ allowed=('app.py','lro/catalogue_ui.py','lro/guided_selection.py','data/catalogu
          'lro/w_splice.py','lro/w_splice_bolts.py','lro/w_splice_slip.py','lro/w_splice_nmv.py','lro/w_splice_nmv_ui.py','lro/w_splice_nmv_drawing.py','lro/w_splice_nmv_report.py',
          'lro/w_splice_biaxial.py','lro/w_splice_biaxial_checks.py','lro/w_splice_biaxial_drawing.py','lro/w_splice_biaxial_report.py','lro/w_splice_biaxial_ui.py','lro/w_splice_distribution.py',
          'data/catalogue_native/w_splice_conventional.png','data/catalogue_native/base_plate_w_analytical.png','data/catalogue_native/base_plate_pinned.png',
-         'lro/base_analitica.py','lro/base_analitica_ui.py','lro/base_analitica_motor.js',
+         'data/catalogue_native/base_w_biaxial.png','lro/base_biaxial.py','lro/base_biaxial_ui.py','lro/base_biaxial_componentes.py','lro/base_analitica.py','lro/base_analitica_ui.py','lro/base_analitica_motor.js',
          'lro/base_analitica_desenho.py','lro/base_analitica_mc.py','lro/pinned_base_plate_drawing.py',
          'lro/rotulada_analitica.py','lro/rotulada_componentes.py','lro/rotulada_analitica_mc.py','lro/rotulada_analitica_ui.py')
 text=re.sub(r"allowed = item.filename in \([^\n]+?\) or \(len\(path.parts\)",

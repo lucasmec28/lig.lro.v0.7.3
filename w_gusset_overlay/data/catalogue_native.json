@@ -64,6 +64,18 @@
       "group": "bases"
     },
     {
+      "id": "base_w_biaxial",
+      "file": "base_w_biaxial.png",
+      "sha256": "432fcbcacbd8694ee75ac0912d64e3771d5863c15426d61e049fb1e95b400e79",
+      "width": 700,
+      "height": 560,
+      "preset": "Geometria ilustrativa de quatro hastes externas.",
+      "renderer": "lro.base_biaxial_ui.drawing",
+      "alt": "Placa retangular sem nervuras com quatro hastes externas",
+      "title": "Base W · sem nervuras · biaxial",
+      "group": "bases"
+    },
+    {
       "id": "base_plate_w_analytical",
       "file": "base_plate_w_analytical.png",
       "sha256": "b66558777020b8453ec5c246658d9e42982647a09f16822ada3e677d8d2e9bda",

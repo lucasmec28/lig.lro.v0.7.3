@@ -139,3 +139,10 @@ Somente graute integral curado, furos circulares normais/controlados e sem stand
 Atendimento do escopo nominal delimitado não aprova fundação, bloco armado, solo, execução, estabilidade global nem rigidez rotacional. Consulte docs/DIRECT_ANCHOR_CANDIDATE.md dentro de codigo_lro.zip para requisitos e referências completos.
 
 REVISÃO EDITORIAL: relatório Word resumido por família e critério, com IDs rastreáveis, fontes, solicitações e capacidades. Condições comuns e todas as falhas/pendências são preservadas. Indicadores internos de desenvolvimento não são apresentados como premissas físicas. O JSON completo permanece disponível como anexo eletrônico opcional. Cálculos resistentes e entradas da candidata anterior não foram alterados.
+
+
+### Base W sem enrijecedores sob flexão biaxial
+
+No checkout desta PR, execute `streamlit run app.py` na raiz. A entrada confere a integridade dos dois módulos em `base_analitica_overlay/lro` usados para o formulário biaxial e suas verificações de componentes.
+
+Para montar a distribuição portátil, execute `python build_w_gusset_overlay.py` em uma cópia do checkout. Distribua juntos `app.py`, `codigo_lro.zip`, `dg39_candidate.zip` e `requirements.txt` dessa cópia. O ZIP gerado já contém os módulos da base biaxial.
