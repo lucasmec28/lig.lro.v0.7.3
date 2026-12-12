@@ -1,6 +1,6 @@
 """LRO Ligações: entrada local Streamlit com arquivos na raiz.
 
-O código-fonte completo está em codigo_lro.zip, que deve acompanhar este arquivo.
+Usa o pacote histórico, a extensão e os módulos verificados desta revisão.
 Nenhum código é baixado da internet na inicialização do aplicativo.
 """
 from hashlib import sha256
@@ -19,30 +19,46 @@ PACKAGE_ID = '0.9.73'
 ADDON_NAME = 'dg39_candidate.zip'
 ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab'
 
-# O checkout usa os dois fontes versionados; a distribuição compacta já os contém.
+# Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
     'lro/base_biaxial_componentes.py': '650d1eb7a841528e07da3fcd41af920889fec4ea42e9917fc1e09a2022c8ad63',
     'lro/base_biaxial_ui.py': '02d625560a09915c4cfec12e0b5aceeae2c12d029fe77e43c808f0e3cef49706',
 }
 
 
-def install_biaxial(root, checkout, files):
+DOUBLE_COVER_FILES = {
+    'lro/dc_receivers.py': 'c174974d6f48baa00a43f32b0c0b2f05507e1d0ef8207279309507ab0e64fa4d',
+    'lro/dc_rib.py': '69d0a51d24b1025ac82360b5cd4180436e2db921c7eae752f556c2dd0e61f194',
+    'lro/dc_rotation.py': 'ec1616323a6de3b48aee5d438f0c08ae1b4c71561605c16f367166b084855b02',
+    'lro/double_cover.py': 'afa67481e3df5b37f36105fd445084e0ebd3c6bca54c0c9ce6e200ab638953c6',
+    'lro/double_cover_report.py': '2a1f389a829d1acb6599ecdcf11f2809e0f2e980bb26814fa7567b9d623c093e',
+    'lro/double_cover_transfer.py': '7f692d675e49f3c074db8f662e4a2fa9ce06a9a73150ac051e8a5b36827e3cad',
+    'lro/double_cover_transfer_presentation.py': '4d22f7a2e050f31ff0c7d6ef408fd6dd32917e4b5167442897264d61ec884cbe',
+    'lro/double_cover_ui.py': 'd8d60fef61844fac2526c7e14c51cbab5c067265ff1034757d3f84f7acd67ffd',
+}
+
+
+def install_sources(root, folder, files):
     for name, expected in files.items():
         target = root / name
         if target.is_file() and sha256(target.read_bytes()).hexdigest() == expected:
             continue
-        source = checkout / 'base_analitica_overlay' / name
+        source = folder / name
         if not source.is_file():
-            raise ValueError('Fonte da base biaxial ausente: ' + name)
+            raise ValueError('Fonte ausente: ' + name)
         data = source.read_bytes()
         if sha256(data).hexdigest() != expected:
-            raise ValueError('Fonte da base biaxial ausente ou incompatível: ' + name)
+            raise ValueError('Fonte ausente ou incompatível: ' + name)
         target.write_bytes(data)
 
 
 
+def install_biaxial(root, checkout, files):
+    install_sources(root, checkout / 'base_analitica_overlay', files)
+
+
 @st.cache_resource(show_spinner=False)
-def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, biaxial_files):
+def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, biaxial_files, cover_files):
     """Uma extração privada por processo, reaproveitada nas interações da tela."""
     if sha256(archive_bytes).hexdigest() != digest:
         raise ValueError('O arquivo de código não corresponde a esta versão do app.py.')
@@ -50,7 +66,7 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, biaxial_files
         raise ValueError('Extensão DG39 não corresponde a esta revisão.')
     # O Streamlit pode limpar o cache enquanto os módulos Python continuam vivos.
     loaded = getattr(sys.modules.get('lro'), '_lro_loaded_bundle', None)
-    if loaded is not None and loaded[:2] == (digest, (addon_digest, tuple(sorted(biaxial_files.items())))):
+    if loaded is not None and loaded[:2] == (digest, (addon_digest, tuple(sorted({**biaxial_files, **cover_files}.items())))):
         _, _, root, holder = loaded
         if root.is_dir():
             return root, holder
@@ -86,6 +102,7 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, biaxial_files
             for item in addon.infolist():
                 path = PurePosixPath(item.filename)
                 allowed = item.filename in ('app.py', 'lro/catalogue_ui.py', 'lro/guided_selection.py', 'data/catalogue_native.json', 'data/catalogue_native/w_brace_gusset.png', 'data/catalogue_native/end_plate_pinned.png', 'data/catalogue_native/end_plate_moment.png', 'lro/w_brace_gusset.py', 'lro/w_brace_gusset_ui.py', 'lro/w_brace_gusset_drawing.py', 'lro/w_brace_gusset_report.py', 'lro/engine.py', 'lro/single_plate_full_depth.py', 'lro/single_plate_detailing.py', 'lro/additional_checks.py', 'lro/report.py', 'lro/end_plate.py', 'lro/end_plate_ui.py', 'lro/end_plate_report.py', 'lro/end_plate_drawing.py', 'lro/end_plate_presentation.py', 'lro/end_plate_moment_summary.py', 'lro/end_plate_mre12_report.py', 'lro/end_plate_prying.py', 'lro/end_plate_inclined.py', 'lro/end_plate_pinned_nv.py', 'lro/end_plate_pinned_report.py', 'lro/w_splice.py', 'lro/w_splice_bolts.py', 'lro/w_splice_slip.py', 'lro/w_splice_nmv.py', 'lro/w_splice_nmv_ui.py', 'lro/w_splice_nmv_drawing.py', 'lro/w_splice_nmv_report.py', 'lro/w_splice_biaxial.py', 'lro/w_splice_biaxial_checks.py', 'lro/w_splice_biaxial_drawing.py', 'lro/w_splice_biaxial_report.py', 'lro/w_splice_biaxial_ui.py', 'lro/w_splice_distribution.py', 'data/catalogue_native/w_splice_conventional.png', 'data/catalogue_native/base_plate_w_analytical.png', 'data/catalogue_native/base_plate_pinned.png', 'data/catalogue_native/base_w_biaxial.png', 'lro/base_biaxial.py', 'lro/base_biaxial_ui.py', 'lro/base_biaxial_componentes.py', 'lro/base_analitica.py', 'lro/base_analitica_ui.py', 'lro/base_analitica_motor.js', 'lro/base_analitica_desenho.py', 'lro/base_analitica_mc.py', 'lro/pinned_base_plate_drawing.py', 'lro/rotulada_analitica.py', 'lro/rotulada_componentes.py', 'lro/rotulada_analitica_mc.py', 'lro/rotulada_analitica_ui.py') or (len(path.parts) == 2 and path.parts[0] == 'dg39_top_column_candidate' and path.suffix == '.py')
+                allowed = allowed or item.filename in cover_files
                 if (not allowed or path.is_absolute() or '..' in path.parts
                         or '\\' in item.filename or ':' in item.filename
                         or item.filename in seen_addon
@@ -96,7 +113,9 @@ def prepare_code(archive_bytes, digest, addon_bytes, addon_digest, biaxial_files
             if not required_addon.difference(biaxial_files).issubset(seen_addon) or addon.testzip() is not None:
                 raise ValueError('Extensão DG39 incompleta ou corrompida.')
             addon.extractall(root)
-        install_biaxial(root, Path(__file__).resolve().parent, biaxial_files)
+        checkout = Path(__file__).resolve().parent
+        install_biaxial(root, checkout, biaxial_files)
+        install_sources(root, checkout / 'double_cover_overlay', cover_files)
         identity = runpy.run_path(str(root / 'lro/package_identity.py'))
         if identity.get('PACKAGE_ID') != PACKAGE_ID:
             raise ValueError('Identidade do pacote de revisao incompativel.')
@@ -117,7 +136,7 @@ def main():
         if sha256(data).hexdigest() != BUNDLE_SHA256:
             raise ValueError('app.py e codigo_lro.zip são de pacotes diferentes ou o ZIP foi alterado.')
         addon_data = Path(__file__).resolve().with_name(ADDON_NAME).read_bytes()
-        root, holder = prepare_code(data, BUNDLE_SHA256, addon_data, ADDON_SHA256, BIAXIAL_FILES)
+        root, holder = prepare_code(data, BUNDLE_SHA256, addon_data, ADDON_SHA256, BIAXIAL_FILES, DOUBLE_COVER_FILES)
     except (OSError, ValueError, BadZipFile) as exc:
         st.error('Não foi possível abrir o pacote LRO: ' + str(exc))
         st.info('Use os arquivos da mesma revisao e reinicie o app local.')
@@ -135,7 +154,7 @@ def main():
         sys.path.insert(0, str(root))
     import lro
     # Mantém a extração válida durante a vida dos módulos desta revisão.
-    lro._lro_loaded_bundle = (BUNDLE_SHA256, (ADDON_SHA256, tuple(sorted(BIAXIAL_FILES.items()))), root, holder)
+    lro._lro_loaded_bundle = (BUNDLE_SHA256, (ADDON_SHA256, tuple(sorted({**BIAXIAL_FILES, **DOUBLE_COVER_FILES}.items()))), root, holder)
     runpy.run_path(str(root / 'app.py'), run_name='__main__')
 
 

@@ -5,7 +5,7 @@ from hashlib import sha256
 import re
 
 ROOT=Path(__file__).resolve().parent
-sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay', ROOT/'w_splice_overlay', ROOT/'base_analitica_overlay')
+sources=(ROOT/'w_gusset_overlay', ROOT/'single_plate_overlay', ROOT/'end_plate_overlay', ROOT/'w_splice_overlay', ROOT/'base_analitica_overlay', ROOT/'double_cover_overlay')
 archive=ROOT/'dg39_candidate.zip'
 with ZipFile(archive) as z:entries={i.filename:z.read(i) for i in z.infolist() if not i.is_dir()}
 for source in sources:
@@ -19,8 +19,10 @@ with ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=9) as z:
 temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
-# Mantém o checkout e o ZIP portátil vinculados aos mesmos fontes da base biaxial.
-for name in ('lro/base_biaxial_componentes.py', 'lro/base_biaxial_ui.py'):
+# A lista verificada do checkout também rege a distribuição compacta.
+for name in re.findall(r"'(lro/[a-zA-Z0-9_]+\.py)': '[0-9a-f]{64}'", text):
+    if name not in entries:
+        raise FileNotFoundError(f'Falta o módulo {name} para gerar a distribuição.')
     fingerprint = sha256(entries[name]).hexdigest()
     text = re.sub(r"('" + re.escape(name) + r"': ')[0-9a-f]{64}'",
                   lambda match: match.group(1) + fingerprint + "'", text)

@@ -1,5 +1,16 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+
+### Viga na alma da coluna com duas talas · R01
+
+No catálogo, escolha **Alma de coluna · duas talas**. Para a nervura rente à coluna
+(u = 0), o quadro compara os índices de entrada aos do mínimo de 45 kN quando
+aplicável. Consulte o [método, exemplo e limites](docs/DUAS_TALAS_R01.md).
+
+Para executar diretamente do GitHub, mantenha os diretórios do repositório
+e rode `streamlit run app.py`. Para uso portátil com quatro arquivos, gere
+a extensão em uma cópia do repositório com `python build_w_gusset_overlay.py`.
+
 END PLATE DE MOMENTO EP-M-R01 · 27/11/2026
 
 Revisão de uso das variantes 4E, 4ES, 8ES e MRE1/2: nota dos esforços,
@@ -143,6 +154,6 @@ REVISÃO EDITORIAL: relatório Word resumido por família e critério, com IDs r
 
 ### Base W sem enrijecedores sob flexão biaxial
 
-No checkout desta PR, execute `streamlit run app.py` na raiz. A entrada confere a integridade dos dois módulos em `base_analitica_overlay/lro` usados para o formulário biaxial e suas verificações de componentes.
+No repositório, execute `streamlit run app.py` na raiz. A entrada confere a integridade dos dois módulos em `base_analitica_overlay/lro` usados para o formulário biaxial e suas verificações de componentes.
 
-Para montar a distribuição portátil, execute `python build_w_gusset_overlay.py` em uma cópia do checkout. Distribua juntos `app.py`, `codigo_lro.zip`, `dg39_candidate.zip` e `requirements.txt` dessa cópia. O ZIP gerado já contém os módulos da base biaxial.
+Para montar a distribuição portátil, execute `python build_w_gusset_overlay.py` em uma cópia do checkout. Distribua juntos `app.py`, `codigo_lro.zip`, `dg39_candidate.zip` e `requirements.txt` dessa cópia. O ZIP gerado já contém os módulos da base biaxial e das duas talas.

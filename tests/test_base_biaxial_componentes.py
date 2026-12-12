@@ -175,6 +175,7 @@ def test_checkout_portable_and_integrity(package, tmp_path):
         shutil.copy(root/name, portable/name)
     # O construtor usa as demais extensões já disponíveis no ZIP.
     shutil.copytree(root/"base_analitica_overlay", portable/"base_analitica_overlay")
+    shutil.copytree(root/"double_cover_overlay", portable/"double_cover_overlay")
     subprocess.run([sys.executable,str(portable/"build_w_gusset_overlay.py")],check=True)
     loader = runpy.run_path(str(portable/"app.py"))
     assert sha256((portable/"dg39_candidate.zip").read_bytes()).hexdigest() == loader["ADDON_SHA256"]
