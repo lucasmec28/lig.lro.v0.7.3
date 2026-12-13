@@ -1,7 +1,7 @@
 """Ligação à alma de coluna com nervura, quatro horizontais e duas talas.
 
-Modelo local por componentes. O equilíbrio é explícito; a validação do nó
-tridimensional e da capacidade de rotação permanece uma pendência identificada.
+Modelo local por componentes com equilíbrio explícito. Rotação da ligação e
+estabilidade do conjunto pertencem à análise externa da estrutura.
 Unidades internas: N, mm, MPa. Nenhuma majoração adicional de ações.
 """
 from dataclasses import dataclass, asdict, replace
@@ -11,15 +11,16 @@ from .package_identity import PACKAGE_ID
 from .engine import bolt_shear, plate_ltb
 from .local_checks import elastic_group, grip_factor
 from .double_cover_weld import elastic_throat_group
+from .dc_guidance import EDGE, EPS, EXPOSURE, edge_limit, spacing_limits, inward, mm
+from .welded_support_double_angle import hardware_envelope
 
 E=200000.;G1=1.1;G2=1.35
 NBR='ABNT NBR 8800:2024, versão corrigida 2025'
 INITIAL_PRESET='W360 → HP250 · grupo interno · folga de 10 mm'
-ROTATION_NOTE='Qualificação local não demonstrada: rotação/flexibilidade da emenda com duas talas e do conjunto soldado, incluindo a aplicabilidade do limite db/2 + 1,6 mm e a rótula nominal no meio da folga.'
-STABILITY_NOTE='Qualificação local não demonstrada: estabilidade acoplada e compatibilidade da distribuição de forças no conjunto nervura escalonada–horizontais frontais–coluna, incluindo a contenção lateral efetiva.'
-ASSEMBLY_NOTE=ROTATION_NOTE+' '+STABILITY_NOTE
+ASSEMBLY_NOTE='A rotação da ligação, a rigidez rotacional e a estabilidade do conjunto são avaliadas fora do aplicativo.'
+LEGACY_ROTATION_FIELDS=('rotation_mrad','capacity_mrad','stiffness_ratio')
 INTERNAL_FIN_NOTE='Qualificação local pendente: nervura interna perfurada. Falta verificar a transferência pelos ligamentos laterais e pontes dos furos até as três bordas soldadas, a resistência da membrana, a estabilidade local e os receptores. As faixas legadas de aba livre/trecho interno sem furos e suas verificações de transferência não se aplicam a esta geometria. Parafusos, talas e alma da viga continuam verificados; o critério local direcional de contato/rasgamento usa o contorno e os furos reais; direções que encontram solda conservam apenas o teto necessário de contato, com transferência pendente. As soldas nas três bordas e o critério suplementar de escoamento local da nervura são calculados separadamente sob a hipótese de chapa e apoios rígidos no plano, com rigidez elástica uniforme por área de garganta. Isso não demonstra a compatibilidade real nem qualifica a transferência integral pela nervura ou pelos receptores.'
-INTERNAL_WELD_NOTE='Grupo elástico de gargantas: chapa e apoios rígidos no plano; mesma rigidez elástica isotrópica por área de garganta, dois filetes simétricos por borda e alívios sem solda. Ações transmitidas da nervura aos receptores; reações sobre a nervura têm sinal oposto. Sem crédito das chapas opostas nem de solda direta viga–coluna. Membrana e estabilidade da nervura, rotação e capacidade dos receptores permanecem pendentes.'
+INTERNAL_WELD_NOTE='Grupo elástico de gargantas: chapa e apoios rígidos no plano; mesma rigidez elástica isotrópica por área de garganta, dois filetes simétricos por borda e alívios sem solda. Ações transmitidas da nervura aos receptores; reações sobre a nervura têm sinal oposto. Sem crédito das chapas opostas nem de solda direta viga–coluna. As verificações de membrana, estabilidade local da nervura e resistência dos receptores dependem do modelo de componentes adotado.'
 
 COMPRESSION_NOTE='A Errata 1:2025 corrige o item 6.5.4 para Le/r > 25. Esta implementação conserva, por escolha conservadora explícita, a curva χ em todos os comprimentos, inclusive nas barras curtas; não adota o patamar permitido para Le/r ≤ 25.'
 
@@ -85,7 +86,7 @@ class InternalElasticWeldCheck(DoubleCoverCheck):
 
 
 class ComponentCheck(InternalElasticWeldCheck):
-    """Comparison within the reported plate model or a specified movement limit."""
+    """Comparison within the reported plate model."""
     @property
     def outcome(self):
         if not self.numerically_valid or not self.applicable:
@@ -129,6 +130,14 @@ class DoubleCoverResult(Result):
     def numeric_failures(self):return [x for x in self.checks if not x.numerically_valid]
     @property
     def local_scope_issues(self):return [x for x in self.issues if x.origin=='local_scope']
+    @property
+    def calculation_note(self):
+        notes=[]
+        if any(i.severity=='noncompliance' for i in self.issues):
+            notes.append('Existe requisito de detalhamento não atendido. A continuidade do cálculo não aprova o detalhe.')
+        if any(i.severity=='extrapolation' for i in self.issues):
+            notes.append('Resultados calculados com extrapolação do modelo. A resistência fora do domínio adotado exige avaliação específica.')
+        return ' '.join(notes)
     @property
     def coverage_note(self):
         notes=[]
@@ -174,7 +183,14 @@ def weld_interfaces(c):
             ('fin_h','nervura–horizontal',c.weld_fin_stiffener,c.fin_t,c.stiffener_t,c.projection-2*c.corner_clip),
             ('h_flange','horizontal–mesa da coluna',c.weld_stiffener_column,c.stiffener_t,c.support.tf,c.projection-2*c.corner_clip),
             ('h_web','horizontal–alma da coluna',c.weld_stiffener_column,c.stiffener_t,c.support.tw,c.stiffener_span-2*c.corner_clip)]
-    return [dict(id=id,name=name,w=w,t_edge=t,t_other=ts,length=length,minimum=fillet_minimum(min(t,ts)),maximum=t if t<6.3 else t-1.5) for id,name,w,t,ts,length in joints]
+    rows=[]
+    for key,name,w,t,ts,length in joints:
+        minimum=fillet_minimum(min(t,ts))
+        maximum=t if t<6.3 else t-1.5
+        rows.append(dict(id=key,name=name,w=w,t_edge=t,t_other=ts,length=length,
+                         minimum=minimum,maximum=maximum,
+                         ok=minimum-EPS <= w <= min(maximum,length/4)+EPS))
+    return rows
 
 PLATE_STOCK={'3/16"':4.7625,'1/4"':6.35,'5/16"':7.9375,'3/8"':9.525,'1/2"':12.7,'5/8"':15.875,'3/4"':19.05,'1"':25.4}
 
@@ -216,10 +232,21 @@ class DoubleCoverConnection:
     V: float=11000.
     N: float=2000.
     notes: str=''
+    # Read legacy projects without reusing their external analysis as a local check.
     rotation_mrad: float = 0.
     capacity_mrad: float = 0.
     stiffness_ratio: float = 0.
     tool_depth: float = 0.
+    spacing_class: str = 'a'
+
+    @property
+    def hardware_radius(self):
+        return hardware_envelope(self.db)['minimum_hardware_radius_mm']
+
+    @property
+    def access_radius(self):
+        return max(self.tool_radius, self.hardware_radius)
+
 
     @property
     def hp(self):return 2*self.edge_v+(self.n-1)*self.pitch
@@ -269,13 +296,23 @@ class DoubleCoverConnection:
                 'internal_fin_local_yield_assumption':'plane_stress_from_boundary_traction_only_sigma_parallel_zero',
                 'vertical_beam_assumption':('fixed_in_plane_end_translations_and_rotations_EB_and_Timoshenko_gross_stiffness' if self.internal_fin_perforation and self.extension==0 else 'not_applied'),
                 'lateral_restraint':'column_web_edge_lateral_only_not_torsional_FLT_not_waived',
-                'assembly_stability_and_rotation':'not_validated','column_global_check':'external'}
-    def to_dict(self):return {'schema_version':1,'connection_type':'column_web_double_cover','app_version':PACKAGE_ID,'connection':asdict(self),'fixed_assumptions':self.fixed_assumptions}
+                'assembly_stability_and_rotation':'external','column_global_check':'external'}
+    def to_dict(self):
+        data=asdict(self)
+        # Preserve previous nonzero user data on round trip only.
+        if not any(data[k] for k in LEGACY_ROTATION_FIELDS):
+            for k in LEGACY_ROTATION_FIELDS:
+                data.pop(k)
+        return {'schema_version':1,'connection_type':'column_web_double_cover','app_version':PACKAGE_ID,
+                'connection':data,'fixed_assumptions':self.fixed_assumptions}
     @staticmethod
     def from_dict(data):
         if not isinstance(data,dict) or data.get('connection_type')!='column_web_double_cover' or data.get('schema_version')!=1:
             raise ValueError('Selecione um projeto da ligação à alma de coluna com duas talas.')
         d=dict(data['connection']);d['beam']=Profile(**d['beam']);d['support']=Profile(**d['support'])
+        for key in LEGACY_ROTATION_FIELDS:
+            if key in d and not finite_real(d[key]):
+                d.pop(key)
         return DoubleCoverConnection(**d)
 
 
@@ -285,6 +322,12 @@ def presets():
     from dataclasses import replace
     return {'W360 → HP250 · tração':c,'W360 → HP250 · compressão':replace(c,N=-2000,project='Duas talas — compressão de 2 kN'),
             INITIAL_PRESET:replace(c,extension=0.,gap=10.,project='Duas talas — grupo interno e viga a 10 mm da coluna'),
+            'W310 → HP250 · cortante de 45 kN':replace(c,beam=ps['W 310 x 32,7'],support=ps['HP 250 x 85,0 (H)'],
+                extension=0.,fin_t=9.525,stiffener_t=19.05,root_height=313.,weld_web=6.,weld_fin_stiffener=6.,
+                weld_stiffener_column=8.,V=45000.,N=0.,project='Duas talas — W310 e HP250, 45 kN'),
+            'W460 → HP310 · cortante e compressão':replace(c,beam=ps['W 460 x 74,0'],support=ps['HP 310x125,0 (H)'],
+                extension=0.,n=4,pitch=80.,fin_t=9.525,stiffener_t=25.4,root_height=457.,weld_web=6.,weld_fin_stiffener=6.,
+                weld_stiffener_column=8.,V=80000.,N=-25000.,project='Duas talas — W460 e HP310, compressão'),
             'Geometria inicial da planilha · revisar':replace(c,beam=ps['W 150 x 13,0'],n=2,pitch=37.3333333333333,edge_v=37.3333333333333,edge_x=40,db=15.875,fin_t=4.3,root_height=148,stiffener_t=6.35,weld_web=3,weld_fin_stiffener=3,V=45000,N=70000,project='Planilha recebida — geometria inicial',notes='Perfis e esforços da planilha. Talas e soldas complementadas para representar a descrição; não é reprodução integral da planilha.')}
 
 
@@ -412,22 +455,15 @@ def internal_weld_checks(c,V,N,case):
                 note+=' Grupo U tridimensional no plano médio da horizontal: Fy é normal à chapa. Transporte da face da nervura ao plano médio inclui excentricidade da metade da espessura da horizontal.'
             replacements[e['id']]=InternalElasticWeldCheck(e['id'],e['label']+' — envoltória condicional',e['demand'],e['resistance'],'MPa',reference,equation,detail,note,case)
         rows=[replacements.pop(row.id,row) for row in rows]+list(replacements.values())
-        from . import dc_rib, dc_receivers, dc_rotation
+        from . import dc_rib, dc_receivers
 
         sections, rib_notes = dc_rib.assess(c, envelope, group)
         plates, support_notes = dc_receivers.assess(c, envelope, group)
-        rotation, rotation_notes = dc_rotation.assess(
-            c, c.rotation_mrad, stiffness_ratio=c.stiffness_ratio, capacity_mrad=c.capacity_mrad
-        )
-        envelope['limitations'] = list(dict.fromkeys(
-            [*LIMITS, *rib_notes, *support_notes, *rotation_notes]
-        ))
-        envelope['rotation_notes'] = rotation_notes
-        for item in [*sections, *plates, *rotation]:
-            source = 'Giro e rigidez' if item['id'].startswith('dc_rot_') else case
+        envelope['limitations'] = list(dict.fromkeys([*LIMITS, *rib_notes, *support_notes]))
+        for item in [*sections, *plates]:
             rows.append(ComponentCheck(item['id'], item['label'], item['demand'], item['resistance'],
                                        item['unit'], item['reference'], item['equation'],
-                                       item['substitution'], item['detail'], source))
+                                       item['substitution'], item['detail'], case))
     return rows,actions
 
 
@@ -574,9 +610,8 @@ def geometry(c):
         add('error','Parafuso ou modo de montagem não reconhecido.');return issues,{}
     if min(getattr(c,k) for k in fields if k not in ('V','N','extension','corner_clip','clearance','fit_tolerance'))<=0 or min(c.extension,c.corner_clip,c.clearance,c.fit_tolerance)<0:
         add('error','Dimensões positivas são obrigatórias; u, alívios e tolerâncias não podem ser negativos.');return issues,{}
-    optional = (c.rotation_mrad, c.stiffness_ratio, c.capacity_mrad, c.tool_depth)
-    if not all(finite_real(v) and v >= 0 for v in optional):
-        add('error','Giro, rigidez e espaço axial de montagem devem ser finitos e não negativos.', origin='data')
+    if not finite_real(c.tool_depth) or c.tool_depth < 0:
+        add('error','O espaço axial de montagem deve ser finito e não negativo.', origin='data')
         return issues, {}
     if c.fit_tolerance>1.:add('extrapolation','Tolerância de montagem sem calços acima de 1 mm, fora do limite adotado nesta implementação; conferir contato e montagem, sem dispensa normativa.')
     for name,p,steel in [('Viga',c.beam,c.beam_steel),('Coluna',c.support,c.support_steel)]:
@@ -589,15 +624,51 @@ def geometry(c):
         if steel not in STEELS:add('error',name+': aço desconhecido.');continue
         s=STEELS[steel];lo=s.plate_min if plate else s.profile_min;hi=s.plate_max if plate else s.profile_max
         if (plate and not s.plate_allowed) or (not plate and not s.rolled_allowed) or min(thick)<lo or max(thick)>hi:add('error',name+': aço/produto/espessura fora do intervalo cadastrado.',s.source)
-    pmin=max(2.7*c.db,c.dh+c.db);pmax=min(24*min(c.fin_t,c.cover_t,c.beam.tw),300)
-    if c.pitch<pmin:add('error',f'Passo p inferior a {pmin:.2f} mm.',NBR+', 6.3.9')
-    if c.pitch>pmax:add('noncompliance',f'Passo p excede {pmax:.2f} mm; cálculo disponível com requisito de detalhamento não atendido.',NBR+', 6.3.10')
-    emin={12.7:19,15.875:22,19.05:25,22.225:28,25.4:32,28.575:38,31.75:41}[c.db]
-    for name,e,t in [('vertical das talas/nervura',c.edge_v,min(c.cover_t,c.fin_t)),('horizontal da emenda',c.edge_x,min(c.cover_t,c.fin_t,c.beam.tw))]:
-        if e<max(emin,c.dh/2):add('error',f'Borda {name} inferior a {emin} mm.',NBR+', tabela 16')
-        if e>min(12*t,150):add('noncompliance',f'Borda {name} excede min(12t;150 mm).',NBR+', 6.3.12')
-    if c.hp>=c.beam.clear-2*c.clearance:add('interference','Talas invadem mesas/concordâncias da viga; reduza altura ou aumente o perfil.')
-    if (c.beam.clear-(c.n-1)*c.pitch)/2<c.tool_radius:add('interference','Porca/ferramenta interfere na concordância da viga.')
+    if not isinstance(c.spacing_class,str) or c.spacing_class not in EXPOSURE:
+        add('error','Condição de exposição inválida.',origin='data')
+        return issues, {}
+    pmin,pmax=spacing_limits(c)
+    if c.pitch<pmin-EPS:
+        add('error', f'Passo vertical abaixo do mínimo de {mm(inward(pmin))} mm.', NBR+', 6.3.9')
+    horizontal=2*c.edge_x+c.gap
+    if horizontal<pmin-EPS:
+        add('noncompliance', f'Distância horizontal 2e + g = {mm(horizontal)} mm. '
+            f'Mínimo de {mm(inward(pmin))} mm entre furos na mesma tala.',NBR+', 6.3.9')
+    if pmax is None:
+        add('pending','Exposição fora das alíneas a e b ou não confirmada. Conferir separadamente o passo máximo.',
+            NBR+', 6.3.10',origin='spacing')
+    elif c.pitch>pmax+EPS:
+        add('noncompliance',f'Passo vertical acima de {mm(inward(pmax,False))} mm para a condição {c.spacing_class}.',
+            NBR+', 6.3.10')
+    emin=EDGE[c.db]
+    for name,e,t in [('vertical das talas' if not c.extension else 'vertical das talas e da aba da nervura',
+                      c.edge_v,c.cover_t if not c.extension else min(c.cover_t,c.fin_t)),
+                     ('horizontal da emenda',c.edge_x,min(c.cover_t,c.fin_t,c.beam.tw))]:
+        if e<max(emin,c.dh/2)-EPS:
+            add('error',f'Borda {name} abaixo dos {emin} mm tabulados adotados. '
+                'A exceção para bordas menores exige análise específica de 6.3.3.3.',NBR+', Tabela 16')
+        if e>edge_limit(t)+EPS:
+            add('noncompliance',f'Borda {name} acima de {mm(inward(edge_limit(t),False))} mm.',NBR+', 6.3.12')
+    if c.extension==0:
+        for side,dist in [('aos horizontais',(c.root_height-(c.n-1)*c.pitch)/2),
+                          ('à alma da coluna',c.fin_group_x)]:
+            if dist<emin-EPS or dist>edge_limit(c.fin_t)+EPS:
+                add('pending',f'Nervura junto à solda. Do centro do furo mais próximo {side}, {mm(dist)} mm. '
+                    f'Faixa conservadora de {emin} a {mm(inward(edge_limit(c.fin_t),False))} mm. '
+                    'Confirmar o tratamento da borda soldada no detalhe.',NBR+', 6.3.11 e 6.3.12','rib_end_distance')
+    free=(c.beam.clear-c.hp)/2
+    if free<c.clearance-EPS or free<=EPS:
+        add('interference',f'Tala de {mm(c.hp)} mm. Folga por lado na viga de {mm(free)} mm '
+            f'para {mm(c.clearance)} mm previstos. Rever linhas, passo ou borda vertical.',origin='beam_fit')
+    radius=c.access_radius
+    if c.tool_radius<c.hardware_radius-EPS:
+        add('info', f'Adotado raio mínimo de montagem de {mm(inward(c.hardware_radius))} mm para porca e arruela de referência. '
+            'Confirmar o espaço da ferramenta real.',hardware_envelope(c.db)['source'],origin='hardware')
+    if (c.beam.clear-(c.n-1)*c.pitch)/2<radius-EPS:
+        add('interference','Porca ou ferramenta interfere na concordância da viga.',origin='tool_envelope')
+    if min(c.pitch,horizontal)<radius+c.hardware_radius-EPS:
+        add('interference','O espaço para apertar o parafuso intercepta a ferragem vizinha. Conferir passo e 2e + g.',
+            origin='tool_envelope')
     # The column outline is not solid steel. x=0 is the front web face;
     # flanges occupy |y| >= (d-2tf)/2, with x <= projection.
     start=c.cover_start_x;xg=c.fin_group_x
@@ -616,12 +687,12 @@ def geometry(c):
         add('interference','Colisão material: haste do grupo da nervura intercepta a alma da coluna.',origin='material_collision')
     if xg-c.dh/2<0:
         add('error','Um furo da nervura ultrapassa sua borda junto à alma da coluna; geometria do furo inválida.')
-    near_column=c.internal_fin_perforation or xg-c.tool_radius<c.projection+c.weld_stiffener_column
+    near_column=c.internal_fin_perforation or xg-radius<c.projection+c.weld_stiffener_column
     if near_column:
         # Radius is only a radial tool envelope in the fin plane. It is not
         # head/nut height, bolt protrusion, socket length or installation access.
-        if xg-c.tool_radius<0:
-            add('interference','Envelope radial da ferramenta intercepta a alma da coluna.',origin='tool_envelope')
+        if xg-radius<c.weld_web-EPS:
+            add('interference','Envelope radial da ferramenta intercepta a alma da coluna ou seu filete.',origin='tool_envelope')
         # Distance from an extreme bolt center to the conservative horizontal/
         # fillet rectangle. Mere overlap of x/z bounding boxes is not collision.
         dx=max(0.,-xg,xg-(c.projection+c.weld_stiffener_column))
@@ -630,22 +701,33 @@ def geometry(c):
         ys=[(i-(c.n-1)/2)*c.pitch for i in range(c.n)]
         distance=min(math.hypot(dx,max(0.,z0-y,y-z1))
                      for y in ys for z0,z1 in ((low,high),(-high,-low)))
-        if distance<c.tool_radius:
+        if distance<radius:
             add('interference','Envelope radial da ferramenta intercepta o envelope conservador dos horizontais/filetes junto ao grupo da nervura.',origin='tool_envelope')
         # Use the smaller flat width if the radial envelope overlaps the column root.
-        available = (min(c.support.clear, c.stiffener_span) / 2 if xg - c.tool_radius < c.weld_web +
+        available = (min(c.support.clear, c.stiffener_span) / 2 if xg - radius < c.weld_web +
                      (c.stiffener_span - c.support.clear) / 2 else half_clear) - pack_half
         if not c.tool_depth:
             add('pending', f'Espaço axial disponível por lado a partir da tala: {available:.2f} mm. '
                 'Informe o espaço necessário para inserção e aperto em Geometria e montagem.',
                 origin='assembly_access')
-        elif c.tool_depth > available:
+        elif c.tool_depth < 2*pack_half-EPS:
+            add('interference', f'O espaço de inserção informado é menor que a própria pega de {mm(inward(2*pack_half))} mm. '
+                'Conferir o comprimento do parafuso com cabeça, arruelas, porca e ponta.',origin='assembly_access')
+        elif c.tool_depth > available+EPS:
             add('interference', f'Acesso axial insuficiente. Necessário {c.tool_depth:.2f} mm por lado, '
                 f'disponível {available:.2f} mm.', origin='assembly_access')
         else:
             add('info', f'Acesso axial por lado. Necessário {c.tool_depth:.2f} mm, disponível {available:.2f} mm.',
                 origin='assembly_access')
     if c.internal_fin_perforation:
+        if c.extension==0:
+            min_height=(c.n-1)*c.pitch+c.dh_net
+            if c.root_height<=min_height+EPS:
+                add('error',f'O furo de cálculo alcança o horizontal da nervura. H deve superar {min_height:.4f} mm '
+                    'para restar ligamento líquido.',origin='rib_net_geometry')
+            if c.fin_group_x<=c.dh_net/2+EPS:
+                add('error','A dedução líquida do furo alcança a alma da coluna. Reduza a borda horizontal '
+                    'ou aumente a largura disponível da nervura.',origin='rib_net_geometry')
         try:_fin_hole_geometry(c)
         except ValueError as exc:add('error',str(exc))
         position=('Grupo da nervura no vão interno da coluna' if xg<c.projection else 'Perfuração da nervura na transição entre o vão interno e a aba externa')
@@ -657,9 +739,9 @@ def geometry(c):
         long_edges=[name for name,L,w in [('alma',c.root_height-2*c.corner_clip,c.weld_web),('horizontais',c.projection-2*c.corner_clip,c.weld_fin_stiffener)] if L>100*w]
         if long_edges:
             add('extrapolation','Grupo de soldas fora do domínio L/w ≤ 100 adotado para '+', '.join(long_edges)+'. Revisar a aplicabilidade da redução de soldas longitudinais longas; o cálculo elástico exibido usa o comprimento físico sem redução β. Este limite de método não é uma proibição normativa universal.',NBR+', 6.2.2.2(d)',origin='local_scope')
-    if c.root_height<c.hp+2*(c.clearance+c.weld_fin_stiffener):add('interference','Distância entre horizontais insuficiente para a tala e as soldas.')
+    if c.root_height<c.hp+2*(c.clearance+c.weld_fin_stiffener)-EPS:add('interference','Distância entre horizontais insuficiente para a tala e as soldas.')
     radius=(c.support.d-2*c.support.tf-c.support.clear)/2
-    if c.corner_clip<radius:add('interference',f'Alívio de canto menor que a concordância estimada da coluna ({radius:.2f} mm).')
+    if c.corner_clip<radius-EPS:add('interference',f'Alívio de canto menor que a concordância estimada da coluna ({radius:.2f} mm).')
     if c.corner_clip>=min(c.projection,c.stiffener_span/2)/2:add('error','Alívio de canto elimina parcela excessiva do enrijecedor.')
     if (c.n-1)*c.pitch+c.dh_net>=c.beam.d:add('error','Um furo ultrapassa a seção da viga; ligamento resistente inválido.')
     if c.hp-c.n*c.dh_net<=0:add('error','Os furos eliminam a seção líquida das talas/nervura.')
@@ -671,15 +753,18 @@ def geometry(c):
     for joint in weld_interfaces(c):
         name,w,length=joint['name'],joint['w'],joint['length']
         wmin,wmax=joint['minimum'],joint['maximum']
-        if w<wmin or w>wmax:
+        if w<wmin-EPS or w>wmax+EPS:
             add('noncompliance',f'Filete {name}: informado {w:g} mm; mínimo {wmin:g} mm e máximo {wmax:g} mm. Espessuras reais da junta: {joint["t_edge"]:g} / {joint["t_other"]:g} mm. Requisito de detalhamento não atendido; não é sobrecarga resistente demonstrada.',NBR+', 6.2.6.2.1–.2 / Tabela 11')
-        if length<max(4*w,40):add('noncompliance',f'Comprimento útil da solda {name} ({length:g} mm) inferior a max(4w;40 mm).',NBR+', 6.2.6.2.3')
+        if length<4*w-EPS:
+            add('noncompliance',f'Solda {name} de {mm(length)} mm. A perna de cálculo deve ser no máximo '
+                f'{mm(inward(length/4,False))} mm. Redimensionar antes de usar os índices.',NBR+', 6.2.6.2.3')
+        elif length<40-EPS:
+            add('info', f'Solda {name} menor que 40 mm. Perna efetiva limitada a L/4 e atendida com a perna informada.',
+                NBR+', 6.2.6.2.3',origin='short_weld')
     if c.bolt=='ASTM A307':add('error','Nesta ligação, utilizar A325 ou A490; parafusos comuns A307 não estão implementados.')
-    if c.hp<.5*c.beam.d:add('extrapolation','Altura conectada menor que metade da viga: detalhamento fora do domínio adotado para a rótula.')
-    if min(c.fin_t,c.beam.tw)>c.db/2+1.6 or c.cover_t>c.db/2+1.6:add('extrapolation','Espessuras fora do limite geométrico conservador de flexibilidade; avaliar rotação da emenda.','Complemento AISC, Parte 10; limite de implementação')
+    if c.hp<.5*c.beam.d-EPS:add('extrapolation','Altura conectada menor que metade da viga: detalhamento fora do domínio adotado para a rótula.')
     if not c.norm_minimum:add('pending','Mínimo normativo de 45 kN desativado: modo de comparação.',NBR+', 6.1.5.2')
     if c.V==0 and c.N==0:add('pending','Informe esforços não nulos; a direção do mínimo de 45 kN não está definida.',origin='zero_actions')
-    if c.extension: add('excluded',ASSEMBLY_NOTE,'NBR 6.1.1–6.1.3; abrangência do modelo local',origin='local_scope')
     add('info','Quatro horizontais: dois níveis, com uma chapa de cada lado da alma da coluna. A dupla oposta não aumenta automaticamente as resistências calculadas.','Modelo do detalhe')
     return issues,dict(hp=c.hp,cover_length=c.cover_length,fin_length=c.fin_length,pin_x=c.pin_x,group_e=c.group_e,shim_each=c.shim_each,weld_interfaces=weld_interfaces(c),fin_group_x=xg,cover_start_x=start,column_front_edge_x=c.projection,column_half_clear_y=half_clear,pack_half_width_y=pack_half,internal_fin_perforation=c.internal_fin_perforation,assembly_access=('informed' if c.tool_depth else 'unverified') if near_column else 'legacy_external', tool_available=available if near_column else None)
 
@@ -744,7 +829,7 @@ def strength(c,V,N,case):
         # Barra chata isolada e LTB sem crédito de solidarização entre talas.
         nrd=nr if Ns<0 else min(s.fy*A/G1,s.fu*Ae/G2)
         eta=abs(Ns)/nrd+abs(Ms)/mr+abs(Vs)/vr
-        add('dc_stability_'+id,label+' — estabilidade e interação',eta,1,'—',NBR+', 5.3/6.5.4; AISC F11; interação linear declarada','η = |N|/NRd + |M|/MRd + |V|/VRd ≤ 1',f'L={L:.3f}; K={k:g}; KL/r={props["slender"]:.3f}; χ={props["chi"]:.5f}; NRd={nrd:.3f}; MRd={mr:.3f}; VRd={vr:.3f}', 'Compressão: χAgfy/γa1; K e L explícitos. Flexão: barra chata AISC F11, Cb=1. Cada tala é isolada para instabilidade. Modelo de componente, não estabilidade acoplada do nó.')
+        add('dc_stability_'+id,label+' — estabilidade e interação',eta,1,'—',NBR+', 5.3/6.5.4; AISC F11; interação linear declarada','η = |N|/NRd + |M|/MRd + |V|/VRd ≤ 1',f'L={L:.3f}; K={k:g}; KL/r={props["slender"]:.3f}; χ={props["chi"]:.5f}; NRd={nrd:.3f}; MRd={mr:.3f}; VRd={vr:.3f}', 'Compressão: χAgfy/γa1; K e L explícitos. Flexão: barra chata AISC F11, Cb=1. A estabilidade é avaliada por peça, com cada tala considerada isoladamente.')
     section('cover','Duas talas',c.hp,c.cover_t,c.cover_steel,N,V,M,2*c.group_e,c.n,2,1,True)
     if not c.internal_fin_perforation:
         section('fin','Nervura — aba livre',c.hp,c.fin_t,c.fin_steel,N,V,abs(V)*(c.extension+c.gap/2),c.extension+c.gap/2,c.n,1,2)
@@ -779,7 +864,7 @@ def evaluate(c):
     try:
         issues,g=geometry(c)
         if c.extension and not any(i.origin=='local_scope' for i in issues):
-            issues.append(Issue('excluded',ASSEMBLY_NOTE,'NBR 6.1.1–6.1.3; abrangência do modelo local','local_scope'))
+            issues.append(Issue('excluded','Resultados condicionados ao modelo local com extensão da nervura.',origin='local_scope'))
         if any(i.severity=='interference' for i in issues):issues.append(Issue('excluded',INTERFERENCE_ASSUMPTION))
         r=DoubleCoverResult(issues=issues,geometry=g)
         if any(x.severity=='error' for x in issues):return r
@@ -794,9 +879,6 @@ def evaluate(c):
         if extra.get('column_balance'):
             for note in extra['limitations']:
                 r.issues.append(Issue('excluded', note, 'Hipóteses de cálculo', 'component_scope'))
-            if extra['rotation_notes']:
-                r.issues.append(Issue('pending', 'Confira os limites de rotação e rigidez apresentados nas premissas.',
-                                      NBR + ', 6.1.2 e 6.1.3', 'rotation'))
             if any(getattr(row, 'directional_pending', False) for row in r.checks):
                 r.issues.append(Issue('pending', 'Para os furos com força dirigida à solda, o contato local usa o teto de esmagamento. '
                                       'Confira a transferência até a junta no detalhe.', NBR + ', 6.3.3.3', 'bearing_path'))
@@ -806,7 +888,7 @@ def evaluate(c):
             r.issues.append(Issue('extrapolation','Soldas horizontais–coluna com L/w > 100: revisar aplicabilidade da redução de juntas longas; o grupo usa comprimentos físicos. '+', '.join(extra['long_joint_edges']),NBR+', 6.2.2.2(d)','local_scope'))
         return r
     except (ArithmeticError,ValueError) as exc:
-        r=locals().get('r',DoubleCoverResult(issues=[Issue('excluded',ASSEMBLY_NOTE,origin='local_scope')]))
+        r=locals().get('r',DoubleCoverResult(issues=[]))
         if not r.checks:r.checks=list(r.actual)
         r.issues.append(Issue('error','Falha numérica no cálculo dos componentes: '+str(exc),'Revisar magnitude e consistência das entradas','numeric'))
         return r

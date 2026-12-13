@@ -19,7 +19,7 @@ _LEVEL = {"top": "superior", "bottom": "inferior"}
 _EDGES = {"web": "alma", "flange_negative_z": "mesa z−", "flange_positive_z": "mesa z+"}
 _NOTES = [
     (
-        "Modelo local por faixas elásticas. Confirmar rigidez dos apoios e estabilidade do conjunto. "
+        "Modelo local por faixas elásticas com as condições de apoio adotadas. "
         "A flexão bidimensional, o empenamento impedido e as concentrações nas terminações das soldas "
         "exigem avaliação própria."
     ),

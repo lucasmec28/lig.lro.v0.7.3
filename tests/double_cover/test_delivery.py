@@ -73,7 +73,7 @@ def test_governing_and_rounding():
     assert dc.evaluate(replace(BASE, V=750000.0)).status == "NÃO ATENDE"
 
 
-def test_assembly_rotation_and_domains():
+def test_assembly_access_and_domains():
     available = dc.evaluate(BASE).geometry["tool_available"]
     assert any(
         i.severity == "interference" and i.origin == "assembly_access"
@@ -87,10 +87,8 @@ def test_assembly_rotation_and_domains():
         stiffness_ratio=0.75,
     )
     r = dc.evaluate(c)
-    assert (
-        len([i for i in r.conditional_model_failures if i.id.startswith("dc_rot_")])
-        == 2
-    )
+    assert not any(row.id.startswith("dc_rot_") for row in r.checks + r.actual)
+    assert not any(i.origin == "rotation" for i in r.issues)
     assert not any(
         i.severity == "pending" and i.origin == "assembly_access" for i in r.issues
     )
@@ -112,18 +110,24 @@ def test_app_to_word_and_project():
     assert not app.exception
     assert [w.value for w in app.error] == ["LIMITE DO MODELO EXCEDIDO"]
     assert any(w.value == "Nervura, enrijecedores e coluna" for w in app.subheader)
-    assert any(w.value == "Rotação e condições de aplicação" for w in app.subheader)
+    assert any(
+        w.value == "Condições de aplicação do modelo local" for w in app.subheader
+    )
+    assert not any("Rotação" in w.label for w in app.expander)
+    assert not any("rotação" in str(w.value).lower() for w in app.warning)
+    assert sum(w.value == dc.ASSEMBLY_NOTE for w in app.caption) == 1
 
     def click(label):
         next(b for b in app.button if b.label == label).click().run()
         assert not app.exception
 
-    app.number_input(key="dc_capacity_mrad").set_value(12.0)
-    app.number_input(key="dc_stiffness_ratio").set_value(0.30)
-    app.number_input(key="dc_tool_depth").set_value(90.0)
-    app.number_input(key="dc_rotation_mrad").set_value(6.0).run()
+    assert not {"dc_" + k for k in dc.LEGACY_ROTATION_FIELDS}.intersection(
+        w.key for w in app.number_input
+    )
+    app.number_input(key="dc_tool_depth").set_value(90.0).run()
     project = app.session_state["_double_cover_project"]
-    assert project["connection"]["rotation_mrad"] == 6.0
+    assert not set(dc.LEGACY_ROTATION_FIELDS).intersection(project["connection"])
+    assert project["fixed_assumptions"]["assembly_stability_and_rotation"] == "external"
     assert dc.DoubleCoverConnection.from_dict(project).to_dict() == project
     counts = []
     for detail in (False, True):
@@ -137,23 +141,36 @@ def test_app_to_word_and_project():
         full = " ".join(body.xpath(".//w:t/text()"))
         assert "1,0049" in full and "Horizontal superior" in full
         assert "Equilíbrio na face da alma da coluna" in full
-        assert "Giro até o plano frontal" in full and "0,006 rad" in full
+        assert (
+            "Giro até o plano frontal" not in full and full.count(dc.ASSEMBLY_NOTE) == 1
+        )
         assert "LIMITE DO MODELO EXCEDIDO" in full
         assert len(doc.inline_shapes) > 0
     assert counts[1] > counts[0] > 0
 
     old = BASE.to_dict()
     old["connection"]["V"] = -41000.001347
-    for key in ["rotation_mrad", "capacity_mrad", "stiffness_ratio", "tool_depth"]:
-        del old["connection"][key]
+    del old["connection"]["tool_depth"]
     app.file_uploader(key="dc_upload").upload(
         "antigo.json", json.dumps(old).encode(), "application/json"
     ).run()
     click("Abrir projeto de duas talas")
     imported = app.session_state["_double_cover_project"]
     assert imported["connection"]["V"] == old["connection"]["V"]
-    assert imported["connection"]["rotation_mrad"] == 0
+    assert not set(dc.LEGACY_ROTATION_FIELDS).intersection(imported["connection"])
     assert "dc_report" not in app.session_state
+    old["connection"].update(
+        rotation_mrad=200.0, capacity_mrad=1.0, stiffness_ratio=12.0
+    )
+    app.file_uploader(key="dc_upload").upload(
+        "R02.json", json.dumps(old).encode(), "application/json"
+    ).run()
+    click("Abrir projeto de duas talas")
+    imported = app.session_state["_double_cover_project"]
+    assert imported["connection"]["rotation_mrad"] == 200.0
+    assert not {"dc_" + k for k in dc.LEGACY_ROTATION_FIELDS}.intersection(
+        w.key for w in app.number_input
+    )
     app.file_uploader(key="dc_upload").upload(
         "erro.json", b"{}", "application/json"
     ).run()
@@ -173,3 +190,40 @@ def test_source_integrity(tmp_path):
     (folder / name).write_bytes(b"broken")
     with pytest.raises(ValueError, match="incompatível"):
         loader["install_sources"](tmp_path, folder, {name: files[name]})
+
+
+@pytest.mark.parametrize("v,n", [(45000, 0), (80000, -25000), (500, 100)])
+def test_legacy_external_inputs_cannot_govern_or_block_local_result(v, n):
+    base = next(c for name, c in dc.presets().items() if "W460" in name)
+    c = replace(base, V=v, N=n, tool_depth=65.0)
+    legacy = c.to_dict()
+    legacy["connection"].update(
+        rotation_mrad=200.0, capacity_mrad=0.01, stiffness_ratio=8.0
+    )
+    legacy["fixed_assumptions"]["assembly_stability_and_rotation"] = "not_validated"
+    imported = dc.DoubleCoverConnection.from_dict(legacy)
+    clean, restored = dc.evaluate(c), dc.evaluate(imported)
+    assert restored.governing == clean.governing
+    assert restored.status == clean.status
+    assert restored.issues == clean.issues
+    assert restored.checks == clean.checks
+    assert restored.actual == clean.actual
+    assert any(row.id == "dc_stability_cover" for row in restored.checks)
+    assert any(row.id == "dc_rib_stability" for row in restored.checks)
+    assert not any(row.id.startswith("dc_rot_") for row in restored.checks)
+    assert (
+        "rotation_notes" not in restored.geometry["actions"]["beam_transfer_envelope"]
+    )
+    assert imported.to_dict()["connection"] == legacy["connection"]
+    assert not any(issue.origin == "rotation" for issue in restored.issues)
+
+
+def test_thick_cover_has_no_rotation_decision_but_keeps_physical_checks():
+    thick = replace(BASE, cover_t=12.7, tool_depth=120)
+    issues = dc.evaluate(thick).issues
+    assert not any(
+        "flexibilidade" in issue.text or "rotação" in issue.text for issue in issues
+    )
+    assert any(
+        i.origin == "assembly_access" and i.severity == "interference" for i in issues
+    )

@@ -27,14 +27,18 @@ BIAXIAL_FILES = {
 
 
 DOUBLE_COVER_FILES = {
-    'lro/dc_receivers.py': 'c174974d6f48baa00a43f32b0c0b2f05507e1d0ef8207279309507ab0e64fa4d',
-    'lro/dc_rib.py': '69d0a51d24b1025ac82360b5cd4180436e2db921c7eae752f556c2dd0e61f194',
+    'lro/dc_form.py': 'e551fa8d2ed2f3b964472a4ab3292d08de1e2ad440f1be3ea5f8ecf35df25373',
+    'lro/dc_guidance.py': 'db42fca262fbb9844df14b0b074ed3e17277d8bd2f672487b6f52a8b8f669a21',
+    'lro/dc_receivers.py': '242f7d66c04eff25af2f392a27123205d6d1b024ebec8353805cddd0704b8518',
+    'lro/dc_report_summary.py': 'd313a466a3d2339862b4cb9b7d2739ad817bc8660b701efe90715ecfa438dd93',
+    'lro/dc_rib.py': '7b3c0284229c158ad2f9c190a95f4b22c4919c3117cd408750d788ac1fe5b124',
     'lro/dc_rotation.py': 'ec1616323a6de3b48aee5d438f0c08ae1b4c71561605c16f367166b084855b02',
-    'lro/double_cover.py': 'afa67481e3df5b37f36105fd445084e0ebd3c6bca54c0c9ce6e200ab638953c6',
-    'lro/double_cover_report.py': '2a1f389a829d1acb6599ecdcf11f2809e0f2e980bb26814fa7567b9d623c093e',
+    'lro/double_cover.py': 'ef8eb5e8ce9a5f06f9daa7ae081141b6419e4fd7cf5d588f118e5d1769f5a10a',
+    'lro/double_cover_drawing.py': '8545904b87245b7526389d5ddbc3f5e7bbbd816b0bdf473aae8ca64961310d81',
+    'lro/double_cover_report.py': 'a330872569a4f9fcb0d92ae8aca7549be5d2513e8c1f2e32a763800710ba51b0',
     'lro/double_cover_transfer.py': '7f692d675e49f3c074db8f662e4a2fa9ce06a9a73150ac051e8a5b36827e3cad',
     'lro/double_cover_transfer_presentation.py': '4d22f7a2e050f31ff0c7d6ef408fd6dd32917e4b5167442897264d61ec884cbe',
-    'lro/double_cover_ui.py': 'd8d60fef61844fac2526c7e14c51cbab5c067265ff1034757d3f84f7acd67ffd',
+    'lro/double_cover_ui.py': '29274cc7386dcfe4bdf7171e66a7fe5fe191659bef37bb68c969fbb179f37a79',
 }
 
 

@@ -1,11 +1,13 @@
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
 
-### Viga na alma da coluna com duas talas · R01
+### Viga na alma da coluna com duas talas · R02.1
 
 No catálogo, escolha **Alma de coluna · duas talas**. Para a nervura rente à coluna
 (u = 0), o quadro compara os índices de entrada aos do mínimo de 45 kN quando
-aplicável. Consulte o [método, exemplo e limites](docs/DUAS_TALAS_R01.md).
+aplicável. A revisão acrescenta sugestões de montagem, faixas junto aos campos,
+entradas em kN ou kgf e dois exemplos adicionais. A rotação e a estabilidade do conjunto ficam a cargo da análise externa. Consulte o [roteiro da R02.1](docs/DUAS_TALAS_R02.md)
+e as [hipóteses de cálculo](docs/DUAS_TALAS_R01.md).
 
 Para executar diretamente do GitHub, mantenha os diretórios do repositório
 e rode `streamlit run app.py`. Para uso portátil com quatro arquivos, gere

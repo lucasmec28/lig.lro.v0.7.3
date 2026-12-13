@@ -1,5 +1,7 @@
 # Viga na alma da coluna com duas talas · R01
 
+> Documento histórico. Para o escopo atual e o roteiro de uso, consulte a [R02.1](DUAS_TALAS_R02.md). As instruções sobre o preenchimento de dados de giro e rigidez só se aplicam às versões anteriores.
+
 No catálogo, abra **Alma de coluna · duas talas**. O exemplo **W360 → HP250 · grupo interno · folga de 10 mm** usa a nervura retangular rente à face da coluna. A projeção adicional u vale zero. Quando u é positivo, continua em uso a análise anterior, com os limites próprios da nervura com extensão.
 
 ## Como ler o resultado

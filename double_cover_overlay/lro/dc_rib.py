@@ -336,7 +336,7 @@ def assess(c, transfer, three_group):
             "Conferir tensões locais de contato e modos combinados de rasgamento junto às bordas soldadas."
         ),
         (
-            "A estabilidade da nervura perfurada requer confirmar as contenções e a influência das aberturas. "
-            "A referência de barra maciça não qualifica a estabilidade acoplada do nó."
+            "A estabilidade local da nervura usa a referência de barra maciça. "
+            "Conferir as contenções e a influência das aberturas."
         ),
     ]
