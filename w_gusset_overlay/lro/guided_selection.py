@@ -26,6 +26,7 @@ FAMILIES = (
     Family('w_brace_gusset', 'Contraventamento W–gusset–coluna W', ('w_brace_column',), 'w_brace_axial', 'Alma W recortada parafusada ao gusset; filetes dos dois lados na mesa da coluna W. Esforços axiais estáticos já majorados; parafusos por contato; linhas e colunas ajustáveis. Critério estático de extremidade por analogia a 6.1.8.2 definido pelo responsável técnico. Estabilidade local exige comprimentos efetivos informados. Word completo e resumido com duas tabelas. Verificação global no Robot.'),
     Family('single_plate', 'Single plate', ('column_flange', 'beam_web'), 'nominal_no_external_moment', 'Chapa simples: viga na mesa de coluna ou na alma de viga perpendicular. Sem M externo. N de compressão e interação fora do plano do apoio conservam as exclusões atuais. Complemento e enrijecedor oposto só em alma de viga, sem ganho de resistência.'),
     Family('column_web_double_cover', 'Alma de coluna · duas talas', ('column_web',), 'nominal_no_external_moment', 'Viga na alma de coluna: nervura, duas talas e quatro enrijecedores horizontais; N/V, rótula nominal no meio da folga. Qualificação da rotação/flexibilidade e estabilidade do conjunto permanece pendente.'),
+    Family('beam_web_double_cover', 'Alma de viga · duas talas', ('beam_web',), 'nominal_no_external_moment', 'Viga–viga a 90° com chapa central soldada, duas talas parafusadas, recortes e enrijecedor oposto opcional. Esforços N e V.'),
     Family('end_plate_pinned', 'End plate · rotulada', ('column_flange','column_web'), 'nominal_no_external_moment', 'Mesa de coluna: chapa soldada à alma e às mesas; modelo nominal com V na alma e N na seção completa, em tração ou compressão. SCI/Eurocode: opção para V na alma da coluna e materiais EN.'),
     Family('end_plate_moment', 'End plate · engastada', ('column_flange',), 'moment_intent', 'End plate de momento na mesa de coluna: variantes internas 4E, 4ES CJP, 8ES CJP com 16 parafusos e MRE12_U no seu domínio próprio. 4E mantém extensões e linhas intermediárias próprias; 4ES/8ES exigem simetria e nervuras. Não certifica rigidez fora do domínio DG39.'),
     Family('base_plate_fixed', 'Placa de base · engastada', ('base_plate',), 'moment_intent', 'Base Tipo 1, quatro chumbadores externos, N/M/V. Intenção de engaste não verifica rigidez. Arquivo Tipo 1 legado com indicação rotulada mantém geometria, momento, aviso e rota externa; nunca vira Tipo 2.'),
@@ -85,10 +86,8 @@ STATIC_NOTES = {
         'de chumbadores externos. Escolher um filtro não os converte em base '
         'rotulada Tipo 2.'
     ),
-    'column_web_double_cover': (
-        'N/V, rótula nominal; qualificação da rotação/flexibilidade e '
-        'estabilidade do conjunto pendente.'
-    ),
+    'column_web_double_cover': 'R02.1 · N e V. Rotação e estabilidade do conjunto avaliadas externamente.',
+    'beam_web_double_cover': 'R01 · Apoio unilateral. Conferir efeitos globais, torção da principal e verificações de painel indicadas na memória.',
 }
 
 

@@ -35,7 +35,7 @@ def conclusion(r):
         return "Não atende à combinação"
     if r.geometry['pendencias_tipo2']:
         return "Conclusão condicionada"
-    if not any(row.demand for row in r.checks if row.id in ('bp_contact','bp_plate_tension','p2_union','bp_shear')):
+    if not any(row.demand for row in r.checks if row.id in ('bp_contact','bp_plate_tension','p2_union','bp_shear','bp_anchor_shear_native')):
         return "Sem solicitação"
     return "Atende à combinação no domínio da ligação"
 
@@ -46,13 +46,17 @@ def calculate(data):
     for key,default in DEFAULTS.items():
         if isinstance(default,float):
             v=data[key]
-            if type(v) not in (float,int) or not isfinite(v) or abs(v)>1e8:
+            if type(v) not in (float,int) or abs(v)>1e8 or not isfinite(v):
                 raise ValueError("Valor numérico inválido em "+key+".")
         elif not isinstance(data[key],str):
             raise ValueError("Campo inválido em "+key+".")
     if (data['profile'] not in w_profiles() or data['bolt'] not in ANCHORS or data['plate'] not in STOCK
             or data['detail'] not in (CURRENT,LEGACY) or data['path'] not in PATHS or data['steel'] not in ('ASTM A36','ASTM A572 Gr.50','USI-CIVIL 300','USI-CIVIL 350')):
         raise ValueError("Perfil, bitola, aço, espessura ou caminho do corte fora do catálogo.")
+    if data['weld'] < .1 or min(data[key] for key in ('fc','grout_fc','hef','block_l','block_b','block_h')) < 1.:
+        raise ValueError("Confira as dimensões, a resistência do concreto e do graute e a perna de solda.")
+    if any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF or ord(ch) in (0xfffe,0xffff) for ch in data['project']):
+        raise ValueError("A identificação do projeto contém caracteres incompatíveis com a memória.")
     t=DETAIL[data['bolt']]
     via_hastes=data['path']==PATHS[0]
     pitch,side,thick=dimensions(data)
@@ -68,8 +72,8 @@ def calculate(data):
         c=replace(c,upper_washer=UpperWasher(model='four_edge_elastic',layout='four_edges',
             leg=data['weld'],steel='ASTM A572 Gr.50',process='smaw_e7018_single_pass',base_hole=t['df'],centered=True))
     nut=nut_geometry(c.db,c.db)
-    if not 0<c.hef or c.hef+nut['height']>=c.block_h:
-        raise ValueError("O embutimento até a face de apoio da porca e a porca completa devem caber na altura do bloco.")
+    if not 0<c.hef or c.hef+nut['height']+c.db>=c.block_h:
+        raise ValueError("O embutimento até a face de apoio da porca mais a porca completa e a ponta de uma bitola devem caber na altura do bloco.")
     if data['block_l']<c.L+2*c.grout_t or data['block_b']<c.B+2*c.grout_t:
         raise ValueError("As dimensões reais do bloco precisam conter a saia de graute a 45°.")
     # A collision affects the adopted shear detail. Keep independent axial checks visible.
@@ -113,6 +117,10 @@ def calculate(data):
         r.checks.append(Check('p2_open_friction','Atrito sem compressão de contato',abs(c.V),0.,'N',
             'NBR 8800 §6.7.2','VRd = 0 se C = 0','Sem área comprimida. Resistência ao deslizamento igual a zero.',''))
     add_components(data,c,r,rods,nut,cone)
+    # Do not drop qualifications supplied by the native washer calculations.
+    for issue in r.issues:
+        if issue.severity=='pending' and issue.origin=='upper_washer':
+            r.geometry['pendencias_tipo2'].append(issue.text)
     return c,r,cone
 
 
@@ -123,6 +131,9 @@ def governing(r):
                     'bp_uw_weld','bp_uw_hole','p2_cone','p2_pullout','p2_open_friction'}
     physical=[row for row in r.checks if row.id in resistance_ids or (row.id.startswith('p2_')
               and not row.id.startswith('p2_geom_') and row.id!='p2_nut')]
+    if not any(row.demand for row in r.checks if row.id in (
+            'bp_contact','bp_plate_tension','bp_anchor_shear_native','bp_shear','p2_open_friction')):
+        return None
     return max(physical,key=lambda row:row.ratio) if physical else None
 
 

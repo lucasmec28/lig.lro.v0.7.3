@@ -77,7 +77,9 @@ def test_conclusion_detail_and_reference_equations():
     assert conclusion(calculate({**friction,'detail':LEGACY})[1])!='Atende à combinação no domínio da ligação'
     assert conclusion(calculate({**friction,'block_l':700.})[1]).startswith('Não atende')
     c,r,g=calculate({**DEFAULTS,'axial':-100.,'shear':0.})
-    assert conclusion(r).startswith('Atende')
+    assert conclusion(r)=='Conclusão condicionada'
+    assert any('h₁' in reason for reason in r.geometry['pendencias_tipo2'])
+    assert conclusion(calculate({**DEFAULTS,'axial':-100.,'shear':0.,'hef':420.})[1]).startswith('Atende')
     rows={x.id:x for x in r.checks}
     assert rows['p2_strip'].demand==12500.
     w=rows['p2_washer_bending']
@@ -99,3 +101,76 @@ def test_conclusion_detail_and_reference_equations():
     with pytest.raises(ValueError, match='20 ≤ fck ≤ 50'):
         calculate({**DEFAULTS,'fc':75.,'grout_fc':150.,'axial':-20.})
     assert conclusion(calculate({**DEFAULTS,'hef':650.,'axial':-20.})[1])=='Conclusão condicionada'
+
+
+def test_rod_and_perforated_plate_independent_equations():
+    open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate,conclusion,governing
+    from lro.rotulada_analitica_mc import contents
+    area=math.pi*25.4**2/4
+    z=25.4**3/6
+    f=11000.
+    arm=(19.05+9.525/2)/2
+    sigma=25000/area+f*arm/z
+    ratio=(sigma/225.)**2+(f/area/135.)**2
+    bn=202-2*47
+    for sign in (-1,1):
+        inp={**DEFAULTS,'axial':-100.,'shear':sign*22.,'hef':420.}
+        c,r,cone=calculate(inp)
+        rows={x.id:x for x in r.checks}
+        assert rows['p2_rod_bending'].ratio==pytest.approx(ratio)
+        assert rows['p2_plate_net'].resistance==pytest.approx(.6*400*(220-2*47)*19.05/1.35)
+        agv=59*19.05
+        anv=(59-47/2)*19.05
+        ant=(50-47/2)*19.05
+        assert rows['p2_plate_block_1'].resistance==pytest.approx((min(.6*400*anv,.6*250*agv)+.5*400*ant)/1.35)
+        moment=22000*(19.05+9.525*.75)
+        assert rows['p2_plate_section'].demand==pytest.approx(22000/(bn*19.05)+6*moment/(bn*19.05**2))
+        assert conclusion(r)=='Conclusão condicionada'
+        assert any('bidimensional' in why for why in r.geometry['pendencias_tipo2'])
+        assert any('Caminho do corte' in page[0][1] for page in contents(inp,c,r,cone,False))
+    _,r,_=calculate({**DEFAULTS,'axial':0.,'shear':0.})
+    assert governing(r) is None and conclusion(r)=='Sem solicitação'
+    _,r,_=calculate({**DEFAULTS,'axial':0.,'shear':22.})
+    assert governing(r) is not None and conclusion(r)=='Conclusão condicionada'
+
+
+def test_actual_block_length_and_washer_without_shear():
+    open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate,conclusion
+    inp={**DEFAULTS,'path':'Atrito placa–graute','axial':-100.,'shear':0.,'hef':420.}
+    _,r,_=calculate(inp)
+    assert conclusion(r).startswith('Atende')
+    g=r.geometry['montagem_tipo2']
+    assert g['min_h']==900 and g['min_b']==422 and g['h1']==465
+    assert g['tip']==pytest.approx(420+(1+1.012)*25.4)
+    rows={x.id:x for x in r.checks}
+    assert rows['p2_washer_bending'].demand==pytest.approx(25000*(45-26.9)/2)
+    assert 'p2_washer_punch' in rows and not any(k.startswith('p2_plate_') for k in rows)
+    _,r,_=calculate({**inp,'block_l':1100.,'block_h':950.})
+    ab=next(x for x in r.checks if x.id=='p2_geom_Ab')
+    assert not ab.passed and ab.demand==1100. and ab.resistance==950.
+    assert conclusion(r).startswith('Não atende')
+    for bad in ({'weld':0.},{'hef':900.},{'block_l':10**400},{'project':chr(0)},{'axial':float('nan')}):
+        with pytest.raises(ValueError):calculate({**inp,**bad})
+
+
+def test_small_and_large_profiles_and_service_path():
+    ui=open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate,conclusion
+    assert any('Faixa geométrica' in item.value for item in ui.caption)
+    assert any('Dimensões mínimas' in item.value for item in ui.caption)
+    _,r,_=calculate({**DEFAULTS,'profile':'W 150 x 13,0','shear':0.,'axial':-100.})
+    assert conclusion(r).startswith('Não atende')
+    assert not any(x.id=='p2_union' for x in r.checks)
+    c,r,_=calculate({**DEFAULTS,'profile':'W 200 x 31,3','shear':4.,'axial':30.})
+    assert c.washer_clearance>5 and r.geometry['montagem_tipo2']['clearance']<5
+    assert any(x.id=='p2_geom_toe' and not x.passed for x in r.checks)
+    assert not any(x.id=='p2_plate_section' for x in r.checks)
+    inp={**DEFAULTS,'profile':'W 310 x 52,0'}
+    _,r,_=calculate({**inp,'shear':4.,'axial':30.})
+    assert conclusion(r)=='Conclusão condicionada'
+    _,r,_=calculate({**inp,'shear':125.,'axial':700.})
+    failed={x.id for x in r.checks if not x.passed}
+    assert {'p2_plate_section','p2_rod_bending','p2_union','p2_breakout'}<=failed
+    assert conclusion(r).startswith('Não atende')

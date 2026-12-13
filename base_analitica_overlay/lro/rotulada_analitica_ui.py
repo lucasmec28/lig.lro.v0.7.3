@@ -1,5 +1,6 @@
 """Entradas de projeto e saídas da configuração tabulada Tipo 2."""
 from hashlib import sha256
+from math import ceil, floor
 import json
 import streamlit as st
 
@@ -29,15 +30,17 @@ def restore():
     file=st.session_state.get('p2a_file')
     if file is None:return
     try:
+        if file.size>200000:
+            raise ValueError('Arquivo acima de 200 kB. Selecione o JSON de um único projeto.')
         obj=json.loads(file.getvalue())
-        if not isinstance(obj,dict) or obj.get('family')!=FAMILY or obj.get('version') not in (1,2):
+        if not isinstance(obj,dict) or obj.get('family')!=FAMILY or type(obj.get('version')) is not int or obj['version'] not in (1,2):
             raise ValueError('Selecione um JSON da base W rotulada analítica. Projetos da interface anterior abrem em Opções avançadas.')
         data=obj.get('inputs')
         if obj['version']==1 and isinstance(data,dict):
             if 'detail' in data:raise ValueError('Projeto de versão 1 com campos da revisão nova.')
             data={**data,'detail':LEGACY}
         calculate(data)
-    except (ValueError,TypeError,KeyError) as exc:
+    except (ValueError,TypeError,KeyError,OverflowError,RecursionError) as exc:
         st.session_state['p2a_error']=str(exc)
         return
     st.session_state.pop('p2a_error',None)
@@ -47,7 +50,7 @@ def restore():
 
 def render():
     st.title("Placa de base W rotulada · cálculo analítico")
-    st.caption("Tipo 2 · quatro chumbadores internos · N e V na face superior da placa · ELU estático.")
+    st.caption("Tipo 2 · R02 · quatro chumbadores internos · N e V na face superior da placa · ELU estático.")
     data={**DEFAULTS,**st.session_state.get(STATE,{})}
     revision=st.session_state.get('p2a_import_count',0)
     prefix=f'p2a_import{revision}_' if revision else 'p2a_'
@@ -77,6 +80,7 @@ def render():
         ref=DETAIL[data['bolt']]
         if data['path']==PATHS[0]:
             num(st,'weld','Perna dos quatro filetes de cada arruela (mm)',min_value=.1)
+            leg_hint=st.empty()
             st.caption('Arruelas superiores A572 Gr.50, centradas e soldadas nas quatro bordas com E7018 em passe único. O detalhe deve mobilizar as quatro hastes.')
         else:
             st.caption('A resistência ao corte provém exclusivamente do atrito sob compressão. Em levantamento, o atrito disponível é zero.')
@@ -94,6 +98,27 @@ def render():
     except ValueError as exc:
         for tab in (design,output,mc):tab.error(str(exc))
         return
+    layout=r.geometry['montagem_tipo2']
+    with design:
+        st.caption(f"Dimensões mínimas de referência do bloco em mm · comprimento {ceil(layout['min_l'])}, "
+                   f"largura {ceil(layout['min_b'])}, altura {ceil(layout['min_h'])}. A altura considera o comprimento informado.")
+        lo,hi=ceil(layout['min_hef']),floor(layout['max_hef'])
+        if lo <= hi:
+            st.caption(f"Com altura máxima de porca, h₁ de referência e cobrimento de fundo adotado, hef de {lo} a {hi} mm. "
+                       "O cálculo da ancoragem ACI deste módulo abrange hef de até 635 mm.")
+        else:
+            st.warning("A altura de bloco informada não comporta simultaneamente h₁ de referência e o cobrimento de fundo adotado.")
+        if c.native_anchor_shear:
+            washer=r.geometry.get('upper_washer',{})
+            if 'weld_leg_min_mm' in washer:
+                wmin=max(washer['weld_leg_min_mm'],c.anchor_washer_side/100)
+                wmax=min(washer['weld_leg_max_mm'],layout['clearance'],c.anchor_washer_side/4)
+                leg_hint.caption(
+                    f"Faixa geométrica de {fmt(wmin,2)} a {fmt(floor(wmax*100+1e-8)/100,2)} mm. Confira resistência e acesso de execução."
+                    if wmax>=wmin else "Sem faixa de filete compatível. Reveja perfil, chapa ou bitola.")
+        st.caption(r.geometry['detalhe_tipo2'])
+        if r.geometry['pendencias_tipo2'] or not conclusion(r).startswith('Atende'):
+            st.warning(conclusion(r)+". Consulte Desenho e verificações.")
     export_id=f"p2a_export_{revision}_"+sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:16]
     with output:
         st.subheader(conclusion(r))
@@ -106,7 +131,11 @@ def render():
         for issue in r.issues:
             if issue.severity in ('model','noncompliance','interference'):st.warning(issue.text)
         st.table([dict(zip(['Verificação','Sd','Rd','Unidade','Índice'],row)) for row in results(r)])
+        st.caption(r.geometry['detalhe_tipo2'])
         st.caption(r.geometry['ancoragem_aci'])
+        if r.geometry.get('corte_local') and 'p2_breakout' in {x.id for x in r.checks}:
+            st.caption("O corte verifica as alternativas de quatro hastes, linha dianteira e linha oposta. "
+                       "O momento local integra a conferência da haste e a transferência soldada, sem somá-lo ao momento externo.")
         for reason in dict.fromkeys(r.geometry['pendencias_tipo2']):st.warning(reason)
         st.caption(FOUNDATION)
         st.download_button("Baixar desenho cotado",fig,"Base_W_rotulada.png","image/png",key=export_id+"_png",on_click="ignore")

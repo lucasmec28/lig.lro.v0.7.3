@@ -1,5 +1,18 @@
+# Ligações LRO · revisão de 13/12/2026
+
+- [Tala dupla de viga em viga](docs/TALA_DUPLA_VIGA_VIGA.md). Três exemplos com combinações e recortes diferentes.
+- [Base W biaxial R02](docs/BASE_BIAXIAL_PLACA.md). **Recalcule casos anteriores que usaram a interação do DG1**. A resistência parcial podia ser superestimada se a placa atingisse o limite de flexão antes da tração nas hastes.
+- [Ancoragem e corte](docs/BASE_BIAXIAL_ANCORAGEM.md) e [base rotulada Tipo 2](docs/BASE_ROTULADA.md). Os relatórios indicam as limitações e verificações externas.
+- [Situação e próximos passos](docs/FILA_LIGACOES.md).
+
 LRO Ligações 0.9.73 · candidata de contato direto e composição nominal
 
+
+### Viga na alma de viga · duas talas R01
+
+O cartão **Alma de viga · duas talas** inclui recortes de mesa, chapa central,
+enrijecedor oposto opcional e memórias em Word. Consulte o
+[roteiro de uso e as limitações](docs/TALA_DUPLA_VIGA_VIGA.md).
 
 ### Viga na alma da coluna com duas talas · R02.1
 

@@ -769,7 +769,8 @@ def geometry(c):
     return issues,dict(hp=c.hp,cover_length=c.cover_length,fin_length=c.fin_length,pin_x=c.pin_x,group_e=c.group_e,shim_each=c.shim_each,weld_interfaces=weld_interfaces(c),fin_group_x=xg,cover_start_x=start,column_front_edge_x=c.projection,column_half_clear_y=half_clear,pack_half_width_y=pack_half,internal_fin_perforation=c.internal_fin_perforation,assembly_access=('informed' if c.tool_depth else 'unverified') if near_column else 'legacy_external', tool_available=available if near_column else None)
 
 
-def strength(c,V,N,case):
+def connection_checks(c,V,N,case,*,beam_support=False):
+    """Shared bolted load path. The receiving structure is checked by its own route."""
     rows=[]
     def add(id,name,sd,rd,unit,ref,eq,sub,variables):rows.append(DoubleCoverCheck(id,name,sd,rd,unit,ref,eq,sub,variables,case))
     # Signed equilibrium agrees with the report. Section envelopes use abs(Ms).
@@ -780,7 +781,7 @@ def strength(c,V,N,case):
     for side,central in [('fin',c.fin_t),('beam',c.beam.tw)]:
         shims=c.thickness_difference if c.shim_mode=='automatic' and central<max(c.fin_t,c.beam.tw) else 0.
         grip=central+2*c.cover_t+shims;kg=grip_factor(grip,c.db);ks=shim_factor(shims)
-        add('dc_bolt_'+side,'Parafusos — '+('nervura' if side=='fin' else 'viga')+' / corte duplo',F,2*nominal*kg*ks,'N',NBR+', 6.3.3.2, 6.3.7, 6.5.7.2','FRd = 2·kpega·kcalço·α·Ab·fub/γa2',f'FSd={F:.3f}; Mgrupo={M:.3f}; pega={grip:.3f}; kpega={kg:.5f}; kcalço={ks:.5f}', 'Dois planos de corte por parafuso; os dois grupos transmitem o esforço integral. N axial provoca corte, não tração no eixo dos parafusos.')
+        add('dc_bolt_'+side,'Parafusos — '+('nervura' if side=='fin' else 'viga')+' / corte duplo',F,2*nominal*kg*ks,'N',NBR+', 6.3.3.2, 6.3.7, 6.5.7.2','FRd = 2·kpega·kcalço·α·Ab·fub/γa2',f'FSd={F:.3f}; Mgrupo={(-M if beam_support and side=="beam" else M):.3f}; pega={grip:.3f}; kpega={kg:.5f}; kcalço={ks:.5f}', 'Dois planos de corte por parafuso; os dois grupos transmitem o esforço integral. N axial provoca corte, não tração no eixo dos parafusos.')
     if c.internal_fin_perforation:
         local=internal_fin_bearing(c,V,N);governing=local['governing']
         details='; '.join(f"furo {h['hole']}: Fx={h['fx']:.6f}; Fy={h['fy']:.6f}; lf,direcional="
@@ -819,7 +820,7 @@ def strength(c,V,N,case):
         Wn=pair*I/(h/2)
         if min(An,Ae,Wn)<=0:raise ValueError('Seção líquida não positiva.')
         sigma=abs(Ns)/A+abs(Ms)/W;tau=1.5*abs(Vs)/A
-        add('dc_yield_'+id,label+' — tensões combinadas',math.hypot(sigma,math.sqrt(3)*tau),s.fy/G1,'MPa',NBR+', 6.5; critério elástico de von Mises','σeq = √[(|N|/Ag+|M|/Wg)²+3(1,5|V|/Ag)²]',f'Ag={A:.3f}; Wg={W:.3f}; N={Ns:.3f}; V={Vs:.3f}; M={Ms:.3f}; σeq={math.hypot(sigma,math.sqrt(3)*tau):.5f}', f'Corte físico: {label}. Braço de V: '+format({'cover':c.group_e,'fin':c.extension+c.gap/2,'root':c.pin_x,'beam':c.group_e}[id],'.9g')+' mm. Limite elástico conservador, sem redistribuição plástica; h e t representam esta faixa local, não a seção global da viga.')
+        add('dc_yield_'+id,label+' — tensões combinadas',math.hypot(sigma,math.sqrt(3)*tau),s.fy/G1,'MPa',NBR+', 6.5; critério elástico de von Mises','σeq = √[(|N|/Ag+|M|/Wg)²+3(1,5|V|/Ag)²]',f'Ag={A:.3f}; Wg={W:.3f}; N={Ns:.3f}; V={Vs:.3f}; M={Ms:.3f}; σeq={math.hypot(sigma,math.sqrt(3)*tau):.5f}', f'Corte físico: {label}. Braço de V: '+format({'cover':c.group_e,'fin':c.group_e if beam_support else c.extension+c.gap/2,'root':c.pin_x,'beam':c.group_e}[id],'.9g')+' mm. Limite elástico conservador, sem redistribuição plástica; h e t representam esta faixa local, não a seção global da viga.')
         tension=max(0,Ns/Ae+abs(Ms)/Wn)
         eta=tension/(s.fu/G2)+abs(Vs)/(.6*s.fu*An/G2)
         add('dc_net_'+id,label+' — seção líquida',eta,1,'—',NBR+', 6.5.3/6.5.5; envoltória linear','η = max(0;N/Ae+|M|/Wn)/(fu/γa2) + |V|/(0,6fu An/γa2)',f'An={An:.3f}; Ae={Ae:.3f}; Wn={Wn:.3f}; η={eta:.5f}', 'Ae=min(An;0,85Ag) nas talas de emenda; demais faixas Ae=An. Compressão não é transformada em tração. Furos deduzidos sem reutilizar área de calços.')
@@ -832,9 +833,19 @@ def strength(c,V,N,case):
         add('dc_stability_'+id,label+' — estabilidade e interação',eta,1,'—',NBR+', 5.3/6.5.4; AISC F11; interação linear declarada','η = |N|/NRd + |M|/MRd + |V|/VRd ≤ 1',f'L={L:.3f}; K={k:g}; KL/r={props["slender"]:.3f}; χ={props["chi"]:.5f}; NRd={nrd:.3f}; MRd={mr:.3f}; VRd={vr:.3f}', 'Compressão: χAgfy/γa1; K e L explícitos. Flexão: barra chata AISC F11, Cb=1. A estabilidade é avaliada por peça, com cada tala considerada isoladamente.')
     section('cover','Duas talas',c.hp,c.cover_t,c.cover_steel,N,V,M,2*c.group_e,c.n,2,1,True)
     if not c.internal_fin_perforation:
-        section('fin','Nervura — aba livre',c.hp,c.fin_t,c.fin_steel,N,V,abs(V)*(c.extension+c.gap/2),c.extension+c.gap/2,c.n,1,2)
-        section('root','Nervura — trecho interno',c.root_height,c.fin_t,c.fin_steel,N,V,abs(V)*c.pin_x,c.pin_x,0,1,2)
+        arm=c.group_e if beam_support else c.extension+c.gap/2
+        section('fin','Chapa central — furos' if beam_support else 'Nervura — aba livre',c.hp,c.fin_t,c.fin_steel,N,V,abs(V)*arm,c.pin_x if beam_support else arm,c.n,1,2)
+        section('root','Chapa central — raiz' if beam_support else 'Nervura — trecho interno',c.hp if beam_support else c.root_height,c.fin_t,c.fin_steel,N,V,abs(V)*c.pin_x,c.pin_x,0,1,2)
     section('beam','Alma da viga — faixa conectada',c.hp,c.beam.tw,c.beam_steel,N,V,M,c.group_e,c.n,1,2)
+    if beam_support:
+        return [replace(row,name=row.name.replace('Nervura','Chapa central').replace('nervura','chapa central'),
+                        variables=row.variables.replace('nervura','chapa central')) for row in rows]
+    return rows
+
+
+def strength(c,V,N,case):
+    rows=connection_checks(c,V,N,case)
+    def add(id,name,sd,rd,unit,ref,eq,sub,variables):rows.append(DoubleCoverCheck(id,name,sd,rd,unit,ref,eq,sub,variables,case))
     if c.internal_fin_perforation:
         weld_rows,action=internal_weld_checks(c,V,N,case)
         return rows+weld_rows,action

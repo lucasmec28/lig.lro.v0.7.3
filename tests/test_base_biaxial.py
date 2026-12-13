@@ -49,7 +49,9 @@ def test_aisc_example_4_7_14():
         20,
     )
     r = calculate(b, 90 * kip, 700 * kip * inch, 450 * kip * inch)
-    np.testing.assert_allclose(np.array(r["capacities"]) / (kip * inch), [837, 837], rtol=0.005)
+    np.testing.assert_allclose(
+        np.array(r["capacities"]) / (kip * inch), [837, 837], rtol=0.005
+    )
     assert r["interaction"] == pytest.approx(0.988, rel=0.008)
 
 
@@ -62,11 +64,20 @@ def test_uniform_uniaxial_block_equals_independent_quadratic(direction, moment):
     assert r["method"] == "Hassan · contato e hastes"
     span, width = ((450, 320), (320, 450))[direction]
     f = span / 2 - 40
-    q = (0.3084 * (n / (span * width) + abs(moment) / (width * span**2 / 6)) / 30 + 0.0225) * 51
-    block = span / 2 + f - sqrt((span / 2 + f) ** 2 - 2 * (abs(moment) + n * f) / (q * width))
+    q = (
+        0.3084 * (n / (span * width) + abs(moment) / (width * span**2 / 6)) / 30
+        + 0.0225
+    ) * 51
+    block = (
+        span / 2
+        + f
+        - sqrt((span / 2 + f) ** 2 - 2 * (abs(moment) + n * f) / (q * width))
+    )
     assert r["qmax"] == pytest.approx(q)
     assert r["area"] == pytest.approx(block * width)
-    np.testing.assert_allclose(sorted(r["tensions"]), [0, 0] + [(q * width * block - n) / 2] * 2)
+    np.testing.assert_allclose(
+        sorted(r["tensions"]), [0, 0] + [(q * width * block - n) / 2] * 2
+    )
 
 
 def test_biaxial_triangular_uniform_block_three_rods_independent_statics():
@@ -187,4 +198,196 @@ def test_packaged_catalogue_and_both_axial_signs():
     app.number_input(key="bb_ey").set_value(40.0).run()
     app.selectbox(key="connection_family").select("Catálogo").run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
-    assert not app.error and not app.exception and app.number_input(key="bb_n").value == -100.0
+    assert (
+        not app.error
+        and not app.exception
+        and app.number_input(key="bb_n").value == -100.0
+    )
+
+
+def test_dg1_uplift_examples_4_7_12_and_4_7_13():
+    # Mesmos P, f, B, N e concreto dos dois exemplos LRFD, com d e bf W12×96.
+    inch, kip, ksi = 25.4, 4448.2216152605, 6.89475729317
+    b = Base(
+        19 * inch,
+        19 * inch,
+        12.7 * inch,
+        12.2 * inch,
+        0.900 * inch,
+        2 * inch,
+        50 * ksi,
+        1.5 * inch,
+        1.5 * inch,
+        4 * ksi,
+        10 * ksi,
+        1,
+        60 * kip,
+        107500,
+        20,
+    )
+    small = calculate(b, -100 * kip, 100 * kip * inch, 0)["dg1_uniaxial"]
+    assert small["rod_max"] / kip == pytest.approx(28.125)
+    assert small["contact"] == small["depth"] == 0
+    large = calculate(b, -100 * kip, 1000 * kip * inch, 0)["dg1_uniaxial"]
+    # Eq. 4-65. O guia subtrai 17,2 de 17,5 após arredondar o radical.
+    # Verificar tanto o equilíbrio sem arredondar quanto o valor tabulado.
+    assert large["depth"] / inch == pytest.approx(0.27432374731)
+    assert round(large["depth"] / inch, 1) == 0.3
+    assert 2 * large["rod_max"] / kip == pytest.approx(111.51885415)
+    assert 2 * large["rod_max"] / kip == pytest.approx(113, rel=0.015)
+    assert 2 * large["rod_max"] - large["contact"] == pytest.approx(100 * kip)
+    assert (
+        large["contact"] * (9.5 - large["depth"] / (2 * inch))
+        + 2 * large["rod_max"] * 8
+    ) / kip == pytest.approx(1000)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_dg1_uplift_crossing_far_anchor_line_and_pure_flexure(axis):
+    span = (BASE.length, BASE.width)[axis]
+    f = span / 2 - 40
+
+    def state(n, m):
+        return calculate(BASE, n, m if axis == 0 else 0, m if axis == 1 else 0)[
+            "dg1_uniaxial"
+        ]
+
+    U = 100000.0
+    at = state(-U, -U * f)
+    assert at["contact"] == 0 and at["rod_max"] == U / 2
+    above = state(-U, U * f + 1000)
+    assert above["contact"] > 0 and above["rod_max"] > U / 2
+    pure = state(0, -22e6)
+    assert pure["contact"] == pytest.approx(2 * pure["rod_max"])
+    assert pure["contact"] * (span / 2 + f - pure["depth"] / 2) == pytest.approx(22e6)
+    assert pure["ref"] == "DG1 §4.3.6"
+    assert calculate(BASE, -U, 20e6, 11e6)["dg1_uniaxial"] is None
+
+
+@pytest.mark.parametrize(
+    "tp,mode", [(12, "full"), (19, "short"), (25, "lift"), (45, "anchor")]
+)
+def test_dg1_axis_capacity_reaches_first_resistance(tp, mode):
+    b = replace(BASE, plate_t=tp)
+    n = 100000.0
+    cap = calculate(b, n, 0, 0)["capacities"][0]
+    r = calculate(b, n, cap, 0)["dg1_uniaxial"]
+    assert max(r["eta_plate"], r["eta_anchor"]) == pytest.approx(1)
+    if mode in ("full", "short"):
+        assert r["rod_max"] == 0
+        assert (r["depth"] > 106.25) == (mode == "full")
+        y = 450 - 2 * cap / n
+        assert r["depth"] == pytest.approx(y)
+        # Comprovação por equilíbrio da área sob uma faixa de 1 mm.
+        mm = min(106.25, y)
+        assert n / (320 * y) * mm * (106.25 - mm / 2) == pytest.approx(
+            0.9 * 250 * tp**2 / 4
+        )
+    if mode == "lift":
+        assert r["rod_max"] > 0 and r["eta_plate"] == pytest.approx(1)
+        assert r["depth"] < 106.25
+    if mode == "anchor":
+        assert r["rod_max"] == pytest.approx(BASE.rod_rd)
+    after = calculate(b, n, cap * 1.0001, 0)["dg1_uniaxial"]
+    assert max(after["eta_plate"], after["eta_anchor"]) > 1
+
+
+@pytest.mark.parametrize(
+    "u,v,count",
+    [
+        (0.05, 0.05, 5),
+        (0.18, 0.03, 4),
+        (0.4, 0.46, 3),
+        (0.01, 0.001, 4),
+        (0.000001, 0.000001, 5),
+    ],
+)
+def test_low_eccentricity_inverse_centroid_finds_all_contact_shapes(u, v, count):
+    n = 10000.0
+    r = calculate(BASE, n, -u * n * 225, v * n * 160)
+    assert r["method"] == "Hassan · apenas contato"
+    xy = r["poly"]
+    assert len(xy) == count
+    x, y = xy.T
+    cross = x * np.roll(y, -1) - y * np.roll(x, -1)
+    centroid = np.sum((xy + np.roll(xy, -1, axis=0)) * cross[:, None], axis=0) / (
+        3 * cross.sum()
+    )
+    np.testing.assert_allclose(centroid, [-u, v], rtol=0, atol=1e-12)
+    assert not any(r["tensions"])
+
+
+def test_hassan_all_rods_active_in_shallow_contact():
+    r = calculate(BASE, 0, 1e6, 0)
+    depth = r["area"] / BASE.width
+    assert depth < BASE.edge_y and all(r["tensions"] > 0)
+    assert r["tensions"][0] / r["tensions"][2] == pytest.approx(
+        (410 - depth) / (40 - depth)
+    )
+    assert r["concrete"][0] == pytest.approx(sum(r["tensions"]))
+    assert r["concrete"][0] * (225 - depth / 2) + 370 * (
+        r["tensions"][0] - r["tensions"][2]
+    ) == pytest.approx(1e6)
+
+
+def test_peak_strips_uniform_and_linear_pressure():
+    b = BASE
+    full = calculate(b, 100000, 0, 0)
+    for s in full["compression_strips"]:
+        assert s["peak_moment"] == pytest.approx(
+            100000 / (450 * 320) * s["projection"] ** 2 / 2
+        )
+    dry = calculate(b, -100000, 0, 0)
+    assert not any(row["peak_moment"] for row in dry["compression_strips"])
+    # Trecho linear, q=0 em y=175 mm e q=4 MPa na borda.
+    y = b.anchors[:, 0] * 225
+    slope = 4 / (50 * b.kc)
+    rods = b.ka * slope * np.maximum(175 - y, 0)
+    contact = 0.5 * 50 * 4 * b.width
+    axial = contact - sum(rods)
+    moment = contact * (225 - 50 / 3) - rods @ y
+    assert axial < 0
+    r = calculate(b, axial, moment, 0)
+    strips = {(s["axis"], s["side"]): s["peak_moment"] for s in r["compression_strips"]}
+    assert strips[0, -1] == 0.0
+    assert strips[0, 1] == pytest.approx(0.5 * 4 * 50 * (106.25 - 50 / 3))
+    for side in [-1, 1]:
+        assert strips[1, side] == pytest.approx(4 * 88**2 / 2)
+
+
+def test_domain_advice_and_uniaxial_no_solution():
+    b = BASE
+    c = calculate(b, 100000, 22e6, 15e6, column_mpx=100e6, column_mpy=100e6)
+    assert not c["scope_notes"]
+    d = calculate(b, 100000, 22e6, 15e6, column_mpx=40e6, column_mpy=40e6)
+    assert any("fora do intervalo" in n for n in d["scope_notes"])
+    with pytest.raises(ValueError):
+        calculate(b, 100000, 22e6, 15e6, column_mpx=0, column_mpy=50e6)
+    assert c["dg1_uniaxial"] is None
+    extreme = calculate(b, 1e5, 1e9, 0)
+    assert extreme["dg1_uniaxial"] is None and extreme["scope_notes"]
+
+
+def test_uniaxial_rejects_mathematical_root_with_compressed_rods():
+    axial = 4_500_000.0
+    q = 320 * 0.65 * 51
+    # P/q supera a distância da borda comprimida à fileira tracionada.
+    ecrit = (450 - axial / q) / 2
+    assert 410 < axial / q < 450
+    at = calculate(BASE, axial, ecrit * axial, 0)
+    assert at["dg1_uniaxial"]["rod_max"] == 0
+    after = calculate(BASE, axial, (ecrit + 0.01) * axial, 0)
+    assert after["dg1_uniaxial"] is None
+    assert any("compressão nas hastes" in note for note in after["scope_notes"])
+
+
+def test_biaxial_interaction_thin_plate_reaches_yield_before_rod_engagement():
+    b = replace(BASE, plate_t=19)
+    n = 1e5
+    r = calculate(b, n, 22e6, 15e6)
+    # A pressão ainda é inferior a 0,65 fmax nos dois eixos. T=0.
+    mx = 18_373_000.0
+    my = 14_512_812.5
+    np.testing.assert_allclose(r["capacities"], (mx, my))
+    assert r["interaction"] == pytest.approx((22e6 / mx) ** 2 + (15e6 / my) ** 2)
+    assert r["interaction"] > 1

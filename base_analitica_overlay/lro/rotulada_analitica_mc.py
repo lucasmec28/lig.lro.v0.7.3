@@ -19,6 +19,8 @@ def results(r,short=False):
         for row in checks:
             if row.id.startswith(('bp_uw_leg','bp_uw_length','bp_uw_overlap','bp_uw_shelf','bp_uw_edge','bp_anchor_washer_')):
                 group='Detalhamento governante'
+            elif row.id.startswith('p2_plate_'):
+                group='Placa perfurada sob V'
             elif row.id.startswith('p2_geom_'):
                 group='Dimensões da ancoragem'
             elif row.id.startswith('p2_') and row.id not in ('p2_open_friction','p2_union','p2_bearing_column'):
@@ -52,14 +54,28 @@ def contents(data,c,r,cone,short):
         ('p',c.project+' · '+conclusion(r)),('table',['Entrada','Valor de projeto'],inputs,[.33,.67]),('image',),
         ('table',['Verificação','Sd','Rd','Un.','Índice'],results(r,short=True),[.46,.16,.16,.09,.13]),
         ('p',(f"Maior utilização resistente {index_text(gov.ratio)} · {gov.name}. " if gov else 'Combinação sem verificação resistente solicitada. ')+conclusion(r)+'.')]
-    first.append(('p',a['ancoragem_aci']))
-    first.extend(('p',reason) for reason in dict.fromkeys(a['pendencias_tipo2']))
-    first.append(('p',FOUNDATION))
-    first.extend(('p',text) for text in warnings)
-    if short:first.append(('p','A tabela apresenta os índices governantes de detalhamento e dos componentes adicionais. A memória completa discrimina cada condição.'))
-    if short and any(not row.passed for row in r.checks):
-        first.append(('p','Verificações que excedem o limite: '+', '.join(row.name for row in r.checks if not row.passed)+'.'))
-    if short:return [first]
+    det=a['montagem_tipo2']
+    review=[('title','Condições do resultado e montagem'),('p',c.project+' · '+conclusion(r))]
+    review.extend(('p',text) for text in warnings)
+    if any(not row.passed for row in r.checks):
+        review.append(('p','Excedem o limite as verificações de '+', '.join(row.name for row in r.checks if not row.passed)+'.'))
+    review.extend(('p',reason) for reason in dict.fromkeys(a['pendencias_tipo2']))
+    review.append(('h','Ancoragem e dimensões de referência'))
+    review.append(('p',a['detalhe_tipo2']))
+    review.append(('p',f"Bloco com mínimos de {fmt(det['min_l'],1)} × {fmt(det['min_b'],1)} × {fmt(det['min_h'],1)} mm. "
+                       "A altura considera também o comprimento real de projeto do bloco. "
+                       "O comprimento enterrado soma hef, a altura máxima da porca e a ponta de uma bitola."))
+    if c.native_anchor_shear:
+        review.append(('p',f"Perna dos filetes de {fmt(data['weld'],2)} mm. Folga geométrica estimada de {fmt(det['clearance'],2)} mm, "
+                          "incluída a concordância do perfil W. Conferir acesso de execução."))
+    review.append(('p',a['ancoragem_aci']))
+    review.append(('p',FOUNDATION))
+    if short:
+        review.append(('h','Critérios e leitura'))
+        review.append(('p',STANDARDS))
+        if data['detail']==CURRENT:review.append(('p',SPEC))
+        review.append(('p','A tabela apresenta os índices governantes de detalhamento e dos componentes adicionais. A memória completa discrimina cada condição.'))
+        return [first,review]
     p=c.column
     detail=[('title','Geometria, equilíbrio e componentes'),('p',STANDARDS),
         ('eq',f"L = d + 4a₁ = {fmt(p.d,1)} + 4 × {fmt(c.a1,1)} = {fmt(c.L,1)} mm"),
@@ -87,8 +103,8 @@ def contents(data,c,r,cone,short):
                        ('p',f"hef físico = {fmt(c.hef,1)} mm, hcalc = {fmt(cone['hcalc'],1)} mm e borda mínima = {fmt(cone['cmin'],1)} mm. Foram comparadas as hastes isoladas e o grupo quando aplicável.")])
     elif c.N>=0:detail.append(('p','O cone de tração está sem solicitação nesta combinação.'))
     else:detail.append(('p','Cone fora do domínio declarado de cálculo.'))
-    pages=[first,detail]
-    if c.native_anchor_shear and c.V:
+    pages=[first,review,detail]
+    if c.native_anchor_shear and c.V and any(row.id=='p2_breakout' for row in r.checks):
         pages.append([('title','Ancoragem em concreto fissurado · corte'),
             ('p','As quatro hastes e as duas linhas alternativas equilibram a mesma força V. Para cada caso, o cálculo compara a borda na direção do corte e as duas bordas paralelas, conservando a geometria e os limites reais do bloco.'),
             ('eq','Vb = mín[7 (le/db)^0,2 √db √f′c ca^1,5; 9 √f′c ca^1,5]'),
@@ -115,10 +131,27 @@ def contents(data,c,r,cone,short):
             ('eq',f"VRd,grupo = ΣVRd,i = {fmt(ash['group_rd']/1000,3)} kN"),
             ('p',f"Esforço para a solda de cada arruela = Fv,Rd = {fmt(ash['weld_force_per_washer']/1000,3)} kN. O furo da placa é alargado e o da arruela é padrão. Conferir execução do detalhe centrado em quatro bordas e transferência local à placa."),
             ('p','As expressões especiais exigem tração admissível, radicando não negativo e si ≤ 1. Fora desse domínio o aplicativo atribui resistência de grupo nula.')])
+    path=a.get('corte_local')
+    if path:
+        pages.append([('title','Caminho do corte na ligação com arruelas soldadas'),
+            ('p','Cada metade simétrica recebe metade do corte. Para uma haste adota-se a linha inteira ativa, com duas hastes. '
+                 'O braço de flexão local segue a hipótese de curvatura reversa do DG1.'),
+            ('eq',f"Q = |V|/2 = {fmt(path['rod_force']/1000,3)} kN     er = (tp + ta/2)/2 = {fmt(path['arm'],3)} mm"),
+            ('eq',f"Mr = Q er = {fmt(path['m']/1000,3)} kN·mm"),
+            ('p','O grupo de filetes da arruela é dimensionado à força resistente não reduzida de uma haste. '
+                 'O equilíbrio local da alma usa o cortante aplicado na ligação. A distância do centro da arruela '
+                 'à face superior acrescenta ta/2, e a translação ao plano médio da placa acrescenta tp/2.'),
+            ('eq','Malma = |V| (er + ta/2)     Mloc = |V| (er + ta/2 + tp/2)'),
+            ('p','Os momentos nas três seções representam o mesmo caminho de forças. O equilíbrio global da base conserva M aplicado igual a zero.'),
+            ('p',f"Abertura adotada para as áreas líquidas de {fmt(path['diameter'],2)} mm, com 2 mm de acréscimo. "
+                 f"Trecho reto da alma de {fmt(path['web_length'],2)} mm. Cada corte longitudinal passa pelos dois furos físicos de um lado. "
+                 + ("Os dois caminhos de rasgamento usam uma ou duas aberturas. O corte transversal usa a largura líquida da placa."
+                    if 'moment' in path else "As dimensões impedem aplicar todas as verificações da faixa. Consultar as condições do resultado.")),
+            ('p','As faixas correspondem a verificações nominais por seção e não resolvem a flexão bidimensional do painel perfurado.')])
     for start in range(0,len(r.checks),5):
         page=[('title','Verificações dos componentes')]
         for row in r.checks[start:start+5]:
-            page.extend([('h',row.name),('eq',row.equation),('p',row.substitution),
+            page.extend([('h',row.name),('eq',row.equation),('p',row.substitution.replace('; ','. ').replace(';','. ')),
                          ('p',row.reference+' · índice '+index_text(row.ratio))])
         pages.append(page)
     return pages

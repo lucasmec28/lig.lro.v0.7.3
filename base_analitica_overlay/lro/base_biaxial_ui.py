@@ -1,101 +1,449 @@
-"""Interface independente para a placa sem nervuras sob flexão biaxial."""
+"""Placa sem enrijecedores sob esforços simultâneos na face da placa."""
 
-import matplotlib.pyplot as plt
-import numpy as np
+import json
+from math import pi
+
 import streamlit as st
-from matplotlib.patches import Rectangle
 
-from .base_biaxial import Base, calculate
+from .base_analitica import ANCHORS as UNC
+from .base_analitica import fmt as f
+from .base_biaxial_desenho import image
+from .base_biaxial_mc import (
+    DATA,
+    OBLIQUE,
+    PATHS,
+    PLATES,
+    PROFILES,
+    SCOPE,
+    STANDARDS,
+    direction,
+    evaluate,
+    normalize,
+    ratio,
+    reports,
+    uniaxial_text,
+    washer_text,
+)
 from .base_plate import ANCHORS, DETAIL
-from .base_biaxial_componentes import (Foundation, anchor_concrete, anchor_forces, column_weld,
-                                       rod_checks, rod_material)
-from .models import STEELS, profiles
 
 
 def number(col, key, label, initial):
-    return col.number_input(label, value=float(initial), key="bb_" + key, format="%.3f")
+    name = "bb_" + key
+    if name not in st.session_state:
+        st.session_state[name] = float(initial)
+    return col.number_input(label, key=name, format="%.3f")
 
 
-def drawing(base, result):
-    fig, ax = plt.subplots(figsize=(5, 4))
-    ax.add_patch(
-        Rectangle(
-            (-base.width / 2, -base.length / 2), base.width, base.length, fill=False, linewidth=2
+def unc_area(label):
+    a = UNC[label.replace('"', "″")]
+    return pi / 4 * (a.db - 0.9743 * 25.4 / a.threads_inch) ** 2
+
+
+def use_unc():
+    st.session_state.bb_at = unc_area(st.session_state.bb_db)
+
+
+def load_json():
+    try:
+        up = st.session_state.biaxial_upload
+        if up is None or up.size > 100000:
+            raise ValueError("Selecione um projeto JSON da base de até 100 kB.")
+        data = json.loads(up.getvalue())
+        if (
+            not isinstance(data, dict)
+            or data.get("type") != "base_w_biaxial"
+            or data.get("version") != 1
+        ):
+            raise ValueError(
+                "O arquivo deve ser um projeto base W biaxial da versão 1."
+            )
+        inputs = data["inputs"]
+        if not isinstance(inputs, dict) or set(inputs) != set(DATA):
+            raise ValueError(
+                "O conjunto de dados da base está incompleto ou contém campos desconhecidos."
+            )
+        result = evaluate(inputs)
+    except (KeyError, ValueError, TypeError, ArithmeticError, RecursionError) as exc:
+        st.session_state.biaxial_import_error = "Projeto mantido. " + str(exc)
+        return
+    state = {"bb_" + k: v for k, v in result["inputs"].items()}
+    st.session_state.update(state)
+    st.session_state.biaxial_project_inputs = state
+    st.session_state.pop("biaxial_import_error", None)
+    st.session_state.pop("biaxial_report", None)
+
+
+def show_result(case, encoded):
+    r, b = case["result"], case["base"]
+    st.subheader(r["method"])
+    crit = case["critical"]
+    msg = case["status"] + " · " + crit[0] + " · η = " + ratio(crit[-1])
+    if crit[-1] > 1 or case["issues"]:
+        st.warning(msg)
+    else:
+        st.info(msg)
+    st.caption(SCOPE)
+    for note in case["issues"] + case["warnings"]:
+        st.warning(note)
+    a, p, q = st.columns(3)
+    a.metric("Resultante de contato", f(r["concrete"][0] / 1000) + " kN")
+    p.metric("Pressão máxima", f(r["qmax"], 3) + " MPa")
+    q.metric("Área de contato", f(r["area"] / 100, 1) + " cm²")
+    png = image(case)
+    st.image(png, width="stretch")
+    st.caption(
+        "Planta com os furos reais e a região de contato do modelo. O corte à direita representa o detalhe em elevação. A tração nas hastes é indicada em laranja."
+    )
+    st.subheader("Projeto e memória")
+    a, bx = st.columns(2)
+    a.download_button(
+        "Baixar projeto JSON",
+        encoded,
+        "Base_W_biaxial.json",
+        "application/json",
+        key="biaxial_save",
+    )
+    bx.download_button(
+        "Baixar desenho SVG",
+        image(case, "svg"),
+        "Base_W_biaxial.svg",
+        "image/svg+xml",
+        key="biaxial_svg",
+    )
+    detailed = st.checkbox(
+        "Memória detalhada com equações e hipóteses", key="biaxial_detailed"
+    )
+    key = (encoded, detailed)
+    if st.session_state.get("biaxial_report", (None,))[0] != key:
+        st.session_state.pop("biaxial_report", None)
+    if st.button("Gerar memória da base biaxial", key="biaxial_generate"):
+        st.session_state.biaxial_report = (key, *reports(case, not detailed, png))
+    if "biaxial_report" in st.session_state:
+        _, doc, pdf = st.session_state.biaxial_report
+        name = "Base_W_biaxial_" + ("detalhada" if detailed else "resumida")
+        a, bx = st.columns(2)
+        a.download_button(
+            "Baixar Word",
+            doc,
+            name + ".docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            key="biaxial_word",
+        )
+        bx.download_button(
+            "Baixar PDF", pdf, name + ".pdf", "application/pdf", key="biaxial_pdf"
+        )
+    st.subheader("Índices dos componentes")
+    st.caption(
+        "Limite de cada linha igual a 1,000. As comparações usam os valores sem arredondamento. Nas linhas sem unidade, Sd mostra o índice calculado."
+    )
+    st.dataframe(
+        [
+            {
+                "Verificação": title,
+                "Sd": sd,
+                "Rd": rd,
+                "Unidade": unit,
+                "Índice": ratio(ix),
+                "Situação": "Excede" if ix > 1 else "Dentro do limite",
+            }
+            for title, sd, rd, unit, ix in case["checks"]
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        " · ".join(
+            f"Caso {i} — {a['title']}" for i, a in enumerate(case["patterns"], 1)
         )
     )
-    poly = result["poly"]
-    if len(poly) > 2 and result["qmax"] > 0:
-        ax.fill(
-            -poly[:, 1] * base.width / 2,
-            poly[:, 0] * base.length / 2,
-            color="#c1dbec",
-            label="Contato",
-        )
-    for y in (-base.depth / 2, base.depth / 2 - base.flange_t):
-        ax.add_patch(
-            Rectangle(
-                (-base.flange_width / 2, y), base.flange_width, base.flange_t, color="#485866"
+    with st.expander("Pressão, flexão da placa e equilíbrio", expanded=True):
+        st.write(f"Resistência de apoio LRFD de {f(0.65 * b.nominal_bearing, 3)} MPa.")
+        if r["limit"] is not None:
+            st.write(
+                "Pressão limite calibrada por Hassan de " + f(r["limit"], 3) + " MPa."
             )
+            st.caption(
+                "Bloco de pressão uniforme. Em grande excentricidade, as trações são proporcionais à distância ao eixo instantâneo adotado."
+            )
+        elif r["method"].endswith("elástica"):
+            st.caption(
+                "Placa rígida com reação unilateral em compressão e hastes em tração. O modelo elástico complementar depende das rigidezes informadas."
+            )
+        if r["interaction"] is not None:
+            x, y = r["capacities"]
+            st.write(
+                f"Índice parcial · DG1 §4.3.11, equação 4-69 · ({f(case['inputs']['mx'])}/{f(x / 1e6, 3)})² + ({f(case['inputs']['my'])}/{f(y / 1e6, 3)})² = **{ratio(r['interaction'])}**."
+            )
+            st.caption(
+                "Capacidades uniaxiais parciais para o mesmo N. A flexão considera o trecho efetivamente carregado até a maior projeção e a passagem de contato puro para contato com tração. A interação global exige todos os modos resistentes."
+            )
+        elif r["capacities"] is None:
+            st.caption(
+                "A interação 4-69 requer compressão axial e cortante independente das hastes."
+            )
+        uni = r.get("dg1_uniaxial")
+        if uni:
+            st.write(uni["ref"] + " · " + uni["case"] + ". " + uniaxial_text(uni))
+        if max(r["tensions"]) > 0 and r["strip"]:
+            width, arm, rd = r["strip"]
+            st.write(
+                f"DG1 §4.3.2 · Faixa de tração a 45° com largura de {f(width)} mm, braço de {f(arm)} mm e resistência de {f(rd / 1000)} kN por haste."
+            )
+        st.caption(
+            "O corte bruto considera as ações simultâneas integradas além de cada linha de referência. A faixa comprimida representa a flexão local apenas pela reação de apoio."
         )
-    ax.plot([0, 0], [-base.depth / 2, base.depth / 2], color="#485866", linewidth=2)
-    for i, ((u, v), force) in enumerate(zip(base.anchors, result["tensions"]), 1):
-        x, y = -v * base.width / 2, u * base.length / 2
-        ax.plot(x, y, "o", color="#a74b24" if force > 1e-4 else "#34404a")
-        ax.annotate(str(i), (x, y), xytext=(4, 4), textcoords="offset points")
-    ax.set(aspect="equal", xlabel="x · paralelo às mesas (mm)", ylabel="y · paralelo à alma (mm)")
-    if result["qmax"] > 0:
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2))
-    fig.tight_layout()
-    return fig
+        if r.get("compression_strips"):
+            st.dataframe(
+                [
+                    {
+                        "Faixa": direction(v["axis"], v["side"]),
+                        "Balanço (mm)": v["projection"],
+                        "Momentos (kN·m/m)": v["peak_moment"] / 1000,
+                        "Espessura necessária (mm)": v["required_t"],
+                        "Índice": ratio(v["ratio"]),
+                    }
+                    for v in r["compression_strips"]
+                ],
+                hide_index=True,
+            )
+        dn, dmx, dmy = r["residual"]
+        st.caption(
+            f"Resíduos de equilíbrio · N = {dn / 1000:.3g} kN · Mx = {dmx / 1e6:.3g} kN·m · My = {dmy / 1e6:.3g} kN·m."
+        )
+    st.subheader("Chumbadores e ancoragem no concreto")
+    st.caption(
+        f"Resistências por haste de {f(case['tr'] / 1000, 3)} kN em tração e {f(case['vr'] / 1000, 3)} kN em corte. A tração considera o menor entre o valor declarado e a resistência do aço pelo ACI 318-19."
+    )
+    if len(case["patterns"]) > 1:
+        st.caption(
+            "Hipóteses alternativas para o corte. No caso 1 as quatro hastes recebem corte desde o início. No caso 2 cada fileira dianteira recebe o corte da respectiva direção. Confirmar o contato no furo alargado com arruela solta."
+        )
+    for i, pattern in enumerate(case["patterns"], 1):
+        st.markdown(f"**Caso {i} · {pattern['title']}**")
+        st.dataframe(
+            [
+                {
+                    "Haste": a["id"],
+                    "x (mm)": a["x"],
+                    "y (mm)": a["y"],
+                    "T (kN)": a["tension"] / 1000,
+                    "Vx (kN)": a["vx"] / 1000,
+                    "Vy (kN)": a["vy"] / 1000,
+                    "V (kN)": a["shear"] / 1000,
+                    "T/Rd": a["beta_n"],
+                    "V/Rd": a["beta_v"],
+                    "Índice": ratio(a["ratio"]),
+                }
+                for a in pattern["rods"]
+            ],
+            hide_index=True,
+        )
+        if pattern["bearing"]:
+            with st.expander("Contato nos furos · " + pattern["title"]):
+                st.caption(
+                    "Esmagamento e rasgamento da placa após a mobilização da folga. Estimativa por analogia com a NBR 8800, 6.3.3.3(a)."
+                )
+                st.dataframe(
+                    [
+                        {
+                            "Haste": q["ids"][0],
+                            "Limite": q["limit"],
+                            "ℓf (mm)": q["lf"],
+                            "V (kN)": q["demand"] / 1000,
+                            "Esmagamento (kN)": q["bearing_rd"] / 1000,
+                            "Rasgamento (kN)": q["tearout_rd"] / 1000,
+                            "Índice": ratio(q["ratio"]),
+                        }
+                        for q in pattern["bearing"]
+                    ],
+                    hide_index=True,
+                )
+                st.caption(washer_text(pattern["bearing"][0]))
+        con = pattern["concrete"]
+        if not con:
+            continue
+        if con.get("pryout", {}).get("oblique"):
+            st.caption(OBLIQUE)
+        if con["checks"]:
+            with st.expander("Resultados no concreto · " + pattern["title"]):
+                st.dataframe(
+                    [
+                        {
+                            "Modo": a["label"],
+                            "Hastes": ", ".join(a["ids"]),
+                            "Sd (kN)": a["demand"] / 1000,
+                            "Rd (kN)": a["resistance"] / 1000,
+                            "Índice": ratio(a["ratio"]),
+                            "Referência": a["method"],
+                        }
+                        for a in con["checks"]
+                    ],
+                    hide_index=True,
+                )
+        else:
+            st.caption("Sem solicitação nos modos do concreto para esta hipótese.")
+        env = con["envelope"]
+        st.write(
+            f"Envoltória parcial aço e concreto · βN = {f(env['beta_N'], 3)} · βV = {f(env['beta_V'], 3)} · índice de {ratio(env['ratio'])}."
+        )
+    if case["inputs"]["weld"]:
+        st.subheader("Solda entre pilar e placa")
+        st.dataframe(
+            [
+                {
+                    "Parte": v["part"],
+                    "L útil (mm)": v["length"],
+                    "Perna real (mm)": v["leg"],
+                    "Mín. (mm)": v["minimum"],
+                    "Máx. borda (mm)": v["maximum"],
+                    "Perna de cálculo (mm)": v["effective"]
+                    if v["length"] > 0
+                    else None,
+                }
+                for v in case["limits"]
+            ],
+            hide_index=True,
+        )
+        st.caption(
+            "Filetes contínuos. A perna usada no cálculo é limitada a L/4, inclusive para comprimentos inferiores a 40 mm. A faixa de borda adota o detalhe convencional sem reforço. ABNT NBR 8800, 6.2.6.2."
+        )
+    if case["weld"]:
+        segments = case["weld"]["segments"]
+        critical = max(segments, key=lambda s: s["ratio"])
+        st.write(
+            f"Filete crítico · {critical['id']} · Sd/Rd = {ratio(critical['ratio'])}."
+        )
+        st.dataframe(
+            [
+                {
+                    "Filete": s["id"],
+                    "L efetivo (mm)": s["length_mm"],
+                    "Garganta (mm)": s["throat_mm"],
+                    "Tensão (MPa)": s["max_stress_MPa"],
+                    "Resistência (MPa)": s["design_MPa"],
+                    "Índice": ratio(s["ratio"]),
+                }
+                for s in segments
+            ],
+            hide_index=True,
+        )
+        st.caption(
+            "Grupo elástico com N integral inclusive em compressão, Mx, My, Vx e Vy. Garganta a = zc/√2. E70, fw = 485 MPa e γw2 = 1,35. Combinação normal."
+        )
+    st.caption(STANDARDS)
 
 
 def render():
     st.title("Base W sem enrijecedores · flexão biaxial")
+    st.info(
+        "Recalcule os projetos anteriores à R02 que usaram a interação biaxial do DG1. "
+        "A revisão corrige a resistência em situações nas quais a placa atinge o limite de flexão antes de os chumbadores entrarem em tração."
+    )
     st.caption(
         "Quatro chumbadores externos iguais. Ações simultâneas de cálculo na face da placa. "
         "N positivo comprime. Para as reações, Mx = Σ yRz e My = −Σ xRz."
     )
+    with st.sidebar:
+        st.caption("Base W biaxial · R02")
+        st.file_uploader(
+            "Abrir projeto de base biaxial", type=["json"], key="biaxial_upload"
+        )
+        st.button("Carregar projeto da base", key="biaxial_load", on_click=load_json)
+        if st.session_state.get("biaxial_import_error"):
+            st.error(st.session_state["biaxial_import_error"])
     saved = st.session_state.get("biaxial_project_inputs", {})
     for key, value in saved.items():
         if key not in st.session_state:
             st.session_state[key] = value
-    profile_catalog = {k: p for k, p in profiles().items() if p.family == "W"}
+    for key in ("project", "w", "weld"):
+        if "bb_" + key not in st.session_state:
+            st.session_state["bb_" + key] = DATA[key]
+    st.text_input(
+        "Identificação da combinação",
+        key="bb_project",
+        max_chars=150,
+    )
+    st.markdown("**1 · Ações de cálculo e seção**")
+    profile_catalog = PROFILES
     sections = list(profile_catalog)
-    default = next((k for k in sections if k == "W 250 x 44,8"), sections[0])
     a, b, c = st.columns(3)
-    axial = number(a, "n", "N (kN)", 100)
-    mx = number(b, "mx", "Mx · eixo forte (kN·m)", 22)
-    my = number(c, "my", "My · eixo fraco (kN·m)", 15)
+    number(a, "n", "N (kN)", 100)
+    number(b, "mx", "Mx · eixo forte (kN·m)", 22)
+    number(c, "my", "My · eixo fraco (kN·m)", 15)
     a, b = st.columns(2)
-    p = profile_catalog[
-        a.selectbox("Perfil W", sections, index=sections.index(default), key="bb_w")
-    ]
-    steel = STEELS[
-        b.selectbox(
-            "Aço da placa", [k for k, v in STEELS.items() if v.plate_allowed], key="bb_steel"
+    p = profile_catalog[a.selectbox("Perfil W", sections, key="bb_w")]
+    b.selectbox("Aço da placa", list(PLATES), key="bb_steel")
+    if st.checkbox(
+        "Conferir a faixa estudada por Hassan com Mpx e Mpy da coluna",
+        key="bb_check_plastic",
+    ):
+        a, b = st.columns(2)
+        number(a, "mpx", "Mpx nominal da coluna (kN·m)", 0.0)
+        number(b, "mpy", "Mpy nominal da coluna (kN·m)", 0.0)
+        st.caption(
+            "Momentos plásticos da seção bruta do pilar, obtidos com os módulos plásticos e o aço do perfil."
         )
-    ]
+    st.markdown("**2 · Placa e chumbadores**")
     a, b, c = st.columns(3)
-    length = number(a, "l", "Placa L · direção y (mm)", 450)
-    width = number(b, "b", "Placa B · direção x (mm)", 320)
-    thickness = number(c, "tp", "Espessura da placa (mm)", 25)
-    ey = number(a, "ey", "Centro da haste à borda em y (mm)", 40)
-    ex = number(b, "ex", "Centro da haste à borda em x (mm)", 40)
+    number(a, "l", "Placa L · direção y (mm)", 450)
+    number(b, "b", "Placa B · direção x (mm)", 320)
+    number(c, "tp", "Espessura da placa (mm)", 25)
+    number(a, "ey", "Centro da haste à borda em y (mm)", 40)
+    number(b, "ex", "Centro da haste à borda em x (mm)", 40)
     label = c.selectbox("Bitola da haste", list(ANCHORS), key="bb_db")
+    det = DETAIL[label]
+    st.caption(
+        f"{p.name} · d = {f(p.d)} mm · bf = {f(p.bf)} mm. "
+        f"Chumbador {label} · furo Ø{f(det['df'], 1)} mm · arruela solta {f(det['washer_side'], 1)} × {f(det['washer_t'], 1)} mm (lado × espessura). "
+        f"Referência da Tabela 18 para borda e passo de {f(det['a1'], 1)} e {f(det['a2'], 1)} mm."
+    )
+    with st.expander("Faixas geométricas para as bordas da placa"):
+        half = det["washer_side"] / 2
+        low = max(half, det["a1"])
+        pitch = max(det["a2"] / 2, half)
+        bx = st.session_state.bb_b / 2
+        ly = st.session_state.bb_l / 2
+        zf = (
+            max(0.0, st.session_state.get("bb_leg_f", DATA["leg_f"]))
+            if st.session_state.get("bb_weld", True)
+            else 0.0
+        )
+        for axis, top in (
+            ("x", bx - pitch),
+            ("y", min(ly - pitch, ly - p.d / 2 - zf - half)),
+        ):
+            if top >= low:
+                st.write(f"Borda em {axis} de {f(low, 1)} a {f(top, 1)} mm.")
+            else:
+                st.warning(
+                    f"Sem intervalo para a borda em {axis}. Aumente a placa ou reveja a bitola e o detalhe."
+                )
+        st.caption(
+            "Faixas considerando as referências de borda e passo da Tabela 18, arruelas centradas e filete externo à mesa em toda a largura. Nos limites pode faltar folga para montagem e ferramentas."
+        )
+        st.caption(
+            f"Para avaliar a faixa local de tração do DG1, o centro da haste deve ficar dentro da largura da mesa. Isso exige borda em x maior que {f(bx - p.bf / 2, 1)} mm."
+        )
     with st.expander("Chumbadores, apoio e transferência do corte", expanded=True):
         a, b, c = st.columns(3)
-        fc = number(a, "fc", "Concreto f′c (MPa)", 30)
-        grout = number(b, "grout", "Resistência do graute (MPa)", 60)
-        ratio = number(c, "ratio", "A2/A1 efetiva para apoio", 1)
+        number(a, "fc", "Concreto f′c (MPa)", 30)
+        number(b, "grout", "Resistência do graute (MPa)", 60)
+        number(c, "ratio", "A2/A1 efetiva para apoio", 1)
         st.caption(
             "A2 é a área efetiva de confinamento. O ganho de pressão tem o limite do DG1. "
             "O croqui representa o contato sobre a área bruta do retângulo."
         )
         a, b, c = st.columns(3)
-        area = number(a, "at", "Área resistente da rosca (mm²)", 215)
-        le = number(b, "le", "Comprimento deformável equivalente (mm)", 400)
-        kc = number(c, "kc", "Rigidez equivalente do apoio (N/mm³)", 20)
-        rd = number(a, "rd", "Resistência de cálculo por haste à tração (kN)", 60)
+        number(a, "at", "Área resistente da rosca (mm²)", 215)
+        number(b, "le", "Comprimento deformável equivalente (mm)", 400)
+        number(c, "kc", "Rigidez equivalente do apoio (N/mm³)", 20)
+        number(a, "rd", "Resistência de cálculo por haste à tração (kN)", 60)
+        b.button(
+            "Aplicar área UNC para " + label, key="biaxial_use_unc", on_click=use_unc
+        )
+        st.caption(
+            f"Referência para rosca UNC de {label} com {f(UNC[label.replace(chr(34), '″')].threads_inch, 1)} fios/pol. · At = {f(unc_area(label), 3)} mm². Confirmar a rosca fornecida."
+        )
         st.caption(
             "Informe a resistência da haste para a combinação e o critério adotados. "
             "Rigidez da haste = 200 000 MPa × área resistente / comprimento deformável. "
@@ -103,272 +451,56 @@ def render():
         )
         path = st.selectbox(
             "Caminho do cortante",
-            [
-                "Sem cortante",
-                "Atrito ou chave verificados separadamente",
-                "Cortante transmitido pelos chumbadores",
-            ],
+            list(PATHS),
             key="bb_path",
         )
         a, b = st.columns(2)
-        fy_rod = number(a, "fy_rod", "Aço da haste · fy (MPa)", 250)
-        fu_rod = number(b, "fu_rod", "Aço da haste · fu (MPa)", 400)
-        vx = vy = 0.
+        number(a, "fy_rod", "Aço da haste · fy (MPa)", 250)
+        number(b, "fu_rod", "Aço da haste · fu (MPa)", 400)
         if path != "Sem cortante":
-            vx = number(a, "vx", "Vx · paralelo às mesas (kN)", 0)
-            vy = number(b, "vy", "Vy · paralelo à alma (kN)", 0)
+            number(a, "vx", "Vx · paralelo às mesas (kN)", 0)
+            number(b, "vy", "Vy · paralelo à alma (kN)", 0)
     with st.expander("Bloco de concreto e graute"):
-        st.caption("Distâncias em planta da borda da placa até a face livre do concreto, em cada sentido. "
-                   "Admite-se concreto normal fissurado, solicitação estática, barra moldada com porca heavy hex "
-                   "enterrada diretamente em concreto íntegro e sem crédito de armadura.")
+        st.caption(
+            "Distâncias em planta da borda da placa até a face livre do concreto, em cada sentido. "
+            "Admite-se concreto normal fissurado, solicitação estática, barra moldada com porca heavy hex "
+            "enterrada diretamente em concreto íntegro e sem crédito de armadura."
+        )
         cols = st.columns(4)
-        margins = tuple(number(col, "m_" + key, "Borda " + label + " (mm)", 150)
-                        for col, key, label in zip(cols, ("xm","ym","xp","yp"), ("−x","−y","+x","+y")))
-        a, b, c = st.columns(3)
-        foundation = Foundation(margins, number(a, "h_bloco", "Altura do bloco (mm)", 700),
-                                number(b, "hef", "Embutimento efetivo hef (mm)", 400),
-                                number(c, "h_grout", "Espessura do graute (mm)", 40))
-    with st.expander("Solda entre pilar e placa"):
-        check_weld = st.checkbox("Verificar os quatro filetes retos", value=True, key="bb_weld")
-        st.caption("Um filete na face externa de cada mesa e um em cada face da alma. "
-                   "O comprimento de alma usa a parte reta do perfil. Informe o desconto adicional em cada ponta.")
-        a, b = st.columns(2)
-        leg_f = number(a, "leg_f", "Perna do filete de mesa (mm)", 6)
-        leg_w = number(b, "leg_w", "Perna do filete de alma (mm)", 5)
-        loss_f = number(a, "loss_f", "Desconto em cada ponta · mesa (mm)", 0)
-        loss_w = number(b, "loss_w", "Desconto em cada ponta · alma (mm)", 0)
-    st.session_state["biaxial_project_inputs"] = {
-        k: v for k, v in st.session_state.items() if isinstance(k, str) and k.startswith("bb_")
-    }
-    try:
-        if not steel.plate_min <= thickness <= steel.plate_max:
-            raise ValueError("Espessura fora do intervalo do aço selecionado.")
-        if area <= 0 or area > np.pi * ANCHORS[label] ** 2 / 4 or le <= 0:
-            raise ValueError("Confira a área resistente da rosca e o comprimento deformável.")
-        hole = DETAIL[label]["df"]
-        if (
-            min(ex, ey, width / 2 - ex, length / 2 - ey) <= hole / 2
-            or length / 2 - ey - hole / 2 <= p.d / 2
+        for col, key, face in zip(
+            cols, ("xm", "ym", "xp", "yp"), ("−x", "−y", "+x", "+y")
         ):
-            raise ValueError(
-                "O furo deve caber na placa, ficar além da mesa e separado dos demais furos."
-            )
-        tension_rd, shear_rd = rod_material(area, fy_rod, fu_rod, ANCHORS[label], rd * 1000)
-        base = Base(
-            length,
-            width,
-            p.d,
-            p.bf,
-            p.tf,
-            thickness,
-            steel.fy,
-            ey,
-            ex,
-            fc,
-            grout,
-            ratio,
-            tension_rd,
-            200000 * area / le,
-            kc,
+            number(col, "m_" + key, "Borda " + face + " (mm)", 150.0)
+        a, b, c = st.columns(3)
+        number(a, "h_bloco", "Altura do bloco (mm)", 700)
+        number(b, "hef", "Embutimento efetivo hef (mm)", 400)
+        number(c, "h_grout", "Espessura do graute (mm)", 40)
+    with st.expander("Solda entre pilar e placa"):
+        st.checkbox("Verificar os quatro filetes retos", key="bb_weld")
+        st.caption(
+            "Um filete na face externa de cada mesa e um em cada face da alma. "
+            "O comprimento de alma usa a parte reta do perfil. Informe o desconto adicional em cada ponta."
         )
-        result = calculate(
-            base, axial * 1000, mx * 1e6, my * 1e6, path != "Cortante transmitido pelos chumbadores"
-        )
-    except ValueError as exc:
+        a, b = st.columns(2)
+        number(a, "leg_f", "Perna do filete de mesa (mm)", 6)
+        number(b, "leg_w", "Perna do filete de alma (mm)", 5)
+        number(a, "loss_f", "Desconto em cada ponta · mesa (mm)", 0)
+        number(b, "loss_w", "Desconto em cada ponta · alma (mm)", 0)
+    state = {
+        "bb_" + k: st.session_state.get("bb_" + k, saved.get("bb_" + k, v))
+        for k, v in DATA.items()
+    }
+    st.session_state.biaxial_project_inputs = state
+    try:
+        data = normalize({k: state["bb_" + k] for k in DATA})
+        case = evaluate(data)
+    except (ValueError, ArithmeticError) as exc:
+        st.session_state.pop("biaxial_report", None)
         st.error(str(exc))
         return
-    st.subheader(result["method"])
-    st.caption(f"Resistência à tração usada no cálculo por haste: {tension_rd / 1000:.2f} kN "
-               "(menor entre o valor declarado e o do aço pelo ACI 318-19).")
-    if result["note"]:
-        st.warning(result["note"] + " Os resultados abaixo são do modelo elástico complementar.")
-    if "elástica" in result["method"]:
-        st.info(
-            "Modelo complementar de placa globalmente rígida, apoio elástico apenas em compressão e "
-            "hastes apenas em tração. Confirme as rigidezes e a aplicabilidade da hipótese de placa rígida. "
-            "A calibração de Hassan et al. abrange compressão axial e momento."
-        )
-    elif result["method"].startswith("Hassan"):
-        st.caption(
-            "Hassan et al. (2021), β = 1. Pressão uniforme no polígono de contato e trações "
-            "proporcionais à distância ao eixo instantâneo de rotação no regime de grande excentricidade."
-        )
-    if result["method"].startswith("Hassan"):
-        st.caption(
-            "O estudo variou |Mx|/Mpx + |My|/Mpy entre 0,2 e 0,7, com momentos plásticos do "
-            "pilar. Confira esse intervalo para o perfil e o aço efetivamente utilizados."
-        )
-    if result["limit"] is not None:
-        st.write(f"Limite de pressão calibrado pelo artigo: {result['limit']:.3f} MPa.")
-        if (
-            not 1 <= length / width <= 2
-            or axial * 1000 > 0.30 * 0.65 * base.nominal_bearing * length * width
-        ):
-            st.warning(
-                "A relação L/B ou a compressão axial extrapola o intervalo estudado por Hassan et al."
-            )
-    a, b = st.columns(2)
-    fig = drawing(base, result)
-    a.pyplot(fig)
-    plt.close(fig)
-    b.metric("Resultante de contato", f"{result['concrete'][0] / 1000:.2f} kN")
-    pressure_label = (
-        "Pressão do bloco equivalente"
-        if result["method"].startswith("Hassan")
-        else "Pressão máxima"
+    encoded = json.dumps(
+        {"type": "base_w_biaxial", "version": 1, "inputs": data},
+        ensure_ascii=False,
+        indent=2,
     )
-    b.metric(pressure_label, f"{result['qmax']:.3f} MPa")
-    b.metric("Área de contato", f"{result['area'] / 100:.1f} cm²")
-    rows = [
-        {
-            "Haste": i,
-            "x (mm)": -v * width / 2,
-            "y (mm)": u * length / 2,
-            "Tração (kN)": t / 1000,
-            "T/Rd": t / base.rod_rd,
-        }
-        for i, ((u, v), t) in enumerate(zip(base.anchors, result["tensions"]), 1)
-    ]
-    st.dataframe(rows, hide_index=True)
-    strip = result["strip"]
-    if max(result["tensions"]) > 0:
-        if strip is None:
-            st.caption(
-                "O centro da haste fica fora da largura da mesa. A faixa unidirecional de "
-                "tração junto à mesa requer outro modelo para este arranjo."
-            )
-        else:
-            width_strip, arm, rd_strip = strip
-            st.write(
-                f"Flexão local da placa por haste, DG1 §4.3.2 (dispersão a 45° até a mesa). "
-                f"Largura efetiva {width_strip:.1f} mm, balanço {arm:.1f} mm, "
-                f"resistência por faixa {rd_strip / 1000:.2f} kN, "
-                f"maior T/Rd = {max(result['tensions']) / rd_strip:.3f}."
-            )
-    st.subheader("Verificações")
-    bearing_rd = 0.65 * base.nominal_bearing
-    st.write(
-        f"Pressão do modelo / resistência de apoio LRFD = {result['qmax'] / bearing_rd:.3f} "
-        f"(resistência utilizada: {bearing_rd:.3f} MPa)."
-    )
-    if result["interaction"] is not None:
-        x, y = result["capacities"]
-        st.write(
-            f"Índice parcial · DG1 §4.3.11, equação 4-69: ({mx:.2f}/{x / 1e6:.2f})² + "
-            f"({my:.2f}/{y / 1e6:.2f})² = **{result['interaction']:.3f}** · limite 1,000."
-        )
-        st.caption(
-            "Índice dos componentes calculados para o mesmo N, considerando apoio, flexão da placa e "
-            "resistência à tração adotada para as hastes. Para a flexão no contato, a pressão uniforme "
-            "é limitada pelas projeções completas da placa nas duas direções. A verificação global da eq. 4-69 requer as resistências uniaxiais que incluam todos os modos de falha."
-        )
-    elif result["capacities"] is not None:
-        st.warning(
-            "Sem capacidade positiva nos dois eixos, ou alavanca fora da geometria do exemplo 4.7-14. "
-            "A interação 4-69 não foi calculada."
-        )
-    else:
-        st.caption("A interação 4-69 requer compressão axial e cortante independente das hastes.")
-    with st.expander("Flexão nas seções da placa e equilíbrio"):
-        st.dataframe(
-            [
-                {
-                    "Eixo do momento": "x" if axis == 0 else "y",
-                    "Lado da coordenada física": ("+y" if side > 0 else "−y")
-                    if axis == 0
-                    else ("−x" if side > 0 else "+x"),
-                    "Momento no corte (kN·m)": m / 1e6,
-                    "Resistência bruta LRFD (kN·m)": cap / 1e6,
-                    "|M|/Rd": abs(m) / cap,
-                }
-                for axis, side, m, cap in result["sections"]
-            ],
-            hide_index=True,
-        )
-        st.caption(
-            "Integração das reações externas ao corte. São verificações de seção bruta. "
-            "A distribuição local de flexão junto aos furos e soldas pode governar."
-        )
-        dn, dmx, dmy = result["residual"]
-        st.write(
-            f"Resíduos: N = {dn / 1000:.3g} kN; Mx = {dmx / 1e6:.3g} kN·m; My = {dmy / 1e6:.3g} kN·m."
-        )
-    st.subheader("Chumbadores e ancoragem no concreto")
-    washer = DETAIL[label]["washer_side"]
-    st.caption(f"Furo real Ø{DETAIL[label]['df']:g} mm e arruela quadrada de {washer:g} mm. "
-               "Referência de detalhamento da Tabela 18 corrigida. Verifique o conjunto realmente fornecido.")
-    if min(ex, ey, width/2-ex, length/2-ey) < washer/2:
-        st.warning("Arruela superior sobreposta à adjacente ou excedendo a borda da placa.")
-    rod_shear = path == "Cortante transmitido pelos chumbadores"
-    vx_n, vy_n = vx * 1000, vy * 1000
-    patterns = [("equal_four", "Quatro hastes em contato")]
-    if rod_shear and (vx or vy):
-        patterns.append(("near_row", "Fileira dianteira em cada direção"))
-        st.caption("Comparação de duas hipóteses. Na primeira, as quatro hastes entram em contato desde o início. "
-                   "Na segunda, a fileira dianteira recebe o corte de cada eixo. A arruela superior é solta. "
-                   "O furo real continua alargado. Confira qual hipótese o detalhe executado mobiliza.")
-    elif path != "Sem cortante":
-        st.caption("Atrito ou chave recebe o cortante informado. Sua resistência requer verificação própria.")
-    st.caption("Área resistente da rosca no plano de corte. ACI 318-19, cap. 17, com graute "
-               "e sem crédito por ductilidade. Índice de interação por haste para esforços da mesma combinação.")
-    for pattern, title in patterns:
-        if len(patterns) > 1:
-            st.markdown("**" + title + "**")
-        rods = anchor_forces(base, result["tensions"], vx_n if rod_shear else 0.,
-                             vy_n if rod_shear else 0., pattern)
-        st.dataframe([{"Haste": r["id"], "T (kN)": r["tension"]/1000, "Vx (kN)": r["vx"]/1000,
-                       "Vy (kN)": r["vy"]/1000, "|V| (kN)": r["shear"]/1000, "T/Rd": r["beta_n"],
-                       "V/Rd": r["beta_v"], "Índice T–V": r["ratio"]}
-                      for r in rod_checks(rods, tension_rd, shear_rd)], hide_index=True)
-        try:
-            concrete = anchor_concrete(base, rods, ANCHORS[label], foundation, pattern, tension_rd, shear_rd)
-        except ValueError as exc:
-            st.warning("Ancoragem no concreto pendente. " + str(exc))
-        else:
-            for reason in concrete["pending"]:
-                st.warning(reason)
-            if concrete["checks"]:
-                with st.expander("Resultados no concreto · " + title):
-                    st.dataframe([{"Modo": c["label"], "Hastes da seção": ", ".join(c["ids"]),
-                                   "Sd (kN)": c["demand"]/1000, "Rd (kN)": c["resistance"]/1000,
-                                   "Sd/Rd": c["ratio"], "Referência": c["method"]}
-                                  for c in concrete["checks"]], hide_index=True)
-                gov = max(concrete["checks"], key=lambda c: c["ratio"])
-                st.write(f"Maior índice calculado no concreto · {gov['label']} · {gov['ratio']:.3f}.")
-            else:
-                st.caption("Nenhum modo de concreto com índice calculado para esta combinação.")
-            e = concrete["envelope"]
-            st.write(f"Envoltória parcial aço e concreto · βN = {e['beta_N']:.3f}, βV = {e['beta_V']:.3f}, "
-                     f"índice = {e['ratio']:.3f} (limite 1,000).")
-    if check_weld:
-        st.subheader("Solda entre pilar e placa")
-        try:
-            weld = column_weld(base, p, axial*1000, mx*1e6, my*1e6, vx_n, vy_n,
-                               leg_f, leg_w, loss_f, loss_w, DETAIL[label]["washer_side"])
-        except ValueError as exc:
-            st.warning("Solda pendente. " + str(exc))
-        else:
-            segments = weld["segments"]
-            critical = max(segments, key=lambda seg: seg["ratio"])
-            st.write(f"Filete crítico · {critical['id']} · Sd/Rd = {critical['ratio']:.3f} (limite 1,000).")
-            st.dataframe([{"Filete": seg["id"], "L efetivo (mm)": seg["length_mm"],
-                           "Perna (mm)": seg["leg_mm"], "Tensão resultante (MPa)": seg["max_stress_MPa"],
-                           "Resistência (MPa)": seg["design_MPa"], "Sd/Rd": seg["ratio"]}
-                          for seg in segments], hide_index=True)
-            st.caption("Grupo elástico, N integral inclusive em compressão, Mx, My, Vx e Vy na face da placa. "
-                       "Garganta a = z/√2. Metal de solda E70, fw = 485 MPa, γw2 = 1,35, combinação normal. "
-                       "ABNT NBR 8800:2024, versão corrigida 2025, item 6.2 e Tabela 9.")
-            for part, leg, t, length_eff in (("mesa",leg_f,p.tf,segments[0]["length_mm"]),
-                                             ("alma",leg_w,p.tw,segments[1]["length_mm"])):
-                thin = min(t, thickness)
-                minimum = 3 if thin <= 6.3 else 5 if thin <= 12.5 else 6 if thin <= 19 else 8
-                if leg < minimum or length_eff < 40:
-                    st.warning(f"Detalhamento do filete de {part}: confira perna mínima de {minimum} mm "
-                               "e comprimento mínimo de 40 mm.")
-    st.info("Verificação parcial. Conferir no detalhe o contato nos furos, flexão da haste, arruelas e porcas, "
-            "metal-base junto à solda, fendilhamento e dimensionamento do bloco. Em tração líquida, "
-            "a flexão bidimensional da placa e o possível efeito de alavanca exigem validação independente.")
-    st.caption(
-        "AISC Design Guide 1, 3ª ed., §§4.3.2, 4.3.7, 4.3.8 e 4.3.11, exemplo 4.7-14. "
-        "Hassan et al. (2021), Engineering Structures 237, 112165, doi:10.1016/j.engstruct.2021.112165."
-    )
+    show_result(case, encoded)

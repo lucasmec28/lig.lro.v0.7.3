@@ -13,7 +13,7 @@ LEGACY = "Geometria anterior · detalhe a confirmar"
 SPEC = ("Pilar W ASTM A572 Gr.50, topo da placa e extremidade do pilar preparados para contato integral. "
         "Solda de penetração total na alma e nas mesas, consumível compatível E7018, sem chapa de espera remanescente. "
         "Hastes A36 com certificação simultânea F1554 Gr.36, porcas pesadas ASTM A563 A de acabamento compatível, "
-        "roscas UNC com engajamento integral e sem protensão. Ponta inferior projetada uma bitola além da porca. Arruelas superiores A572 Gr.50. Graute integral curado.")
+        "roscas UNC com engajamento integral e sem protensão. Ponta inferior projetada uma bitola além da porca. Arruelas A572 Gr.50, também entre a face inferior da placa e a porca de nivelamento. Graute integral curado.")
 FOUNDATION = "O resultado termina na transferência ao concreto. O projeto global do bloco, sua armadura e o apoio da fundação são verificados no projeto civil."
 DG = "AISC Design Guide 1, 3ª ed., §4.5.3, Tab. 4-3"
 ACI = "ACI 318-19, capítulo 17 · concreto normal fissurado, condição B"
@@ -53,6 +53,28 @@ def add_components(data, c, r, rods, nut, cone):
         r.checks.append(row)
         return row
 
+    layout = mounting(c,data,nut)
+    g['montagem_tipo2'] = layout
+    g['detalhe_tipo2'] = (
+        f"Detalhe adotado com passo a₂ de {fmt(c.a2,1)} mm e comprimento estimado até a ponta de "
+        f"{fmt(layout['tip'],1)} mm para a altura máxima da porca. Confirmar a medida em fabricação. A Tabela 18 corrigida indica a₂ de {fmt(layout['a2'],1)} mm e "
+        f"h₁ de {fmt(layout['h1'],1)} mm. A ancoragem usa o embutimento efetivo real e o modelo ACI. "
+        "As dimensões fora da tabela não têm presunção de atendimento pelo item 6.7.1.5."
+    )
+    if c.washer_clearance >= 0 and layout['clearance'] < -1.e-8:
+        from .models import Issue
+        r.issues.append(Issue('interference','A arruela intercepta a concordância estimada do perfil. Rever perfil ou bitola.',NBR))
+    if current:
+        add('geom_lower','Porca e arruela de nivelamento sob a placa',layout['lower_pack'],c.grout_t,'mm',
+            'ta + hporca ≤ en',f"Arruela de {fmt(c.anchor_washer_t,3)} mm e porca de até {fmt(nut['height'],3)} mm. "
+            "Conferir tolerâncias da montagem.",NBR+' · Tabela 18, nota d')
+        if c.native_anchor_shear and c.washer_clearance >= 0:
+            add('geom_toe','Arruela · espaço para filete junto à concordância',c.upper_washer.leg,layout['clearance'],'mm',
+                'z ≤ g livre', f"Folga de {fmt(layout['clearance'],3)} mm com raio de concordância estimado "
+                "a partir da altura reta da alma. Conferir o perfil fornecido.",'Montagem do conjunto')
+        if t and layout['tip']+1e-6 < layout['h1']:
+            pending.append("A ponta enterrada fica aquém de h₁ da Tabela 18. Os índices ACI usam o hef informado. "
+                           "Validar a solução alternativa ou ajustar o comprimento do chumbador.")
     if not current:
         pending.append("Confirmar o detalhe de fabricação para verificar a união pilar–placa, as arruelas e as porcas.")
     else:
@@ -88,12 +110,15 @@ def add_components(data, c, r, rods, nut, cone):
                     min(s['plate_strip_shear_yield_Rd_N_per_mm'],s['plate_strip_shear_rupture_Rd_N_per_mm']),
                     'N/mm','Ti / bef ≤ mín(0,6 fy tp / γa1, 0,6 fu tp / γa2)',
                     f"bef = {fmt(s['b_eff_mm'],2)} mm, tp = {fmt(c.tp,2)} mm.")
-        if c.N or c.V:
+        if (c.N or c.V) and not (t and 2*c.a2-p.tw > p.clear):
             vn = min(f,fr)
             vt = min(.6*f,.6*fr,.6*485/1.35)
-            add('union','Alma, solda CJP e metal-base na seção de fusão',n/vn+tau/vt,1.,'–',
-                '|σ| / σRd + |τ| / τRd ≤ 1',
-                f"Seção reta fundida A = {fmt(fusion['A_MB_mm2'],2)} mm². σ = {fmt(n,3)} MPa, "
+            # Compensating local couple at the weld plane, absent on the friction route.
+            mw = v*(c.tp/2+.75*c.anchor_washer_t)
+            bending = 6*mw/(fusion['A_MB_mm2']*p.clear)
+            add('union','Alma, solda CJP e metal-base na seção de fusão',(n+bending)/vn+tau/vt,1.,'–',
+                '(|σN| + |σM|) / σRd + |τ| / τRd ≤ 1',
+                f"Seção reta fundida A = {fmt(fusion['A_MB_mm2'],2)} mm². σN = {fmt(n,3)} MPa. M = {fmt(mw/1000,3)} kN·mm. σM = 6M/(A hreto) = {fmt(bending,3)} MPa. "
                 f"τ = 1,5 |V|/A = {fmt(tau,3)} MPa. Limites {fmt(vn,3)} e {fmt(vt,3)} MPa. "
                 "Envelope linear elástico conservador. Todo o corte é atribuído à alma.")
         if t:
@@ -110,31 +135,33 @@ def add_components(data, c, r, rods, nut, cone):
                 add('washer_metal','Arruela e placa junto aos quatro filetes',z,cap,'N/mm',
                     'qres ≤ mín(0,6 t fy/γa1, 0,6 t fu/γa2) nos dois metais-base',
                     f"qres = {fmt(z,3)} N/mm, ta = {fmt(c.anchor_washer_t,2)} mm, tp = {fmt(c.tp,2)} mm.")
-            if t:
-                hole = DETAIL[data['bolt']]['df']
-                inner = c.db+1.5
-                arm = (hole-inner)/2
-                bend = pi*hole*345*c.anchor_washer_t**2/(4*1.10)
-                add('washer_bending','Flexão da arruela soldada sobre o furo',t*arm,bend,'Nmm',
-                    'MSd = Ti (df − dfa)/2; MRd = fy π df ta²/(4 γa1)',
-                    f"Ti = {fmt(t/1000,3)} kN, braço = {fmt(arm,3)} mm, df = {fmt(hole,2)} mm; ta = {fmt(c.anchor_washer_t,3)} mm.",
-                    'RISAConnection v14, General Reference, pp. 243–244 · setores radiais; resistência com γa1 da NBR')
-                # Use the smaller opening perimeter rather than the larger nut bearing circle.
-                punch = pi*inner*c.anchor_washer_t*min(.6*345/1.10,.6*450/1.35)
-                add('washer_punch','Punção da arruela superior',t,punch,'N',
-                    'VRd = π dfa ta mín(0,6fy/γa1, 0,6fu/γa2)',
-                    f"Diâmetro conservador do perímetro = {fmt(inner,2)} mm; ta = {fmt(c.anchor_washer_t,3)} mm.",
-                    'RISAConnection v14, punção da arruela; área de cisalhamento e resistências NBR §6.5')
             if v:
-                pending.append("Verificar o caminho do corte na placa perfurada entre a alma do W e o contorno das arruelas soldadas, incluindo o momento local da haste. O índice da ancoragem já inclui tração e corte.")
+                shear_checks(c, g, t, v, plate, add, pending)
+        if t:
+            hole = DETAIL[data['bolt']]['df']
+            inner = c.db+1.5
+            arm = (hole-inner)/2
+            bend = pi*hole*345*c.anchor_washer_t**2/(4*1.10)
+            add('washer_bending','Flexão da arruela superior sobre o furo',t*arm,bend,'Nmm',
+                'MSd = Ti (df − dfa)/2; MRd = fy π df ta²/(4 γa1)',
+                f"Ti = {fmt(t/1000,3)} kN, braço = {fmt(arm,3)} mm, df = {fmt(hole,2)} mm; ta = {fmt(c.anchor_washer_t,3)} mm.",
+                'RISAConnection v14, General Reference, pp. 243–244 · setores radiais; resistência com γa1 da NBR')
+            # Use the smaller opening perimeter rather than the larger nut bearing circle.
+            punch = pi*inner*c.anchor_washer_t*min(.6*345/1.10,.6*450/1.35)
+            add('washer_punch','Punção da arruela superior',t,punch,'N',
+                'VRd = π dfa ta mín(0,6fy/γa1, 0,6fu/γa2)',
+                f"Diâmetro conservador do perímetro = {fmt(inner,2)} mm; ta = {fmt(c.anchor_washer_t,3)} mm.",
+                'RISAConnection v14, punção da arruela; área de cisalhamento e resistências NBR §6.5')
     limits = detail_reference(c)
+    limits['Ab'] = layout['min_h']
     for axis,real in [('Nb',c.block_xmax-c.block_xmin),('Bb',c.block_ymax-c.block_ymin),('Ab',c.block_h)]:
         add('geom_'+axis,'Dimensão do bloco · '+axis,limits[axis],real,'mm',
             'Dimensão real ≥ mínimo geométrico da Tabela 18 corrigida',
-            f"Mínimo {fmt(limits[axis],1)} mm, projeto {fmt(real,1)} mm.",NBR)
+            f"Mínimo {fmt(limits[axis],1)} mm, projeto {fmt(real,1)} mm."
+            + (" Em Ab, adota-se o maior entre h₁ + 100, Nb mínimo e Nb de projeto." if axis=='Ab' else ""),NBR)
     add('geom_spacing','Passo mínimo dos chumbadores sem protensão',4*c.db,c.a2,'mm',
         's ≥ 4 db',f"s = {fmt(c.a2,2)} mm, db = {fmt(c.db,3)} mm.",ACI+' §17.9.2')
-    # 76.2 mm envelopes common cast-in cover cases. Use clear cover to nut.
+    # Adopted cover to the lower tip and the outside of the nut.
     cover = min(min(c.block_xmax,c.block_ymax)-c.a-nut['corners_max']/2,
                 c.block_h-c.hef-nut['height']-c.db)
     add('geom_cover','Cobrimento livre adotado para a montagem enterrada',76.2,cover,'mm',
@@ -227,3 +254,108 @@ def add_components(data, c, r, rods, nut, cone):
             'η = máx(βN, βV, (βN+βV)/1,2 se ambos > 0,20)',
             f"βN = {fmt(res['beta_N'],4)}, βV = {fmt(res['beta_V'],4)}. Envoltória dos índices individuais e de grupo.",ACI+' §17.8')
     g['ancoragem_aci']=' '.join(summary)
+
+def mounting(c, data, nut):
+    """Clear layout and tabular comparisons in millimetres, independent of loads."""
+    ref = detail_reference(c)
+    # Nb in the Ab expression is the project's actual longitudinal dimension.
+    # Keep the minimum Nb in the envelope when that dimension itself fails.
+    min_depth = max(ref['Ab'], data['block_l'])
+    tip = c.hef + nut['height'] + c.db
+    g = c.washer_clearance
+    root = max(0., (c.column.d-2*c.column.tf-c.column.clear)/2)
+    if root:
+        # At a quarter-circle rolled root the plate's inward corner must
+        # stay outside the material arc joining web and flange.
+        x = c.column.d/2 - c.column.tf - c.a - c.anchor_washer_side/2
+        y = c.a - c.column.tw/2 - c.anchor_washer_side/2
+        # Intersection of both equal offsets with the root arc. The far
+        # corner of the box around the fillets is a conservative fit test.
+        if abs(x-y) < root:
+            from math import sqrt
+            g = min(g,(x+y-2*root+sqrt(2*root*root-(x-y)**2))/2)
+    return dict(min_l=ref['Nb'],min_b=ref['Bb'],min_h=min_depth,tip=tip,
+                h1=ref['h1'],h2=ref['h2'],r2=ref['r2'],a2=ref['a2'],
+                spacing_matches=ref['matches_spacing'],clearance=g,
+                min_hef=ref['h1']-nut['height']-c.db,
+                max_hef=data['block_h']-76.2-nut['height']-c.db,
+                lower_pack=c.anchor_washer_t+nut['height'])
+
+
+def shear_checks(c, g, t, v, plate, add, pending):
+    """Independent rod interaction and nominal strip checks. No plate FE claim."""
+    # Equilibrated, symmetrical hypotheses tried by the ACI calculations:
+    # each leading or trailing pair receives all V, or all four share it.
+    # Largest individual demand is V/2 and V/2 crosses each half-plate.
+    f = v/2
+    arm = (c.tp+c.anchor_washer_t/2)/2
+    m = f*arm
+    area = pi*c.db**2/4
+    z = c.db**3/6
+    ft = t/area + m/z
+    fv = f/area
+    tn, vn = .75*.75*400, .75*.45*400
+    ratio = (ft/tn)**2 + (fv/vn)**2
+    add('rod_bending','Haste · tração, flexão local e corte',ratio,1.,'–',
+        '(ft / ϕFnt)² + (fv / ϕFnv)² ≤ 1',
+        f'Q = |V|/2 = {fmt(f/1000,3)} kN. M = Q (tp + ta/2)/2 = {fmt(m/1000,3)} kN·mm. '
+        f'Z = db³/6 = {fmt(z,2)} mm³. A = πdb²/4 = {fmt(area,2)} mm². '
+        f'ft = Ti/A + M/Z = {fmt(ft,2)} MPa. fv = Q/A = {fmt(fv,2)} MPa. '
+        f'ϕFnt = {fmt(tn,1)} MPa e ϕFnv = {fmt(vn,1)} MPa.',
+        'AISC DG1, 3ª ed., §4.3.3, equações 4-27 e 4-28. AISC 360, comentário C-J3-4a e Tabela J3.2.')
+    # Sections parallel to V. The longitudinal cut through one row loses
+    # two hole diameters. Restrict it to the portion attached to the web.
+    h = c.column.clear
+    d0 = c.upper_washer.base_hole+2
+    bnet = c.B - 2*d0
+    g['corte_local']=dict(arm=arm,m=m,rod_force=f,diameter=d0,web_length=h,
+                          net_length=h-2*d0,net_width=bnet)
+    if h < c.a2+c.anchor_washer_side+2*c.upper_washer.leg or min(h-2*d0,bnet)<=0:
+        pending.append("O contorno das soldas ou os furos saem da faixa reta usada para a transferência. "
+                       "Verificar a placa perfurada com a geometria real.")
+        return
+    ag = h*c.tp
+    an = (h-2*d0)*c.tp
+    add('plate_gross','Placa · corte na seção bruta de cada lado da alma',f,.6*plate.fy*ag/1.1,'N',
+        '|V|/2 ≤ 0,60 fy Ag / γa1',f'Ag = hreto tp = {fmt(ag,2)} mm². '
+        f'V por lado = {fmt(f/1000,3)} kN.',NBR+' · 6.5.5')
+    add('plate_net','Placa · corte na seção líquida pelos dois furos',f,.6*plate.fu*an/1.35,'N',
+        '|V|/2 ≤ 0,60 fu Anv / γa2',
+        f'Anv = [hreto − 2 (df + 2)] tp = [{fmt(h,1)} − 2 × {fmt(d0,1)}] × {fmt(c.tp,2)} '
+        f'= {fmt(an,2)} mm². As duas aberturas são descontadas mesmo com uma linha ativa.',
+        NBR+' · 6.5.5 e 5.2.4')
+    # Alternative block paths, with either one or two physical holes, from
+    # either end of the web strip. Take V/2 at each candidate (pair envelope).
+    # The clear distance to the physical free end is >= the strip end used.
+    ant = (c.B-c.a2-d0)*c.tp/2
+    if ant <= 0:
+        pending.append("Ligamento transversal insuficiente para a verificação de rasgamento da placa.")
+        return
+    for count in (1,2):
+        length = (h-c.a2)/2 + (count-1)*c.a2
+        agv = length*c.tp
+        anv = agv-(count-.5)*d0*c.tp
+        rd = (min(.6*plate.fu*anv,.6*plate.fy*agv)+.5*plate.fu*ant)/1.35
+        add('plate_block_'+str(count),'Placa · rasgamento lateral com '+('um furo' if count==1 else 'dois furos'),f,rd,'N',
+            'Rd = [mín(0,60fu Anv, 0,60fy Agv) + 0,5fu Ant] / γa2',
+            f'lv = {fmt(length,2)} mm. Agv = lv tp = {fmt(agv,2)} mm². '
+            f'Anv = Agv − ({count} − 0,5) d₀ tp = {fmt(anv,2)} mm². '
+            f'Ant = (B − a₂ − d₀) tp/2 = {fmt(ant,2)} mm². Cts = 0,5. '
+            'Triagem na faixa de alma com a força de uma linha inteira distribuída entre os dois lados.',
+            NBR+' · 6.5.6. Hipótese de faixa simétrica.')
+    # The weld couple at the upper face already contains the rod bending
+    # moment. Transferring to the midplane adds tp/2, not another rod arm.
+    moment = v*(arm+c.anchor_washer_t/2+c.tp/2)
+    w = bnet*c.tp**2/6
+    axial = v/(bnet*c.tp)
+    bending = moment/w
+    g['corte_local'].update(moment=moment,area=bnet*c.tp,w=w)
+    add('plate_section','Placa · seção transversal perfurada sob o corte',axial+bending,
+        min(plate.fy/1.1,plate.fu/1.35),'MPa','σ = |V|/An + Mloc/Wn ≤ mín(fy/γa1, fu/γa2)',
+        f'bn = B − 2 d₀ = {fmt(bnet,2)} mm. An = bn tp. Wn = bn tp²/6 = {fmt(w,2)} mm³. '
+        f'Mloc = |V| [(tp + ta/2)/2 + ta/2 + tp/2] = {fmt(moment/1000,3)} kN·mm. '
+        f'σ = {fmt(axial,3)} + {fmt(bending,3)} MPa. Envoltória nominal da linha carregada.',
+        'Modelo elástico complementar de seção líquida. Braço de flexão da haste pelo DG1 §4.3.3.')
+    pending.append("As seções da placa foram verificadas para o corte e o binário local. "
+                   "A distribuição bidimensional entre a alma, os filetes e os furos, inclusive a combinação "
+                   "com a flexão por N, requer avaliação específica.")

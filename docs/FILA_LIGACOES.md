@@ -1,45 +1,23 @@
-# Fila de revisão — Ligações LRO
+# Fila de revisão das ligações LRO
 
-Ordem definida em 27/11/2026. Em 03/12/2026, o usuário autorizou avançar à rotulada enquanto a engastada aguarda validação.
+Atualização de 13/12/2026. A tabela registra as rotinas incluídas nesta versão. Os links levam aos critérios, limites e casos de verificação de cada ligação.
 
-## Etapa corrente
+| Ordem | Ligação | Situação | Conferência |
+|---|---|---|---|
+| 1 | [Duas talas na alma de coluna](DUAS_TALAS_R02.md) | R02.1 publicada no [GitHub](https://github.com/lucasmec28/lig.lro.v0.7.3/commit/f91a337eee13bf3489086d7c43ed4c26df84bdb4) e conferida no [Streamlit](https://lig-lro-073.streamlit.app/) | O exemplo de partida excede a resistência, com índice 2,77. Mantido para mostrar como identificar e ajustar a geometria. |
+| 2 | [Duas talas na alma de viga](TALA_DUPLA_VIGA_VIGA.md) | R01 incluída nesta versão e testada | Chapa central, recortes, interferências, reforço oposto, JSON e Word. Conferir painel sob ações combinadas e recorte comprimido nos casos sinalizados. |
+| 3 | [Base W biaxial sem enrijecedores](BASE_BIAXIAL_PLACA.md) e [ancoragem](BASE_BIAXIAL_ANCORAGEM.md) | R02 incluída nesta versão e testada | Recalcular casos antigos de interação. Sob tração o modelo é elástico complementar. Revisar rigidez, efeito de alavanca, furos alargados, flexão de hastes e detalhe de ancoragem. |
+| 3 | [Base W rotulada](BASE_ROTULADA.md) | Tipo 2 R02 incluído nesta versão e testado | Geometria, ancoragem, arruelas, chapa perfurada e transferência do corte. Distribuição bidimensional com corte pelas hastes exige avaliação do detalhe. |
+| 4 | [K da diagonal W](INVESTIGACAO_K_RECORTE.md) | Investigação paramétrica concluída | WWG-R04 mantida. O K local de 2,0 representa um balanço ideal. Um valor específico exigiria determinar as rigidezes e identificar o modo local. |
 
-Base W rotulada, com uma apresentação analítica Tipo 2 no cartão existente.
+A base W engastada com enrijecedores permaneceu na versão anterior, por decisão do responsável técnico. A rotação da ligação e a estabilidade do conjunto ficam no modelo global. Permanecem as verificações locais das peças da ligação.
 
-## Próximas etapas, em ordem
+## Antes do uso em projeto
 
-1. **Emenda W por talas — REVISÃO NMV PUBLICADA.** Unificar os cartões
-   “Emenda W · tração axial” e “Emenda W · N/M/V” em uma única ligação.
-   Cobrir N de tração/compressão, momentos e cortante pelos métodos
-   tecnicamente sustentados. Rever entradas necessárias, automações,
-   desenho dinâmico cotado, salvar/abrir JSON e Word completo/resumido.
-   Resumo com duas tabelas: entradas/propriedades e resultados.
-   Análise inicial e decisões em aberto: `W_SPLICE_R01_REVIEW.md`.
-2. **Placa de base W engastada — ANALÍTICA PUBLICADA, VALIDAÇÃO PARCIAL.**
-   Concluir revisão incluindo motor local já autorizado, disposições de
-   chumbadores externas e entre mesas, nervuras e exportações.
-3. **Placa de base W rotulada — REVISÃO ANALÍTICA EM VALIDAÇÃO.** Configuração tabulada, quatro hastes internas e N/V. Dois caminhos de corte, por atrito ou por arruelas soldadas. A geometria, as limitações e os índices parciais constam das duas memórias.
-4. **Ligação de duas talas à alma de coluna ou viga — PENDENTE.**
-   Trata-se de ligação viga–apoio, distinta da emenda W prioritária acima.
-5. **Investigar K do recorte W — PENDENTE, ÚLTIMA PRIORIDADE.**
-   Só iniciar depois de concluídas as etapas 1–4. Rever referências e
-   hipótese local em balanço, incluindo a continuidade no W completo,
-   flexibilidade do gusset e da união parafusada. Não alterar K por inferência.
+1. Aplicar a revisão da base biaxial aos cálculos anteriores que usaram a interação parcial do guia. Exemplo de regressão com chapa de 19 mm e índice corrigido de 0,419 para 2,502.
+2. Conferir os componentes e as pendências de cada detalhe. Os exemplos incluem casos de reprovação intencionais.
+3. Registrar a versão e a combinação usadas em cada memória. Para o K específico do recorte, conferir a contenção efetiva pelo perfil e pelo grupo.
 
-## Já revisadas
+## Histórico
 
-- End plate rotulada com inclinação, esforços locais N/V e filetes separados.
-- End plate de momento: revisão EP-M-R01, conforme documento próprio.
-- W–gusset–W: desenho dinâmico cotado, JSON, Le automático do gusset (WWG-R03).
-- W–gusset–W: WWG-R04 CONCLUÍDA e publicada em 27/11/2026,
-  commit `2b6068302edf64d71c42b8dc1f02e782c98a0c69`.
-  Conferência no app: ao alterar passo para 70 mm, L recorte = 230 mm,
-  K = 2,0 e Le = 460 mm. Hipótese aceita e registrada no app/Word.
-  Modos antigos de JSON preservados. A investigação aprofundada do K
-  continua somente na etapa 5, sem impedir as ligações anteriores.
-
-## Lembrete condicionado
-
-Existe lembrete para retomar K somente quando as etapas anteriores estiverem
-explicitamente concluídas. Atualizar este arquivo ao terminar cada etapa;
-não marcar CONCLUÍDA por mero início, proposta ou preparação local.
+Permanecem as revisões de emenda W por talas com N/M/V, end plate rotulada inclinada, end plate de momento EP-M-R01 e W–gusset–coluna [WWG-R04](W_GUSSET_R04.md). A emenda de dois perfis W é distinta das ligações de viga à alma de um apoio.

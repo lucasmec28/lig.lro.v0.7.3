@@ -181,7 +181,7 @@ from lro.w_brace_gusset import FAMILY as W_BRACE_GUSSET_FAMILY
 CATALOGUE_HOME='Catálogo'
 if st.session_state.get('connection_family') in ('Emenda W · M004 · tração axial','Emenda W · convencional · N/M/V'):
     st.session_state['connection_family']=W_CONVENTIONAL_FAMILY
-family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_BIAXIAL,BASE_ANALYTIC,BASE_PINNED,BASE_CHANNEL,W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
+family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','Alma de viga · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_BIAXIAL,BASE_ANALYTIC,BASE_PINNED,BASE_CHANNEL,W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
 # A new session opens only the catalogue, before any calculation route runs.
 # Existing sessions and explicit choices keep their selected family on reruns.
 entering_splice=(family==W_CONVENTIONAL_FAMILY and st.session_state.get('_last_navigation_family')!=family)
@@ -355,6 +355,11 @@ if family==BASE_PINNED:
 
 if family==BASE_FIXED:
     from lro.base_plate_ui import render
+    render()
+    st.stop()
+
+if family=='Alma de viga · duas talas':
+    from lro.vv_ui import render
     render()
     st.stop()
 
