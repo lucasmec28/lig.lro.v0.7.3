@@ -1,4 +1,4 @@
-# Deployment revision: double cover beam to girder R01 and analytical bases R02.
+# Deployment revision: four W base plate routines, R03.
 streamlit==1.65.0
 pandas==2.2.3
 matplotlib==3.10.8

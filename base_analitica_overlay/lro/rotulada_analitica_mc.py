@@ -23,7 +23,7 @@ def results(r,short=False):
                 group='Placa perfurada sob V'
             elif row.id.startswith('p2_geom_'):
                 group='Dimensões da ancoragem'
-            elif row.id.startswith('p2_') and row.id not in ('p2_open_friction','p2_union','p2_bearing_column'):
+            elif row.id.startswith('p2_') and row.id not in ('p2_open_friction','p2_union','p2_bearing_column','p2_panel'):
                 group='Ancoragem e placa · condição governante'
             else:
                 group=row.id
@@ -64,7 +64,12 @@ def contents(data,c,r,cone,short):
     review.append(('p',a['detalhe_tipo2']))
     review.append(('p',f"Bloco com mínimos de {fmt(det['min_l'],1)} × {fmt(det['min_b'],1)} × {fmt(det['min_h'],1)} mm. "
                        "A altura considera também o comprimento real de projeto do bloco. "
-                       "O comprimento enterrado soma hef, a altura máxima da porca e a ponta de uma bitola."))
+                       "O comprimento enterrado soma hef, a altura da porca e a ponta de uma bitola."))
+    if data['detail']==CURRENT:
+        review.append(('p',a['roscas_tipo2']))
+    review.append(('p',a['civil_tipo2']))
+    if 'resumo_painel' in a:
+        review.append(('p',a['resumo_painel']))
     if c.native_anchor_shear:
         review.append(('p',f"Perna dos filetes de {fmt(data['weld'],2)} mm. Folga geométrica estimada de {fmt(det['clearance'],2)} mm, "
                           "incluída a concordância do perfil W. Conferir acesso de execução."))
@@ -86,6 +91,9 @@ def contents(data,c,r,cone,short):
         ('p',f"Comprimento comprimido = {fmt(a['lc'],2)} mm. Tração por haste = {fmt(a['Ft_max']/1000,3)} kN. Espessura de placa requerida = {fmt(a['t_required'],3)} mm.")]
     if data['detail']==CURRENT:
         detail.append(('p',SPEC))
+        detail.append(('p',f"Altura da porca de {fmt(det['tip_min']-c.hef-c.db,3)} a {fmt(det['tip']-c.hef-c.db,3)} mm "
+                         "segundo a série heavy hex ASME B18.2.2. A menor controla o alcance até h₁ e a maior controla o cobrimento."))
+        detail.append(('eq',f"dₐ,máx = [mín(h₁, ponta mínima) − ({det['thread_bottom']} + db)/2]/2 = {fmt(det['da'],2)} mm"))
     if 'arruela_axial' in a:
         hole,side,thick=a['arruela_axial']
         detail.append(('p',f"Arruela à tração · DG1 Tab. 4-3. Furo de referência ≤ {fmt(hole,2)} mm, lado ≥ {fmt(side,2)} mm e espessura ≥ {fmt(thick,3)} mm."))
@@ -147,7 +155,33 @@ def contents(data,c,r,cone,short):
                  f"Trecho reto da alma de {fmt(path['web_length'],2)} mm. Cada corte longitudinal passa pelos dois furos físicos de um lado. "
                  + ("Os dois caminhos de rasgamento usam uma ou duas aberturas. O corte transversal usa a largura líquida da placa."
                     if 'moment' in path else "As dimensões impedem aplicar todas as verificações da faixa. Consultar as condições do resultado.")),
-            ('p','As faixas correspondem a verificações nominais por seção e não resolvem a flexão bidimensional do painel perfurado.')])
+            ('p','As faixas nominais são verificadas separadamente. A interação local de N e V requer o painel bidimensional no domínio indicado.')])
+    if 'painel_tipo2' in a:
+        panel=a['painel_tipo2']
+        levels=panel['levels']
+        rows=[(str(v['n']),str(v['nel']),*(fmt(x,2) for x in v['peaks']),f"{v['error']:.2e}") for v in levels]
+        pages.append([('title','Placa perfurada · distribuição bidimensional de N e V'),
+            ('p',a['resumo_painel']),
+            ('h','Hipóteses e aplicação das ações'),
+            ('p','Meia placa por simetria em y. Origem no centro, x paralelo à alma, z positivo para cima. '
+                 'Contorno externo livre e seção W rígida, com alma e mesas ligadas por solda de penetração total. '
+                 'Furos físicos aproximados por polígonos circunscritos. O acréscimo de 2 mm aplica-se às áreas líquidas das faixas.'),
+            ('p','A reação de compressão distribui-se sobre a área da placa sem furos. Na tração, Ti atua na área de cada '
+                 'arruela apoiada sobre a placa. Pressão na malha fina, positiva para cima, de '+fmt(levels[-1]['pressure'],3)+' MPa.'),
+            ('p','Na mesma combinação, o corte segue pelas quatro linhas de solda de cada arruela. '
+                 'Q vale V/4 nas quatro hastes ou V/2 por haste na linha ativa. s é o lado da arruela e ξ a abscissa relativa ao seu centro.'),
+            ('eq','qx = −Q/(4s)     qz = Q (er + ta/2) ξ /(2 s³/3)     my = qx tp/2'),
+            ('h','Membrana Q4 e placa de Mindlin com corte MITC4'),
+            ('p','Integração 2 × 2, E = 200.000 MPa, ν = 0,30 e fator de corte 5/6. A tensão de membrana soma-se à de flexão em '
+                 'cada face. Por envoltória, combina-se o pico de corte transversal de seção retangular.'),
+            ('eq','σx,y = nx,y/tp ± 6 mx,y/tp²     τxy = nxy/tp ± 6 mxy/tp²     τt = 1,5 √(Qx²+Qy²)/tp'),
+            ('p','Máximos em MPa nos pontos de Gauss. n é o número de divisões por filete. O resíduo relativo compara as reações a N, V e ao momento local.'),
+            ('table',['n','Elementos','Quatro hastes','Dianteira','Oposta','Resíduo'],rows,[.08,.17,.21,.17,.15,.22]),
+            ('p','Exige-se resíduo até 10⁻⁷ e diferença relativa à malha fina até 10% em cada hipótese. '
+                 'Esses limites internos detectam sensibilidade numérica. Picos nas quinas de vínculos rígidos podem depender da idealização. '
+                 'O método complementar não mede tensões de contato tridimensionais.'),
+            ('p','Formulação · Bathe e Dvorkin (1985), International Journal for Numerical Methods in Engineering 21, 367–383. '
+                 'AISC Design Guide 1, 3ª ed., §4.3.3 para o braço de flexão da haste.')])
     for start in range(0,len(r.checks),5):
         page=[('title','Verificações dos componentes')]
         for row in r.checks[start:start+5]:

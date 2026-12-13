@@ -147,6 +147,7 @@ for prefix in ('beam','support'):
     for suffix in ('manual_name','d','bf','tw','tf','clear','family','area','mass','source'):
         key=prefix+'_'+suffix
         if key in st.session_state:st.session_state[key]=st.session_state[key]
+BASE_UNIAXIAL = "Base W sem enrijecedores · momento no eixo forte"
 BASE_BIAXIAL = "Base W sem enrijecedores · flexão biaxial"
 BASE_ANALYTIC = "Placa de base W · duas chapas laterais · analítica"
 from lro.base_plate_catalog import FIXED as BASE_FIXED, PINNED as BASE_PINNED
@@ -181,7 +182,7 @@ from lro.w_brace_gusset import FAMILY as W_BRACE_GUSSET_FAMILY
 CATALOGUE_HOME='Catálogo'
 if st.session_state.get('connection_family') in ('Emenda W · M004 · tração axial','Emenda W · convencional · N/M/V'):
     st.session_state['connection_family']=W_CONVENTIONAL_FAMILY
-family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','Alma de viga · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_BIAXIAL,BASE_ANALYTIC,BASE_PINNED,BASE_CHANNEL,W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
+family=st.sidebar.selectbox('Tipo de ligação',[CATALOGUE_HOME,W_BRACE_GUSSET_FAMILY,STIFFENED_REVIEW,STIFFENED_DIRECT,'Single plate','Alma de coluna · duas talas','Alma de viga · duas talas','End plate · rotulada','End plate · engastada',BASE_FIXED,BASE_UNIAXIAL,BASE_BIAXIAL,BASE_ANALYTIC,BASE_PINNED,BASE_CHANNEL,W_CONVENTIONAL_FAMILY,DOUBLE_ANGLE_FAMILY,WELDED_DOUBLE_ANGLE_FAMILY,COPED_DOUBLE_ANGLE_FAMILY,AXIAL_DOUBLE_ANGLE_FAMILY,AXIAL_SINGLE_ANGLE_FAMILY,WELDED_W_SPLICE_FAMILY,WELDED_ANGLE_GUSSET_FAMILY,WELDED_DOUBLE_ANGLE_GUSSET_FAMILY,WELDED_OPPOSED_ANGLE_GUSSET_FAMILY,BOLTED_ANGLE_GUSSET_FAMILY,CORNER_GUSSET_FAMILY,WELDED_SUPPORT_SINGLE_ANGLE_FAMILY,WELDED_SUPPORT_DOUBLE_ANGLE_FAMILY,BEAM_ON_BEAM_FAMILY,BEAM_DIRECT_SEAT_FAMILY,SEATED_VARIANTS_FAMILY,CONSOLE_FAMILY,WELDED_COVERPLATE_FAMILY,DG39_TOP_COLUMN],key='connection_family',format_func=route_label)
 # A new session opens only the catalogue, before any calculation route runs.
 # Existing sessions and explicit choices keep their selected family on reruns.
 entering_splice=(family==W_CONVENTIONAL_FAMILY and st.session_state.get('_last_navigation_family')!=family)
@@ -212,11 +213,16 @@ if family==STIFFENED_REVIEW:
     st.stop()
 
 render_catalogue()
+if family==BASE_UNIAXIAL:
+    from lro.base_uniaxial_ui import render
+    render()
+    st.stop()
 if family==BASE_BIAXIAL:
     from lro.base_biaxial_ui import render
     render()
     st.stop()
 if family==BASE_ANALYTIC:
+    st.info("Nesta opção, as ações se referem à face inferior. My* positivo comprime +x. Ao transferir esforços da base sem enrijecedores, confira a face de referência e o sinal de My.")
     from lro.base_analitica_ui import render
     render()
     st.stop()

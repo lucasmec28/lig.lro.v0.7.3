@@ -22,6 +22,13 @@ GROUPS = (('all', 'Todas as famílias'), ('shear', 'Cortante / flexíveis'),
           ('moment', 'Momento'), ('bases', 'Placas de base'),
           ('splices', 'Emendas W'), ('bracing', 'Diagonais / chapas de nó'),
           ('seats', 'Apoios / assentos'))
+BASE_NOTES = {
+    'base_plate_fixed': 'Para reabrir casos antigos com quatro hastes externas. Para novos casos uniaxiais, use o cartão Eixo forte.',
+    'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
+    'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
+    'base_w_biaxial': 'Quatro hastes externas. N, Mx e My. A placa flexível é opcional. Verificações parciais.',
+    'base_plate_w_analytical': 'Duas chapas laterais contínuas. Modelo complementar com convenção de momentos própria.',
+}
 EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; as origens estão indicadas no manifesto. '
                 'Dimensões, valores, estados e verificações impressos nelas pertencem apenas ao preset identificado; '
                 'não representam o projeto atual nem sua aprovação. Abra o formulário para ver o projeto real.')
@@ -39,18 +46,24 @@ def catalogue_assets():
                         preset='W360 × 39,0 na W410 × 38,8',renderer='vv_drawing',
                         alt='Ligação unilateral de duas vigas a 90° com chapa central e duas talas.',
                         file='beam_web_double_cover.png'))
+    records.append(dict(id='base_w_uniaxial',title='Base W · eixo forte · NBR 8800',group='bases',
+                        preset='W 310 × 52,0 com seis chumbadores',renderer='base_uniaxial_desenho',
+                        alt='Tipo 1 com hastes externas, momento no eixo forte e cortante paralelo à alma.',
+                        file='base_w_uniaxial.png'))
     if len(records) != len(FAMILIES) or {r.get('id') for r in records} != {f.id for f in FAMILIES}:
         raise ValueError(f'As miniaturas não correspondem às {len(FAMILIES)} famílias do catálogo.')
     result = {}
     for record in records:
         family_id = record['id']
+        if family_id == "base_plate_fixed":
+            record["title"] = "Base W · engastada · versão anterior"
         filename = record.get('file')
         if filename != family_id + '.png' or record.get('group') not in dict(GROUPS) or record['group'] == 'all':
             raise ValueError('Caminho ou grupo inválido de miniatura: ' + family_id)
         for field in ('title', 'preset', 'renderer', 'alt'):
             if not isinstance(record.get(field), str) or not record[field]:
                 raise ValueError('Descrição ausente de miniatura: ' + family_id)
-        if family_id == 'beam_web_double_cover':
+        if family_id in ('beam_web_double_cover', 'base_w_uniaxial'):
             result[family_id] = dict(record)
             continue
         data = (ROOT / 'data/catalogue_native' / filename).read_bytes()
@@ -197,7 +210,7 @@ def _filters_and_cards(st, state, show_cards=True, home=False):
                 st.caption(groups[asset['group']] + ' · exemplo ilustrativo')
                 from .catalogue_image import render_image
                 render_image(st, state, family, asset)
-                st.caption('Foto clicável · exemplo ilustrativo; não é o projeto atual.')
+                st.caption(BASE_NOTES.get(family.id, 'Clique no desenho para abrir a ligação.'))
                 active = family.route_select_value == state.get('connection_family')
                 st.button('Ver ligação atual' if active else 'Abrir ligação',
                           key='nav_guide_card_' + family.id, type='primary',

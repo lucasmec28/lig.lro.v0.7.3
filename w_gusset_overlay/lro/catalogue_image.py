@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@lru_cache(maxsize=26)
+@lru_cache(maxsize=64)
 def image_source(family_id):
     from .catalogue_ui import catalogue_assets
     asset = catalogue_assets()[family_id]
@@ -19,6 +19,10 @@ def image_source(family_id):
         from .vv import FIRST, presets
         from .vv_drawing import image_bytes
         data = image_bytes(presets()[FIRST])
+    elif family_id == 'base_w_uniaxial':
+        from .base_uniaxial import DEFAULTS, calculate
+        from .base_uniaxial_desenho import png
+        data = png(calculate(DEFAULTS))
     else:
         data = (ROOT / 'data/catalogue_native' / asset['file']).read_bytes()
     return 'data:image/png;base64,' + b64encode(data).decode('ascii')

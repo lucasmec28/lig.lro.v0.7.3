@@ -145,6 +145,56 @@ const BaseAnalitica = (() => {
       const sigma=6*Math.abs(M)*1e6/(p.ts*p.h**2);
       wings.push({side,line:line*s,V,M,sigma,I:sigma/(p.fy/p.ga1)});
     }
+    // Longitudinal beam idealisation. Resolve BOTH transverse reactions on
+    // each cut, using the same pressure, holes and anchor sign as at the root.
+    // Loads are applied to a continuous beam with two discrete flange supports.
+    const strips=[];
+    if(p.flat!==undefined){
+      const face=p.d/2,ext=L/2-face;
+      const support=(p.d-p.tf)/2;
+      const cuts=new Set([-face-p.flat,face+p.flat,-support,support]);
+      for(let i=0;i<=48;i++){
+        cuts.add(-face+p.d*i/48);
+        cuts.add(face+ext*i/48);
+        cuts.add(-face-ext*i/48);
+      }
+      for(const a of rods)for(const off of [-p.hole/2,0,p.hole/2])cuts.add(a.y+off);
+      function loadRight(y){
+        const values=[[0,0],[0,0]];
+        for(const [idx,g] of all.entries())integrate(clip(g,(x,v)=>v-y),(x,v,da)=>{
+          const f=(idx===0?1:-1)*da*pressure(x,v);
+          for(let j=0;j<2;j++){
+            const force=f*(1+(2*j-1)*x/s)/2;
+            values[j][0]+=force;values[j][1]+=force*(v-y);
+          }
+        });
+        for(const a of rods)if(a.y>y)for(let j=0;j<2;j++){
+          const force=1000*(a.C-a.T)*(1+(2*j-1)*a.x/s)/2;
+          values[j][0]+=force;values[j][1]+=force*(a.y-y);
+        }
+        return values;
+      }
+      const total=loadRight(-L/2);
+      for(let j=0;j<2;j++){
+        const [P,Q]=total[j],Rplus=(Q-(L/2-support)*P)/(2*support);
+        strips.push({line:(2*j-1)*s, Rminus:P-Rplus, Rplus, cuts:[]});
+      }
+      for(const y of [...cuts].sort((a,b)=>a-b)){
+        const height=p.h-Math.max(0,Math.abs(y)-face-p.flat)*(p.h-p.flat)/(ext-p.flat);
+        if(height<=1e-8)continue;
+        const slice=loadRight(y);
+        for(let j=0;j<2;j++){
+          const line=strips[j], [F,U]=slice[j];
+          let V=F,M=U,jump=0;
+          for(const a of rods)if(a.y===y)jump+=1000*(a.C-a.T)*(1+(2*j-1)*a.x/s)/2;
+          for(const [yr,R] of [[support,line.Rplus],[-support,line.Rminus]]){
+            if(yr>y){V-=R;M-=R*(yr-y);}
+            if(yr===y)jump-=R;
+          }
+          line.cuts.push({y,height,V:Math.max(Math.abs(V),Math.abs(V+jump)),M});
+        }
+      }
+    }
     let local=null;
     if(p.local){
       const Ar=Math.PI*p.core**2/4,Wr=Math.PI*p.core**3/32;
@@ -157,7 +207,7 @@ const BaseAnalitica = (() => {
       local={pressureIndex:withGrout?qmax/p.qRd:null,sections};
     }
     const Imax=Math.max(...rods.map(a=>a.I)),Iroot=Math.max(...wings.map(w=>w.I));
-    return {rods,wings,local,contact,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
+    return {rods,wings,strips,local,contact,Imax,Iroot,Cg:Cg/1000,Ag,area,pct:Ag?100*area/Ag:null,qmax,poly:qmax>0?st.poly:[],footprints,TRd,VRd,
       residual:[st.residual[0]/1000,st.residual[1]*L/2e6,st.residual[2]*B/2e6],d};
   }
     // Área da união de projeções retangulares, já cortadas pelas faces do pedestal.

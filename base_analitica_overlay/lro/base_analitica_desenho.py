@@ -97,8 +97,8 @@ def drawing(s):
     for xx in (cx-flange,cx+flange):line(xx,top-h_draw,xx,top,TEAL,4)
     hdim(cx-flange,cx+flange,top-207,top-186,"d = "+fmt(p["d"],1))
     vdim(top-h_draw,top,1443,right,"H = "+fmt(c["h"],1),1)
-    for sign in (-1,1):
-        x=cx+sign*p["ay"]*sx
+    for station in sorted({rod["y"] for rod in r["rods"]}):
+        x=cx+station*sx
         rodw=max(4,min(10,p["db"]*sx*.5))
         rect(x-rodw,top-32,x+rodw,539,"#75828b")
         rect(x-rodw*2.25,top-9,x+rodw*2.25,top-1,"#87999d")

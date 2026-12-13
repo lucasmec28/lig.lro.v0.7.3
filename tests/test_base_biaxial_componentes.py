@@ -376,3 +376,105 @@ def test_checkout_portable_and_integrity(package, tmp_path):
     source.write_text("fonte alterado")
     with pytest.raises(ValueError,match="incompatível"):
         loader["install_biaxial"](tmp_path, portable, {name:fingerprint})
+
+
+def _hardware(package, *, tensions=(0., 0., 0., 0.), vx=0., vy=0.,
+              mode="equal_four", base=None, values=None, detail=None, weld=None):
+    from lro.base_biaxial_hastes import hardware_checks
+    from lro.base_biaxial_mc import DATA, DETAIL, ANCHORS
+    _, c, b, _ = package
+    b = base or b
+    p = SimpleNamespace(d=250., bf=180., tf=12., tw=8., clear=205.)
+    d = DATA | {"db": '3/4"', "steel": "ASTM A36", "at": 215., "h_grout": 40.,
+                "fy_rod": 250., "fu_rod": 400., "weld": True, "leg_f": 6.} | (values or {})
+    group = c.anchor_forces(b, tensions, vx, vy, mode)
+    args = (b, p, d, DETAIL[d["db"]] | (detail or {}), ANCHORS[d["db"]], group)
+    result = hardware_checks(*args, weld=weld)
+    checks = {q["id"]: q for q in result["checks"]}
+    assert len(checks) == len(result["checks"])
+    for q in result["checks"]:
+        assert q["equation"] and q["substitution"] and q["reference"]
+        assert q["ratio"] == pytest.approx(q["sd"]/q["rd"])
+    return result, checks
+
+
+@pytest.mark.parametrize("vx,vy", [(30000.,-40000.), (-40000.,30000.), (0.,50000.), (-50000.,0.)])
+def test_hardware_rod_bending_uses_each_resultant_once(package, vx, vy):
+    t = 12000.
+    area = pi*19.05**2/4
+    z = 19.05**3/6
+    for mode, count, v in (("equal_four",4,12500.), ("near_row",3 if vx and vy else 2,25000.)):
+        result, checks = _hardware(package,tensions=(t,)*4,vx=vx,vy=vy,mode=mode)
+        bending = [q for key,q in checks.items() if key.startswith("rod_bending_")]
+        assert len(bending) == count
+        a = (t/area + v*25/z)/225.
+        b = (v/area)/135.
+        assert max(q["ratio"] for q in bending) == pytest.approx(max(hypot(a,b), (a+b)/1.3))
+        assert any("graute" in w for w in result["warnings"])
+        # A larger washer does not reduce the shear or the bending arm.
+        _, changed = _hardware(package,tensions=(t,)*4,vx=vx,vy=vy,mode=mode,
+                               detail={"washer_t": 12.5, "washer_side": 60.})
+        assert all(changed[q["id"]] == q for q in bending)
+
+
+def test_loose_washer_carries_only_tension_and_needs_support(package):
+    _, unloaded = _hardware(package, vx=30000.,vy=-40000.)
+    assert not {"washer_bending","washer_punch","washer_contact","nut_contact"} & unloaded.keys()
+    t = 14000.
+    result, checks = _hardware(package, tensions=(t,1300.,0.,0.))
+    assert not any(key.startswith("rod_bending_") for key in checks)
+    assert not result["issues"]
+    # Radius around the rod, with 6.975 mm play in the plate and 0.75 in the washer.
+    assert checks["washer_fit"]["sd"] == pytest.approx(48.45)
+    assert checks["washer_contact"]["sd"] == pytest.approx(t/(pi*(24.25**2-23.475**2)))
+    d0 = 19.05 + 3.
+    m0 = 345.*6.3**2/(4*1.10)
+    cap = 2*pi*m0/sqrt(1+.75*(6.3/d0)**2)
+    assert checks["washer_bending"]["ratio"] == pytest.approx(t/cap)
+    assert checks["washer_punch"]["rd"] == pytest.approx(pi*d0*6.3*.6*345/1.10/1000.)
+    for factor in (.999,1.001):
+        _, repeat = _hardware(package,tensions=(0.,cap*factor,0.,0.))
+        assert repeat["washer_bending"]["ratio"] == pytest.approx(factor)
+    partial, limited = _hardware(package,tensions=(t,)*4,detail={"washer_side": 48.})
+    assert partial["issues"] and limited["washer_fit"]["ratio"] > 1
+    assert "washer_bending" not in limited and "washer_contact" not in limited
+
+
+def test_hardware_mounting_clearances_and_untorqued_rods(package):
+    _, _, b, _ = package
+    result, checks = _hardware(package,base=replace(b,length=400.,width=290.),
+                               values={"h_grout": 22., "h_bloco": 460., "hef": 400.,
+                                       "fu_rod": 600., "at": 250.})
+    for key in ("washer_column","level_nut","nut_proof","rod_cover"):
+        assert checks[key]["ratio"] > 1
+    assert result["issues"] and any("UNC" in text for text in result["warnings"])
+    assert checks["rod_spacing"]["sd"] == pytest.approx(4*19.05)
+    assert checks["rod_spacing"]["rd"] == 210.
+
+
+def test_metal_base_web_shares_one_thickness(package):
+    _, c, b, _ = package
+    p = SimpleNamespace(d=250.,bf=180.,tf=12.,tw=8.,clear=205.)
+    weld = c.column_weld(b,p,100e3,32e6,-4e6,13e3,-8e3,6.,5.,10.,5.,50.)
+    _, checks = _hardware(package,weld=weld)
+    demands = [q["max_stress_MPa"] * q["throat_mm"] for q in weld["segments"]]
+    for key, demand, t in (("mesa",max(demands[::2]),12.), ("alma",sum(demands[1::2]),8.)):
+        assert checks["metal_perfil_"+key]["sd"] == pytest.approx(demand)
+        assert checks["metal_perfil_"+key]["rd"] == pytest.approx(.6*345*t/1.1)
+        assert checks["metal_placa_"+key]["rd"] == pytest.approx(.6*250*25/1.1)
+    _, no_weld = _hardware(package,values={"weld":False})
+    assert not any(key.startswith("metal_") for key in no_weld)
+
+
+@pytest.mark.parametrize("label,area", [('3/4"',.334), ('7/8"',.462), ('1"',.606),
+                                        ('1 1/4"',.969), ('1 1/2"',1.41), ('1 3/4"',1.90), ('2"',2.50)])
+def test_seven_unc_areas_and_positive_contact_annuli(package, label, area):
+    from lro.base_biaxial_hastes import unc_area
+    _, _, b, _ = package
+    assert unc_area(label) == pytest.approx(area*25.4**2,rel=.004)
+    result, checks = _hardware(package,tensions=(16000.,)*4,
+                               base=replace(b,width=700.,length=1000.,edge_x=125.,edge_y=125.),
+                               values={"db":label,"at":unc_area(label),"h_grout":90.})
+    assert not result["issues"]
+    assert checks["washer_contact"]["ratio"] > 0
+    assert checks["washer_fit"]["ratio"] < 1

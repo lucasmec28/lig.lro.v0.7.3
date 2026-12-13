@@ -15,6 +15,8 @@ from .base_biaxial_componentes import (
     rod_material,
 )
 from .base_biaxial_desenho import image
+from .base_biaxial_hastes import hardware_checks
+from .base_biaxial_placa import flexible_plate
 from .base_plate import ANCHORS, DETAIL
 from .models import STEELS, profiles
 
@@ -25,9 +27,13 @@ PATHS = (
 )
 TITLE = "Base W sem enrijecedores"
 SCOPE = (
-    "Verificação parcial por componentes. O detalhamento dos furos, arruelas e porcas, "
-    "a flexão das hastes, o metal-base junto à solda, o fendilhamento e o bloco exigem conferência própria. "
-    "A flexão bidimensional da placa e o efeito de alavanca dependem da rigidez real da ligação."
+    "Verificação parcial por componentes. Confirmar a rigidez do apoio, o contato nas hastes, "
+    "o detalhe de montagem e a resistência do bloco e da fundação. A análise elástica da placa "
+    "é complementar e não comprova sua resistência plástica global."
+)
+HARDWARE = (
+    "Pilar e arruelas ASTM A572 Gr.50, porcas pesadas ASTM A563 A com rosca UNC, sem protensão. "
+    "Arruelas soltas, porca de nivelamento e graute curado. Confirmar as especificações no detalhe."
 )
 OBLIQUE = (
     "Pryout com três hastes ativas. A resultante reúne as duas componentes de cada grupo de projeções "
@@ -35,9 +41,9 @@ OBLIQUE = (
     "isoladas são conferências complementares."
 )
 STANDARDS = (
-    "AISC Design Guide 1, 3ª ed., §§4.3.2, 4.3.6 a 4.3.8 e 4.3.11. Hassan et al. (2021), "
+    "AISC Design Guide 1, 3ª ed., §§4.3.2, 4.3.3, 4.3.6 a 4.3.8 e 4.3.11. Hassan et al. (2021), "
     "Engineering Structures 237, 112165, DOI 10.1016/j.engstruct.2021.112165. "
-    "ACI 318-19, cap. 17. ABNT NBR 8800:2024, corrigida em 2025, 6.2 e Tabela 18 como referência de detalhe."
+    "ACI 318-19, cap. 17. ABNT NBR 8800:2024, corrigida em 2025, 6.2, 6.3, 6.5 e Tabela 18 como referência de detalhe."
 )
 DATA = {
     "project": "Base W · combinação 1",
@@ -76,6 +82,7 @@ DATA = {
     "leg_w": 5.0,
     "loss_f": 0.0,
     "loss_w": 0.0,
+    "flexible": False,
     "check_plastic": False,
     "mpx": 0.0,
     "mpy": 0.0,
@@ -180,6 +187,15 @@ def evaluate(values):
     vx, vy = (d["vx"] * 1000, d["vy"] * 1000) if d["path"] != PATHS[0] else (0.0, 0.0)
     via_rods = d["path"] == PATHS[2]
     tr, vr = rod_material(d["at"], d["fy_rod"], d["fu_rod"], db, d["rd"] * 1000)
+    if min(d["l"], d["b"]) <= 0 or min(foundation.margins) < 0:
+        raise ValueError(
+            "Use dimensões positivas de placa e margens não negativas do bloco."
+        )
+    scale = min(
+        1 + 2 * min(foundation.margins[0::2]) / d["b"],
+        1 + 2 * min(foundation.margins[1::2]) / d["l"],
+    )
+    effective_ratio = min(d["ratio"], 4.0, scale**2)
     b = Base(
         d["l"],
         d["b"],
@@ -192,7 +208,7 @@ def evaluate(values):
         d["ex"],
         d["fc"],
         d["grout"],
-        d["ratio"],
+        effective_ratio,
         tr,
         200000 * d["at"] / d["le"],
         d["kc"],
@@ -243,15 +259,16 @@ def evaluate(values):
         warnings.append(
             f"Passo inferior à referência a₂ de {f(detail['a2'], 1)} mm da Tabela 18. Conferir o detalhe específico."
         )
-    if min(foundation.margins) >= 0:
-        scale = min(
-            1 + 2 * min(foundation.margins[0::2]) / b.width,
-            1 + 2 * min(foundation.margins[1::2]) / b.length,
+    if d["ratio"] > effective_ratio:
+        warnings.append(
+            f"A₂/A₁ informada de {f(d['ratio'], 3)} limitada a {f(effective_ratio, 3)} "
+            "pela área semelhante e centrada que cabe no bloco e pelo teto de 4 do DG1."
         )
-        if b.support_area_ratio > scale**2 + 1e-8:
-            warnings.append(
-                "A₂/A₁ excede a ampliação centrada que cabe no bloco. Rever a pressão de apoio antes de utilizar os índices."
-            )
+    if d["path"] == PATHS[0] and (d["vx"] or d["vy"]):
+        warnings.append(
+            f"Opção sem cortante. Vx = {f(d['vx'])} e Vy = {f(d['vy'])} kN estão salvos, "
+            "mas o cálculo usa Vx = Vy = 0. Mude o caminho do corte para aplicá-los."
+        )
     add("Apoio da placa", r["qmax"], 0.65 * b.nominal_bearing, "MPa")
     tmax = max(r["tensions"])
     add("Maior tração por haste", tmax / 1000, tr / 1000, "kN")
@@ -295,15 +312,56 @@ def evaluate(values):
         warnings.append(
             "Atrito ou chave recebe o cortante informado. Sua resistência requer verificação própria."
         )
-    for i, (mode, title) in enumerate(cases, 1):
+    flex = None
+    models = [("Principal", r["tensions"])]
+    if d["flexible"]:
+        if any((n, mx, my)):
+            try:
+                flex = flexible_plate(
+                    b, n, mx, my, web_t=p.tw, hole=detail["df"], washer=washer
+                )
+            except ValueError as exc:
+                issues.append("Análise de placa flexível pendente. " + str(exc))
+            else:
+                warnings.extend(flex["notes"])
+                if flex["converged"]:
+                    models.append(("Flexível", flex["tensions"]))
+                else:
+                    issues.append(
+                        "Forças da placa flexível excluídas das verificações por falta de convergência."
+                    )
+                if not flex["local_converged"]:
+                    issues.append(
+                        "Picos locais sem convergência. Não concluir a verificação da placa."
+                    )
+                elif (
+                    flex["qmax"] > 0.65 * b.nominal_bearing
+                    or flex["sigma_vm"] > flex["stress_rd"]
+                ):
+                    issues.append(
+                        "Pico acima da referência elástica. Rever a placa e o apoio."
+                    )
+        else:
+            warnings.append(
+                "Placa flexível sem ações normais. Análise de flexão não aplicável."
+            )
+    # Each complete group must stay in equilibrium. No mixing of individual maxima.
+    combinations = [
+        (model, tensions, mode, label)
+        for model, tensions in models
+        for mode, label in cases
+    ]
+    for i, (model, tensions, mode, label) in enumerate(combinations, 1):
+        title = model + " · " + label if len(models) > 1 else label
         rods = anchor_forces(
-            b, r["tensions"], vx if via_rods else 0.0, vy if via_rods else 0.0, mode
+            b, tensions, vx if via_rods else 0.0, vy if via_rods else 0.0, mode
         )
         checks_rod = rod_checks(rods, tr, vr)
         current = {
             "title": title,
             "key": "H" + str(i),
             "rods": checks_rod,
+            "model": model,
             "mode": mode,
             "concrete": None,
         }
@@ -388,6 +446,30 @@ def evaluate(values):
             add("Solda · " + s["id"], s["max_stress_MPa"], s["design_MPa"], "MPa")
     else:
         warnings.append("Solda pilar–placa fora da verificação selecionada.")
+    hardware, notes = {}, []
+    for i, pat in enumerate(patterns, 1):
+        hw = hardware_checks(b, p, d, detail, db, pat["rods"], weld if i == 1 else None)
+        pat["hardware"] = hw["checks"]
+        notes.extend(hw["notes"])
+        issues.extend(hw["issues"])
+        warnings.extend(hw["warnings"])
+        for q in hw["checks"]:
+            key = (q["id"], q["sd"], q["rd"], q["substitution"])
+            if key not in hardware:
+                hardware[key] = dict(q, cases=[])
+            hardware[key]["cases"].append(str(i))
+    main_count = len(checks)
+    governing = {}
+    for q in hardware.values():
+        if q["id"] not in governing or governing[q["id"]]["ratio"] < q["ratio"]:
+            governing[q["id"]] = q
+    for q in governing.values():
+        tag = (
+            ""
+            if len(q["cases"]) == len(patterns)
+            else " · caso " + "/".join(q["cases"])
+        )
+        add(q["label"] + tag, q["sd"], q["rd"], q["unit"])
     critical = max(checks, key=lambda row: row[-1])
     status = (
         "LIMITE EXCEDIDO"
@@ -409,13 +491,17 @@ def evaluate(values):
         "tr": tr,
         "vr": vr,
         "patterns": patterns,
+        "flex": flex,
+        "hardware": list(hardware.values()),
+        "main_count": main_count,
+        "hardware_notes": list(dict.fromkeys(notes)),
         "weld": weld,
         "limits": limits,
         "checks": checks,
         "critical": critical,
         "status": status,
         "warnings": list(dict.fromkeys(warnings)),
-        "issues": issues,
+        "issues": list(dict.fromkeys(issues)),
     }
 
 
@@ -478,7 +564,7 @@ def _summary(c, short):
         )
     critical = f"{c['status']}   ·   {gov[0]}   ·   η = {ratio(gov[-1])}"
     front = [
-        ("title", TITLE + "   /   " + ("Resumida" if short else "Detalhada")),
+        ("title", TITLE + " · R03   /   " + ("Resumida" if short else "Detalhada")),
         ("p", d["project"]),
         ("h", critical),
         (
@@ -494,22 +580,26 @@ def _summary(c, short):
         ("image",),
         (
             "p",
-            "O azul indica a região comprimida e o laranja identifica as hastes tracionadas. O esquema vertical indica a posição da porca de nivelamento e da porca de ancoragem.",
+            "Modelo principal com contato em azul e hastes tracionadas em laranja. Porcas de nivelamento e de ancoragem no corte.",
         ),
         ("p", SCOPE),
     ]
     rows = [
         (name, f(sd, 3), f(rd, 3), u, ratio(ix)) for name, sd, rd, u, ix in c["checks"]
     ]
+    n_main = c["main_count"]
+    # Organize by engineering topic, independent of PDF vs. Word font metrics.
+    left, right = rows[:n_main], rows[n_main:]
+    widths = [0.48, 0.135, 0.135, 0.125, 0.125]
+    columns = "Verificação|Sd|Rd|Un.|Índice"
+
     page = [
         ("title", "Índices por componente"),
         (
             "p",
             "O limite é 1,000. As comparações usam valores sem arredondamento. Nas linhas sem unidade, a coluna Sd mostra o índice calculado.",
         ),
-        _table(
-            "Verificação|Sd|Rd|Un.|Índice", rows, [0.48, 0.135, 0.135, 0.125, 0.125]
-        ),
+        _table(columns, left, widths),
         ("p", _interaction(c)),
         (
             "p",
@@ -523,11 +613,26 @@ def _summary(c, short):
         for a in c["patterns"]
     ):
         page.append(("p", OBLIQUE))
+    page.append(("p", flex_summary(c)))
+    details = [
+        ("title", "Montagem, hastes e metal-base"),
+        ("p", HARDWARE),
+        (
+            "p",
+            "A tabela mostra o maior índice por verificação. A flexão da arruela solta é uma avaliação complementar do detalhe.",
+        ),
+        _table(columns, right, widths),
+    ]
+    pages = [front, page, details]
+    page = details
+    if len(right) + 1.65 * len(c["issues"] + c["warnings"]) > 33:
+        page = [("title", "Condições de aplicação")]
+        pages.append(page)
     if c["issues"] or c["warnings"]:
-        page.append(("h", "Condições e limites de aplicação"))
+        page.append(("h", "Pontos para revisão"))
         page.extend(("p", w) for w in c["issues"] + c["warnings"])
     page.append(("p", STANDARDS))
-    return [front, page]
+    return pages
 
 
 def _plate(c):
@@ -759,6 +864,8 @@ def _bearing(c):
         ),
     ]
     for i, pat in enumerate(c["patterns"], 1):
+        if pat["model"] != "Principal":
+            continue  # Same shear, hole and edge distances.
         page.extend(
             [
                 ("h", f"Caso {i} · " + pat["title"]),
@@ -882,7 +989,10 @@ def _anchors(c, i, pat):
     )
     pages = [page]
     if len(entries) > len(groups):
-        for offset in range(0, len(entries), 16):
+        # Balance the final pages as well, including multi-anchor cases.
+        n_pages = (len(entries) + 25) // 26
+        chunk = (len(entries) + n_pages - 1) // n_pages
+        for offset in range(0, len(entries), chunk):
             pages.append(
                 [
                     ("title", f"Caso {i} · seções no concreto"),
@@ -891,7 +1001,7 @@ def _anchors(c, i, pat):
                         pat["title"]
                         + ". Os grupos e hastes são verificados individualmente. Suas capacidades não se somam.",
                     ),
-                    details(entries[offset : offset + 16]),
+                    details(entries[offset : offset + chunk]),
                 ]
             )
     po = con.get("pryout", {})
@@ -1032,10 +1142,151 @@ def reports(case, short, picture=None):
     pages = _summary(case, short)
     if not short:
         pages += _plate(case)
+        if case["flex"]:
+            pages.append(_flex_details(case))
         pages += _bearing(case)
         for i, pat in enumerate(case["patterns"], 1):
             pages += _anchors(case, i, pat)
+        pages += _hardware_details(case)
         pages += _welds(case)
     png = picture if picture is not None else image(case)
     kw = {"content": pages, "title": TITLE, "image_width": 158}
     return word(case, short, png, **kw), pdf(case, short, png, **kw)
+
+
+def flex_summary(c):
+    u = c["flex"]
+    if not c["inputs"]["flexible"]:
+        return "Placa flexível desativada. A redistribuição das trações pela flexão da placa não foi avaliada."
+    if not u:
+        return "Placa flexível sem resultado para esta combinação. Consultar as condições de aplicação."
+    level = (
+        "forças e picos estáveis entre malhas"
+        if u["local_converged"]
+        else "somente forças estáveis entre malhas"
+        if u["converged"]
+        else "forças sem convergência"
+    )
+    return (
+        f"Placa flexível · {level}. Maior tração de {f(max(u['tensions']) / 1000, 3)} kN "
+        f"e maior acréscimo de {f(max(u['extra_tensions']) / 1000, 3)} kN em relação à referência elástica rígida. "
+        f"Variação de forças / pressão / tensão = {_values([u[k] * 100 for k in ('mesh_delta', 'pressure_delta', 'stress_delta')])} %."
+    )
+
+
+def flex_rows(c):
+    u = c["flex"]
+    return [
+        (a["id"], *(f(float(v) / 1000, 3) for v in values))
+        for a, *values in zip(
+            c["patterns"][0]["rods"],
+            c["result"]["tensions"],
+            u["rigid_tensions"],
+            u["tensions"],
+            u["extra_tensions"],
+        )
+    ]
+
+
+def flex_results(c):
+    u, b = c["flex"], c["base"]
+    mesh = lambda k: " × ".join(str(i) for i in u[k])
+    dn, dx, dy = u["residual"]
+    return [
+        (
+            "Malhas e elementos",
+            f"{mesh('previous_mesh')} para {mesh('mesh')} · {u['cells']} elementos na malha final",
+        ),
+        ("Rigidezes", f"ka = {f(b.ka)} N/mm   ·   kc = {f(b.kc)} N/mm³"),
+        (
+            "Placa líquida / contato",
+            f"{f(u['plate_area'] / 100)} / {f(u['area'] / 100)} cm²   ·   C = {f(u['contact'] / 1000, 3)} kN",
+        ),
+        (
+            "Pressão / referência",
+            f"{f(u['qmax'], 3)} / {f(0.65 * b.nominal_bearing, 3)} MPa",
+        ),
+        (
+            "Tensão / referência",
+            f"{f(u['sigma_vm'])} / {f(u['stress_rd'])} MPa   ·   x / y = {_values(u['critical'][:2])} mm",
+        ),
+        (
+            "Deslocamento / giro",
+            f"{f(u['deflection'], 4)} mm em relação ao pilar   ·   {f(u['slope'], 5)} rad",
+        ),
+        (
+            "Resíduos N / Mx / My",
+            f"{dn / 1000:.3g} kN   ·   {dx / 1e6:.3g} / {dy / 1e6:.3g} kN·m",
+        ),
+    ]
+
+
+FLEX_METHOD = (
+    "Modelo elástico de placa de Mindlin com elementos MITC4, seção do pilar rígida, furos, "
+    "apoio em compressão e hastes em tração sob as arruelas. A referência rígida mantém os furos e as rigidezes. "
+    "O acréscimo positivo inclui redistribuição e possível efeito de alavanca. "
+    "Cada vetor de trações é verificado em conjunto, sem combinar máximos de hastes de modelos diferentes."
+)
+FLEX_LIMITS = (
+    "Critérios numéricos adotados entre malhas de 3% para forças, 5% para pressão e 10% para tensão. "
+    "O pico junto ao contorno rígido do pilar pode ser singular. A comparação elástica serve para localizar "
+    "pontos críticos e não representa uma verificação plástica nem uma prescrição do DG1."
+)
+
+
+def _flex_details(c):
+    u = c["flex"]
+    return [
+        ("title", "Placa flexível · análise complementar"),
+        ("p", flex_summary(c)),
+        ("p", FLEX_METHOD),
+        ("h", "Trações por haste em kN"),
+        _table(
+            "Haste|Principal|Rígida elástica|Flexível|Acréscimo",
+            flex_rows(c),
+            [0.13, 0.2, 0.25, 0.2, 0.22],
+        ),
+        ("eq", "ΔTᵢ = máx(0, Tᵢ,flexível − Tᵢ,rígida)"),
+        (
+            "p",
+            "Os índices de placa por faixas e cortes usam o modelo principal. Os casos flexíveis de hastes e concreto só entram nos índices quando as forças convergem.",
+        ),
+        ("h", "Contato, tensão de flexão e equilíbrio"),
+        _pairs(flex_results(c)),
+        ("eq", f"mxx / myy / mxy = {_values(u['critical'][2:], 3)} N·mm/mm"),
+        ("eq", "σVM = (6/t²) √(mxx² + myy² − mxx myy + 3 mxy²)"),
+        ("eq", f"σVM = {f(u['sigma_vm'])} MPa     fy / 1,10 = {f(u['stress_rd'])} MPa"),
+        ("p", FLEX_LIMITS),
+    ]
+
+
+def _hardware_details(c):
+    content = [("title", "Detalhes das hastes e metal-base"), ("p", HARDWARE)]
+    content.extend(("p", note) for note in c["hardware_notes"])
+    content.append(
+        (
+            "p",
+            "Casos com solicitações e resistências idênticas aparecem juntos. O resumo apresenta o maior índice de cada verificação.",
+        )
+    )
+
+    pages = [content]
+    rest = max(len(c["hardware"]) - 4, 0)
+    sections = max(1, (rest + 5) // 6)
+    count = max(1, (rest + sections - 1) // sections)
+    for i, q in enumerate(c["hardware"]):
+        if i >= 4 and (i - 4) % count == 0:
+            pages.append([("title", "Detalhes · equações e substituições")])
+        pages[-1].extend(
+            [
+                ("h", q["label"] + " · caso " + "/".join(q["cases"])),
+                ("p", q["reference"]),
+                ("eq", q["equation"]),
+                ("eq", q["substitution"]),
+                (
+                    "p",
+                    f"Sd = {f(q['sd'], 3)} {q['unit']}   ·   Rd = {f(q['rd'], 3)} {q['unit']}   ·   η = {ratio(q['ratio'])}",
+                ),
+            ]
+        )
+    return pages

@@ -20,7 +20,7 @@ temp.replace(archive)
 p=ROOT/'app.py';text=p.read_text()
 text=re.sub(r"ADDON_SHA256 = '[0-9a-f]+'", "ADDON_SHA256 = '"+sha256(archive.read_bytes()).hexdigest()+"'",text)
 # A lista verificada do checkout também rege a distribuição compacta.
-for name in re.findall(r"'(lro/[a-zA-Z0-9_]+\.py)': '[0-9a-f]{64}'", text):
+for name in re.findall(r"'(lro/[a-zA-Z0-9_]+\.(?:py|js))': '[0-9a-f]{64}'", text):
     if name not in entries:
         raise FileNotFoundError(f'Falta o módulo {name} para gerar a distribuição.')
     fingerprint = sha256(entries[name]).hexdigest()

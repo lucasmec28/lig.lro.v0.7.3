@@ -6,11 +6,13 @@ Atualização de 13/12/2026. A tabela registra as rotinas incluídas nesta vers�
 |---|---|---|---|
 | 1 | [Duas talas na alma de coluna](DUAS_TALAS_R02.md) | R02.1 publicada no [GitHub](https://github.com/lucasmec28/lig.lro.v0.7.3/commit/f91a337eee13bf3489086d7c43ed4c26df84bdb4) e conferida no [Streamlit](https://lig-lro-073.streamlit.app/) | O exemplo de partida excede a resistência, com índice 2,77. Mantido para mostrar como identificar e ajustar a geometria. |
 | 2 | [Duas talas na alma de viga](TALA_DUPLA_VIGA_VIGA.md) | R01 incluída nesta versão e testada | Chapa central, recortes, interferências, reforço oposto, JSON e Word. Conferir painel sob ações combinadas e recorte comprimido nos casos sinalizados. |
-| 3 | [Base W biaxial sem enrijecedores](BASE_BIAXIAL_PLACA.md) e [ancoragem](BASE_BIAXIAL_ANCORAGEM.md) | R02 incluída nesta versão e testada | Recalcular casos antigos de interação. Sob tração o modelo é elástico complementar. Revisar rigidez, efeito de alavanca, furos alargados, flexão de hastes e detalhe de ancoragem. |
-| 3 | [Base W rotulada](BASE_ROTULADA.md) | Tipo 2 R02 incluído nesta versão e testado | Geometria, ancoragem, arruelas, chapa perfurada e transferência do corte. Distribuição bidimensional com corte pelas hastes exige avaliação do detalhe. |
+| 3.1 | [Base W rotulada](BASE_ROTULADA.md) | Tipo 2 com quatro hastes | Painel local com N e V, conferência de malha e do comprimento enterrado. |
+| 3.2 | [Base W sem enrijecedores no eixo forte](BASE_UNIAXIAL.md) | Nova rotina Tipo 1 | Compressão ou tração, 4, 6 ou 8 hastes e três caminhos alternativos de corte. |
+| 3.3 | [Base W biaxial](BASE_BIAXIAL_PLACA.md) e [ancoragem](BASE_BIAXIAL_ANCORAGEM.md) | R03 por componentes | Modelo principal e placa flexível opcional, com controle de convergência e grupos equilibrados por hipótese. |
+| 3.4 | [Duas chapas laterais](BASE_ENRIJECIDA.md) | Verificações complementares | Placa, enrijecedores, alavanca, soldas e ancoragem. O exemplo exige revisão. |
 | 4 | [K da diagonal W](INVESTIGACAO_K_RECORTE.md) | Investigação paramétrica concluída | WWG-R04 mantida. O K local de 2,0 representa um balanço ideal. Um valor específico exigiria determinar as rigidezes e identificar o modo local. |
 
-A base W engastada com enrijecedores permaneceu na versão anterior, por decisão do responsável técnico. A rotação da ligação e a estabilidade do conjunto ficam no modelo global. Permanecem as verificações locais das peças da ligação.
+Consulte o [roteiro de escolha das bases W](BASES_W.md) para distinguir os métodos e as convenções de sinais. A rotação da ligação e a estabilidade do conjunto ficam no modelo global. Permanecem as verificações locais das peças da ligação.
 
 ## Antes do uso em projeto
 

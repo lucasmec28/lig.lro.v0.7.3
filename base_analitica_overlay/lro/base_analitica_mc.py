@@ -3,6 +3,7 @@ from io import BytesIO
 from math import sqrt, pi
 from xml.sax.saxutils import escape
 
+from .models import STEELS
 from .base_analitica import checks, fmt as f, SCOPE, SHEAR
 
 def pages(s, short):
@@ -17,13 +18,21 @@ def pages(s, short):
         ("Laterais",f"2 chapas · {c['steel']} · t = {f(p['ts'],1)} mm · H = {f(p['h'],1)} mm"),
         ("Chumbadores",f"{p['n']} × {c['bolt']} A36 · furo Ø {f(p['hole'],1)} mm · barra reta com porca embutida"),
         ("Concreto e ancoragem",f"Bloco {f(c['block_x'],0)} × {f(c['block_y'],0)} × {f(c['depth'],0)} mm · f′c = {f(c['fc'],1)} MPa · hef = {f(c['hef'],1)} mm")]
+    inputs.extend([
+        ("Aços do W e da placa",c["profile_grade"]+" / "+c["plate_grade"]),
+        ("Pernas dos filetes", " / ".join(f(c[key],1) for key in ("leg_flange","leg_web","leg_base","leg_side"))+" mm · mesa/placa, alma/placa, lateral/placa, mesa/lateral"),
+        ("Graute",f"{f(s['grout'],1)} mm · {f(c['grout_fc'],1)} MPa")])
     results=[(name,f(sd,3),f(rd,3) if rd is not None else "—",unit,f(ix,3) if ix is not None else "Sem tração") for name,sd,rd,unit,ix in checks(s)]
     first=[("title","Memória de cálculo "+("simplificada" if short else "completa")),
            ("p",c["project"]+" · Placa de base W com duas chapas laterais"),
            ("table",["Entrada","Valor de projeto"],inputs,[.28,.72]),
-           ("image",),("table",["Verificação","Sd","Rd","Un.","Índice"],results,[.49,.14,.14,.10,.13]),
-           ("p",f"Maior índice parcial {f(maximum,3)}. "+SCOPE)]
-    if short:return [first]
+           ("image",),("p",f"Maior índice parcial {f(maximum,3)}. "+SCOPE)]
+    summary=[("title","Verificações da combinação"),
+             ("p","Resultados parciais. "+("Há limites ultrapassados." if maximum>1 else "Concluir as pendências do detalhe.")),
+             ("table",["Verificação","Sd","Rd","Un.","Índice"],results,[.43,.15,.15,.14,.13])]
+    issues=[("title","Condições para o uso dos resultados"),("p",SCOPE),("p",SHEAR),("h","Conferências necessárias")]
+    issues.extend(("p","• "+text) for text in s["extra"]["issues"])
+    if short:return [first,summary,issues]
     rowid=rod.index(v)+1
     count=sum(o["V"]>1e-8 for o in rod)
     d=r["d"]
@@ -42,6 +51,7 @@ def pages(s, short):
        ("Apoio após a cura",f"Graute com {f(s['grout'],1)} mm · kc = {f(p['kc'],3)} N/mm³ · sem reação de compressão nas porcas"),
        ("Haste · elasticidade",f"Rosca UNC {f(a['threads_inch'],1)} fios/pol. · E = 200.000 MPa · comprimento equivalente = {f(c['leq'],1)} mm"),
        ("Corte após o contato",f"kh = {f(c['kh'],2)} kN/mm por haste · folga radial = {f(r['contact']['gap'],3)} mm")],[.43,.57]),
+      ("p",f"Referência construtiva para bloco centrado, conforme Tabela 18 corrigida. Com o Nb informado, Bb,ref / Nb,ref / Ab,ref = {f(s['extra']['fit']['block_min_x'],1)} / {f(s['extra']['fit']['block_min_y'],1)} / {f(s['extra']['fit']['depth_min'],1)} mm. Confirmar margens em caso de excentricidade."),
       ("h","Rigidez axial e contato unilateral"),
       ("eq","At = (π/4) (db − 0,9743 × 25,4/nUNC)²"),
       ("eq",f"At = {f(s['at'],3)} mm²     ki = E At / Leq = {f(p['ki'],1)} N/mm"),
@@ -98,7 +108,97 @@ def pages(s, short):
     anch.extend([("h","Referências e domínio"),
                  ("p","ABNT NBR 8800:2024, Er1:2025, §§6.3, 6.6.5 e 6.7, Tabela 18. AISC Design Guide 1, 3ª ed., §§4.3.2–4.3.3. ACI 318-19(22), §§17.5 e 17.6.2. SCI P122, exemplo 5, referência uniaxial para chapas laterais."),
                  ("p",SCOPE)])
-    return [first,support,steel,anch]
+    return [first,summary,support,steel,anch,*detail_pages(s),issues]
+
+def detail_pages(s):
+    c,p,r,e=s["c"],s["p"],s["r"],s["extra"]
+    fit=e["fit"]
+    steel=STEELS[c["plate_grade"]]
+    plate=[
+        ("title","Placa, interferências e alavanca"),
+        ("p",f"{c['plate_grade']} · fy / fu = {f(steel.fy,0)} / {f(steel.fu,0)} MPa. Graute de {f(c['grout_fc'])} MPa. Referência de 2 fck = {f(2*c['fc'])} MPa, admitindo f′c = fck. Limite de contato no graute por analogia com o concreto, 0,85 fgraute / 1,40."),
+        ("p",f"Arruela quadrada solta com lados paralelos à placa. Deslocamento igual à folga radial da placa mais 0,75 mm do furo da arruela. Sobra de cobertura do furo {f(fit['cover'],3)} mm. Folgas à borda, ao conjunto soldado e entre arruelas de {f(fit['edge'],3)}, {f(fit['joint'],3)} e {f(fit['pitch'],3)} mm. Valores negativos indicam interferência potencial."),
+        ("h","Pressão máxima por painel"),
+        ("p","Faixas independentes de largura unitária. Consideram-se apoios simples entre faces internas das mesas e entre eixos das laterais, e engaste nos balanços. A pressão máxima de cada retângulo é estendida a todo o painel, sem descontar furos."),
+        ("eq",f"m = q a² / k     mRd = fy tp² / (6 γa1) = {f(e['mrd'])} N·mm/mm     tmin = √(6 m γa1 / fy)"),
+        ("table",["Faixa","a (mm)","q (MPa)","k","m (N·mm/mm)","tmin (mm)"],
+            [(v["name"],f(v["span"]),f(v["q"],3),str(v["k"]),f(v["m"]),f(v["tp"])) for v in e["panels"]],[.26,.14,.13,.07,.24,.16]),
+        ("h","Tração e possível contato na extremidade"),
+        ("p","Por analogia com a Figura 15 e o §6.3.5.3, m vai do eixo da lateral ou da face da mesa à haste e n da haste à borda. A largura p soma as parcelas dos dois lados, limitadas pela extremidade da linha de apoio, metade do passo e 1,75m. A espessura rígida é uma referência adicional."),
+        ("eq","tríg = √[4 (m − db/2) T γa1 /(p fu)]     I = (p − df) tp³ / 12     u = Leq I / At"),
+        ("eq","κ = 1,5 (2u − m²n) / (n³ + 3mn² + 3u)     Q = T máx(0, −κ)     B = T + Q"),
+        ("eq","mraiz = máx(T m, |T m − Q n|)/p     mfuro = Q n/(p − df)"),
+        ("p","Adaptação elástica de Wald et al., equações (6) e (7), com largura líquida e braço físico n. A reação Q no bordo eleva a tração B da haste na verificação complementar. O contato global conserva T. Confirmar compatibilidade e combinação das faixas ortogonais.")]
+    if e["lever"]:
+        plate.append(("table",["Haste","m / n","p (mm)","κ","Q (kN)","B (kN)","tríg (mm)","m máx.¹"],
+            [(i["id"]+" "+i["axis"],f(i["m"],1)+" / "+f(i["n"],1),f(i["b"],1),f(i["kappa"],3),f(i["Q"]/1e3),f(i["B"]/1e3),f(i["rigid"]),f(max(i["root"],i["bore"]),1)) for i in e["lever"]],[.10,.16,.11,.10,.11,.11,.13,.18]))
+        plate.append(("p","¹ Maior dos momentos de raiz e furo em N·mm/mm. Hastes sem faixa compatível mantêm T e exigem avaliação própria."))
+    g=e["group"]
+    w=e["column"]
+    lateral=[
+        ("title","Laterais contínuas e seção do pilar"),
+        ("p","As duas chapas recebem toda a ação vertical por meio das parcelas r±. Cada uma é tratada como viga contínua com apoios pontuais nos eixos das duas mesas. Sejam P a carga total da linha e S o primeiro momento em y, ambos com sinal."),
+        ("eq","R± = P/2 ± S/(d − tf)     V(y) = Σ Fdireita     M(y) = Σ Fdireita (yi − y)"),
+        ("p",f"Distância entre apoios de {f(p['d']-p['tf'])} mm. Corte na malha de 48 intervalos por trecho, apoios, quebras de inclinação, centros e bordas dos furos. Incluem-se os dois lados dos saltos. O comprimento reto do chanfro é {f(c['flat'])} mm. A busca discreta pode não capturar o extremo entre cortes."),
+        ("table",["x (mm)","R− (kN)","R+ (kN)"],[(f(j["line"]),f(j["Rminus"]/1000),f(j["Rplus"]/1000)) for j in r["strips"]],[.3,.35,.35]),
+        ("eq","σ = 6 |M|/(ts H²)     τmáx = 1,5 |V|/(ts H)     τlim = fy/(√3 γa1)"),
+        ("p","Triagem da flambagem lateral com torção (FLT) por analogia com barra retangular do AISC 360-22, F11. Usa-se Cb = 1 e H máximo para a esbeltez. A seção resistente varia ao longo do chanfro. Confirmar os travamentos e a instabilidade local."),
+        ("eq","λ = Lb Hmáx fy / (ts² E)     σFLT = 0,90 fy mín(1,5, g)"),
+        ("p","Para λ até 0,08, g = 1,5. Até 1,90, g = 1,52 − 0,274 λ. Acima disso, g = 1,90/λ. Lb é o vão entre eixos das mesas ou a projeção livre."),
+        ("table",["Máximo","x / y (mm)","H (mm)","M (kN·m)","V (kN)","σ / τ (MPa)","λ"],
+         [(label,f(a["line"],1)+" / "+f(a["y"],1),f(a["height"]),f(a["M"]/1e6,3),f(a["V"]/1e3),f(a["sigma"],1)+" / "+f(a["tau"],1),f(a["lam"],3)) for label,a in zip(("Flexão","Corte","FLT"),e["cuts"])],[.14,.2,.12,.13,.12,.19,.1]),
+        ("p","Flambagem local elástica em compressão uniforme por analogia com chapa longa de uma borda apoiada e uma livre. EN 1993-1-5, Tabela 4.2. É uma tensão crítica de referência, sem redução por imperfeições."),
+        ("eq",f"σcr = 0,43 π² E (ts / Hmáx)² / [12 (1 − 0,30²)] = {f(e['local_cr'])} MPa"),
+        ("h","Seção do W na face superior da placa"),
+        ("p",f"{c['profile_grade']} · fy = {f(STEELS[c['profile_grade']].fy)} MPa. Seção retangularizada sem concordâncias. A = {f(w['area'])} mm². Ix / Iy = {f(w['ix'],0)} / {f(w['iy'],0)} mm⁴. Valores absolutos de N e momentos transportados, com Mz representado por um binário nas mesas."),
+        ("eq",f"σ = N/A + Mx d/(2Ix) + My bf/(2Iy) = {f(w['normal'])} MPa"),
+        ("eq","τ = 1,5 √{[(Vx/2 + Mz/(d − tf))/(bf tf)]² + [Vy/((d − 2tf) tw)]²}"),
+        ("eq",f"τ = {f(w['shear'])} MPa     σeq = √(σ² + 3τ²) = {f(sqrt(w['normal']**2+3*w['shear']**2))} MPa"),
+        ("p","Verificação elástica local do pé do pilar. Não abrange a estabilidade do pilar nem a distorção da seção.")]
+    weld=[
+        ("title","Soldas e metal-base"),
+        ("p","Filetes E70, fw = 485 MPa. NBR 8800, §6.2 e Tabelas 9 e 11. Limites de perna em função da menor espessura e da espessura na borda sem reforço. A perna útil é limitada a L/4. Conferir retorno, terminação, acesso e soldagem das duas faces."),
+        ("eq","a = perna / √2     τRd = 0,60 fw / 1,35 = 215,56 MPa"),
+        ("table",["Junta","L (mm)","Mín. / máx.","Informada","Usada"],[(a["name"],f(a["length"]),f(a["lo"])+" / "+f(a["hi"]),f(a["nom"]),f(a["used"])) for a in e["legs"]],[.28,.15,.21,.18,.18]),
+        ("h","Caminho direto do W"),
+        ("p","Aplica-se a ação completa ao grupo elástico de duas linhas externas nas mesas e duas na alma, sem somar resistência das laterais. Descontam-se as duas pernas de canto do comprimento de cada mesa. O esforço na face inferior é transportado ao centro do grupo."),
+        ("eq","F = (Vx, Vy, −N)     M = (−Mx*, My*, Mz) + (0, 0, −tp) × F"),
+        ("eq","J = ∫ (r² I − r ⊗ r) dA     t = F/A + (J⁻¹ M) × r"),
+        ("p",f"Área de garganta total de {f(g['area_mm2'])} mm². Momentos no grupo em kN·m de "+ " / ".join(f(j/1e6,3) for j in g["moment_about_centroid_Nmm"])+f". Máxima resultante de {f(g['max_stress_MPa'])} MPa no segmento {g['critical_point']['segment']} (M mesa, A alma)."),
+        ("h","Caminho pelas chapas laterais"),
+        ("p","Cada reação R atua com excentricidade ts/2 em relação à ponta da mesa. Dois filetes verticais de comprimento útil l resistem ao esforço. Este modelo de apoio permite rotação no plano da lateral. Se houver restrição, calcular os momentos transferidos e a flexão local correspondente."),
+        ("eq","qz = R/l     qx = 6 R (ts/2)/l²     τsolda = √(qx² + qz²)/(2a)     σmesa = √(qx² + 3qz²)/tf"),
+        ("table",["x (mm)","Mesa","R (kN)","qx / qz (N/mm)","τsolda (MPa)","σmesa (MPa)"],[(f(i["line"]),"+y" if i["sign"]>0 else "−y",f(i["V"]/1e3),f(i["qx"])+" / "+f(i["qz"]),f(i["stress"]),f(i["flange"])) for i in e["ends"]],[.12,.10,.13,.25,.2,.2]),
+        ("p","Um filete externo contínuo ao pé de cada lateral. Soma-se a envoltória da pressão à intensidade das hastes de uma mesma ordenada, espalhadas na largura de faixa p, ou em df se indisponível. É uma estimativa superior, sem alívio por sinais opostos."),
+        ("eq","b = B/2     be = b + (b − s)²/(2s)     qT = máx Σ [Bhaste |1 ± x/s|/(2p)]"),
+        ("eq",f"q = be qmáx + qT = {f(e['qb'])} + {f(e['qt'])} = {f(e['qb']+e['qt'])} N/mm"),
+        ("p","Metal-base por unidade de comprimento. Divide-se a resultante de linha pela menor espessura, com meia alma por filete, e compara-se com o menor entre 0,60 fy/1,10 e 0,60 fu/1,35 de ambos os metais. Confirmar a distribuição efetiva entre os caminhos.")]
+    critical=e["critical"]
+    ids={"bearing":"Contato no furo","nsteel":"Aço em tração","vsteel":"Aço em corte","pull":"Arrancamento","side":"Ruptura lateral","edge":"Borda ao corte","cone":"Cone básico","pry":"Pryout"}
+    anchor=[
+        ("title","Ancoragem complementar"),
+        ("p","Ações em N e resistências em MPa no cálculo. ACI 318-19(22), §§17.6 a 17.8. Concreto normal fissurado, solicitação estática, sem crédito de armadura. Aço da haste sem comprovação de ductilidade. Mantêm-se separados os critérios ACI e NBR."),
+        ("eq","ϕNsa = 0,65 At fu     ϕVsa = 0,60 × 0,60 At fu × 0,80     fu = 400 MPa"),
+        ("p",f"Porca pesada ASTM A563 A, UNC, geometria ASME B18.2.2. Área líquida de apoio estimada em {f(e['nut']['area'])} mm². Verificar engate da rosca, porca, arruela e geometria real. Para hef > 2,5 ca1, avaliar também ruptura lateral."),
+        ("eq","ϕNp = 0,70 × 8 Abrg f′c     ϕVcp = kcp ϕNcb     kcp = 1 se hef < 63,5 mm e 2 nos demais casos"),
+        ("p","Investigam-se subgrupos com projeções conectadas, incluindo hastes isoladas, com a expressão básica do cone sem acréscimo por profundidade. Para pryout usa-se a soma dos módulos dos cortantes. Para a borda verificam-se haste, linha e acúmulo dos cortes na linha. As componentes normais e paralelas são alternativas em cada face."),
+        ("eq","ϕVcb = 0,70 Vb (AVc / AVco) ψec ψed ψh kpar     kpar = 2 no corte paralelo e 1 no normal"),
+        ("p","Contato no furo por analogia com o §6.3.3.3(a). O ligamento livre lf segue a reação da haste na placa até a borda ou outro furo. O furo alargado com arruela solta exige justificar o caminho do corte."),
+        ("eq","FRd = mín(1,2 lf, 2,4 db) tp fu / 1,35")]
+    if critical:
+        anchor.append(("table",["Modo crítico","Hastes ou extremos","Sd (kN)","Rd (kN)","Índice"],[(ids[k],", ".join(a["ids"]),f(a["demand"]/1000),f(a["resistance"]/1000),f(a["ratio"],3)) for k,a in critical.items()],[.25,.3,.15,.15,.15]))
+    if "edge" in critical:
+        j=critical["edge"]
+        anchor.append(("p",f"Borda {j['face']} · {j['component']} · {j['case']}. ca1 = {f(j['ca1_calc'])} mm. Vb = {f(j['vb']/1e3)} kN. AVc/AVco = {f(j['area']/j['area0'],4)}. ψec / ψed / ψh = {f(j['psi_ec'],3)} / {f(j['psi_ed'],3)} / {f(j['psi_h'],3)}."))
+    if "bearing" in critical:
+        j=critical["bearing"]
+        anchor.append(("p",f"Ligamento crítico de {f(j['lf'])} mm até {j['stop']}."))
+    env=e["env"]
+    anchor.extend([("eq",f"βN = {f(env['beta_N'],3)}     βV = {f(env['beta_V'],3)}     I = {f(env['ratio'],3)}"),
+        ("p","Envoltória dos maiores índices ACI da combinação. Se ambos excederem 0,20, inclui-se também (βN + βV)/1,20. O resultado continua parcial até verificar o conjunto e os mecanismos pendentes."),
+        ("p","Referências adicionais · Wald et al., Base Plate in Bending and Anchor Bolts in Tension, eqs. (6) e (7). Hong Kong Buildings Department, Code of Practice for the Structural Use of Steel 2011, §9.4.1(b). AISC 360-22, F11.")])
+    return [plate,lateral,weld,anchor]
+
 
 def word(s, short, picture, *, content=None, title="Placa de base W", image_width=None):
     from docx import Document

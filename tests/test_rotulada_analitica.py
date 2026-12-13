@@ -53,6 +53,10 @@ def test_packaged_controls_reports_and_existing_native_form():
     d=Document(BytesIO(short_doc))
     assert len(d.tables)==2 and len(d.inline_shapes)==1
     assert '-100' in d.tables[0].cell(3,1).text
+    assert any('Variação máxima entre malhas' in p.text for p in d.paragraphs)
+    full=Document(BytesIO(full_doc))
+    assert any('MITC4' in p.text for p in full.paragraphs)
+    assert any(t.cell(0,1).text=='Elementos' for t in full.tables)
     assert len(Document(BytesIO(full_doc))._element.xpath('.//m:oMath'))>=12
     assert len(a.get('download_button'))==6
     a.number_input(key='p2a_hef').set_value(2000.).run()
@@ -126,8 +130,10 @@ def test_rod_and_perforated_plate_independent_equations():
         assert rows['p2_plate_block_1'].resistance==pytest.approx((min(.6*400*anv,.6*250*agv)+.5*400*ant)/1.35)
         moment=22000*(19.05+9.525*.75)
         assert rows['p2_plate_section'].demand==pytest.approx(22000/(bn*19.05)+6*moment/(bn*19.05**2))
-        assert conclusion(r)=='Conclusão condicionada'
-        assert any('bidimensional' in why for why in r.geometry['pendencias_tipo2'])
+        assert conclusion(r)=='Atende à combinação no modelo complementar de N e V'
+        assert not r.geometry['pendencias_tipo2']
+        assert rows['p2_panel'].ratio==pytest.approx(172.3553885*1.10/250,rel=1.e-6)
+        assert any('distribuição bidimensional' in page[0][1] for page in contents(inp,c,r,cone,False))
         assert any('Caminho do corte' in page[0][1] for page in contents(inp,c,r,cone,False))
     _,r,_=calculate({**DEFAULTS,'axial':0.,'shear':0.})
     assert governing(r) is None and conclusion(r)=='Sem solicitação'
@@ -174,3 +180,115 @@ def test_small_and_large_profiles_and_service_path():
     failed={x.id for x in r.checks if not x.passed}
     assert {'p2_plate_section','p2_rod_bending','p2_union','p2_breakout'}<=failed
     assert conclusion(r).startswith('Não atende')
+
+
+def test_actual_nut_tolerance_and_minimums_of_table_18():
+    open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate,conclusion
+    # A 415 mm nominal embedment only reaches h1 with the taller nuts.
+    c,r,_=calculate({**DEFAULTS,'hef':415.})
+    g=r.geometry['montagem_tipo2']
+    assert g['tip_min']==pytest.approx(415+25.4*(1+.956))
+    assert g['tip_min']<465<g['tip']
+    assert g['thread_bottom']==math.ceil(25.4*(1+1.012))
+    assert g['bar']==12.5 and g['spacing']==125
+    assert g['da']==pytest.approx((g['tip_min']-.5*(g['thread_bottom']+25.4))/2)
+    assert conclusion(r)=='Conclusão condicionada'
+    assert any('h₁' in reason for reason in r.geometry['pendencias_tipo2'])
+    c,r,_=calculate({**DEFAULTS,'hef':416.})
+    assert conclusion(r).startswith('Atende')
+    assert r.geometry['montagem_tipo2']['tip_min']>=465
+
+
+def test_model_sensitivity_and_missing_solver_block_a_positive_result(monkeypatch):
+    open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate,conclusion
+    from lro import rotulada_painel as rp
+    inp={**DEFAULTS,'profile':'W 200 x 15,0','bolt':'7/8"','axial':30.,'shear':4.,'hef':440.}
+    c,r,_=calculate(inp)
+    assert r.geometry['painel_tipo2']['delta']>rp.LIMIT
+    assert 'p2_panel' not in {row.id for row in r.checks}
+    assert conclusion(r)=='Conclusão condicionada'
+    assert any('malha' in reason for reason in r.geometry['pendencias_tipo2'])
+    def unavailable(*args):
+        raise RuntimeError('solver')
+    monkeypatch.setattr(rp,'panel',unavailable)
+    c,r,_=calculate({**DEFAULTS,'hef':420.})
+    assert conclusion(r)=='Conclusão condicionada'
+    assert any('indisponível' in reason for reason in r.geometry['pendencias_tipo2'])
+    assert 'p2_plate_section' in {row.id for row in r.checks}
+    assert 'painel_tipo2' not in r.geometry
+    _,r,_=calculate({**DEFAULTS,'path':'Atrito placa–graute'})
+    assert conclusion(r).startswith('Atende') and 'painel_tipo2' not in r.geometry
+
+
+def test_panel_signed_loads_pressure_and_equilibrium():
+    open_card()
+    from lro.rotulada_analitica import DEFAULTS,calculate
+    for axial in (0.,150.,-100.):
+        outputs=[]
+        for sign in (-1,1):
+            c,r,_=calculate({**DEFAULTS,'axial':axial,'shear':sign*22.})
+            detail=r.geometry['painel_tipo2']
+            pressure=[row for row in r.checks if row.id=='p2_plate_pressure']
+            if axial:
+                area=466*202-math.pi*45**2 if axial>0 else 4*77**2-math.pi*45**2
+                assert pressure[0].demand==pytest.approx(1000*abs(axial)/area)
+            else:
+                assert not pressure
+            for level in detail['levels']:
+                assert level['error']<1.e-7
+                n=level['n']
+                hole=4*n*(45/2)**2*math.tan(math.pi/(4*n))
+                area=466*202-4*hole if axial>=0 else 4*(77**2-hole)
+                assert level['pressure']==pytest.approx(1000*axial/area)
+            w=detail['worst']
+            assert w['vm']==pytest.approx(math.sqrt(w['sx']**2-w['sx']*w['sy']+w['sy']**2+
+                                                    3*(w['tau']**2+w['transverse']**2)))
+            assert w['vm']==max(max(v['peaks']) for v in detail['levels'])
+            outputs.append(w['vm'])
+        assert outputs[1]==pytest.approx(outputs[0])
+        _,r,_=calculate({**DEFAULTS,'axial':2*axial,'shear':44.})
+        assert r.geometry['painel_tipo2']['worst']['vm']==pytest.approx(2*outputs[0])
+
+
+def test_membrane_affine_patch_and_rigid_body_on_a_skew_cell():
+    open_card()
+    import numpy as np
+    from lro.rotulada_painel import _operators
+    xy=np.array([[[0.,0.],[4.,1.],[5.,3.],[1.,4.]]])
+    x,y=xy[0].T
+    uv=np.column_stack([5+2*x-3*y,-7+4*y+6*x]).ravel()
+    rigid=np.column_stack([1+2*x+3*y,-2*np.ones(4),-3*np.ones(4)]).ravel()
+    for N,det,m,b,q in _operators(xy):
+        assert det[0]>0 and N.sum()==pytest.approx(1.)
+        np.testing.assert_allclose(m[0]@uv,[2.,4.,3.],atol=1.e-12)
+        np.testing.assert_allclose(b[0]@rigid,0.,atol=1.e-12)
+        np.testing.assert_allclose(q[0]@rigid,0.,atol=1.e-12)
+
+
+def test_plate_against_independent_cylindrical_cantilever_solution():
+    open_card()
+    import numpy as np
+    from lro.rotulada_painel import _operators,_solve,D,GS
+    # Exact continuum: strip of width B, pure moment M at x=L, y rotations
+    # suppressed. Repeat with a tip force, checking the shear-deflection term.
+    L,B,tp,M,F=600.,100.,18.,15000.,1000.
+    n=40
+    xy=np.array([(i*L/n,y) for i in range(n+1) for y in (0.,B)])
+    el=np.array([(2*i,2*i+2,2*i+3,2*i+1) for i in range(n)])
+    kb=np.zeros((n,12,12))
+    for _,det,_,b,q in _operators(xy[el]):
+        kb+=((b.transpose(0,2,1)@D@b)*(tp**3/12)+(q.transpose(0,2,1)@q)*(GS*tp))*det[:,None,None]
+    fixed=np.zeros((len(xy),3),bool)
+    fixed[:2]=True
+    fixed[:,2]=True
+    rhs=np.zeros((len(xy),3,2))
+    rhs[-2:,1,0]=-M/2
+    rhs[-2:,0,1]=F/2
+    w,reac=_solve(el,kb,fixed,rhs)
+    EI=B*tp**3/12*(200000/(1-.30**2))
+    assert w[-1,3,0]==pytest.approx(M*L**2/(2*EI),rel=1.e-8)
+    assert w[-1,3,1]==pytest.approx(F*L**3/(3*EI)+F*L/(5/6*(200000/2.6)*tp*B),rel=2.e-4)
+    assert sum(reac[:,0,1])==pytest.approx(-F)
+    assert sum(reac[:,1,0])==pytest.approx(M)

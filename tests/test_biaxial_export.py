@@ -130,3 +130,108 @@ def test_ui_save_load_edit_and_invalidate_export(package):
     app.button(key="biaxial_load").click().run()
     assert not app.exception and any("Projeto mantido" in e.value for e in app.error)
     assert app.number_input(key="bb_mx").value != -120
+
+
+def test_bearing_area_is_bounded_by_nearest_face_and_dg1(package):
+    _, mc = package
+    case = mc.evaluate(dict(ratio=9, m_yp=45))
+    assert case["inputs"]["ratio"] == 9
+    assert case["base"].support_area_ratio == pytest.approx((1 + 2 * 45 / 450) ** 2)
+    assert any("limitada" in note for note in case["warnings"])
+    big = mc.evaluate(dict(ratio=9, m_xp=500, m_xm=500, m_yp=500, m_ym=500))
+    assert big["base"].support_area_ratio == 4
+    with pytest.raises(ValueError):
+        mc.evaluate({"m_yp": -1})
+    hidden = mc.evaluate({"vx": 12, "vy": -4, "path": mc.PATHS[0]})
+    assert not hidden["vx"] and not hidden["vy"]
+    assert any("estão salvos" in note for note in hidden["warnings"])
+
+
+@pytest.mark.parametrize("n", [100.0, -90.0])
+def test_flexible_each_model_balanced_loads_per_case(package, n):
+    _, mc = package
+    case = mc.evaluate(dict(flexible=True, n=n, vx=4, vy=-2, path=mc.PATHS[-1]))
+    flex = case["flex"]
+    assert flex["converged"]
+    assert len(case["patterns"]) == 4
+    for i, pat in enumerate(case["patterns"]):
+        rods = pat["rods"]
+        model = case["result"] if i < 2 else flex
+        assert [a["tension"] for a in rods] == pytest.approx(model["tensions"])
+        assert sum(a["vx"] for a in rods) == 4000
+        assert sum(a["vy"] for a in rods) == -2000
+        assert pat["concrete"] and pat["hardware"]
+        assert any(q["id"].startswith("rod_bending_") for q in pat["hardware"])
+        for q in pat["hardware"]:
+            assert any(
+                row["id"] == q["id"]
+                and row["ratio"] == q["ratio"]
+                and str(i + 1) in row["cases"]
+                for row in case["hardware"]
+            )
+    assert flex["contact"] - sum(flex["tensions"]) == pytest.approx(n * 1000, rel=1e-6)
+    assert case["critical"][-1] >= max(h["ratio"] for h in case["hardware"])
+    assert "APROV" not in case["status"]
+    full = check_files(mc, case, False)
+    for label in (
+        "MITC4",
+        "Rígida elástica",
+        "Acréscimo",
+        "Caso 4",
+        "Montagem, hastes e metal-base",
+        "Tensão / referência",
+    ):
+        assert label in full
+    assert mc.flex_summary(case) in check_files(mc, case, True)
+
+
+def test_no_mixing_of_nonconverged_flexible_anchors(package, monkeypatch):
+    _, mc = package
+    monkeypatch.setattr(
+        mc,
+        "flexible_plate",
+        lambda *a, **k: {
+            "converged": False,
+            "local_converged": False,
+            "tensions": [1e8] * 4,
+            "notes": [],
+        },
+    )
+    r = mc.evaluate(dict(flexible=True))
+    assert len(r["patterns"]) == 1 and r["issues"]
+    assert max(a["tension"] for a in r["patterns"][0]["rods"]) < 1e8
+
+    def impossible(*a, **k):
+        raise ValueError("Geometria incompatível.")
+
+    monkeypatch.setattr(mc, "flexible_plate", impossible)
+    r = mc.evaluate(dict(flexible=True, n=-50, mx=0, my=0))
+    assert not r["flex"] and any("Geometria incompatível" in v for v in r["issues"])
+    assert len(r["patterns"]) == 1
+    shear = mc.evaluate(dict(flexible=True, n=0, mx=0, my=0, vx=3, path=mc.PATHS[2]))
+    assert not shear["flex"] and len(shear["patterns"]) == 2
+
+
+def test_r02_json_and_flexible_export_from_catalogue(package):
+    _, mc = package
+    app = AppTest.from_file(
+        str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60
+    ).run()
+    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+    old = dict(mc.DATA, n=-80.0)
+    old.pop("flexible")
+    data = {"type": "base_w_biaxial", "version": 1, "inputs": old}
+    app.file_uploader(key="biaxial_upload").upload(
+        "antigo.json", json.dumps(data).encode(), "application/json"
+    ).run()
+    app.button(key="biaxial_load").click().run()
+    assert not app.checkbox(key="bb_flexible").value
+    assert app.number_input(key="bb_n").value == -80
+    app.checkbox(key="bb_flexible").check().run()
+    app.button(key="biaxial_generate").click().run()
+    assert not app.exception and not app.error
+    (encoded, _), doc, pdf = app.session_state["biaxial_report"]
+    assert json.loads(encoded)["inputs"]["flexible"]
+    assert b"%PDF" in pdf[:10] and doc.startswith(b"PK")
+    app.checkbox(key="bb_flexible").uncheck().run()
+    assert "biaxial_report" not in app.session_state

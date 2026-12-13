@@ -1,15 +1,21 @@
 """Placa sem enrijecedores sob esforços simultâneos na face da placa."""
 
 import json
-from math import pi
 
 import streamlit as st
 
 from .base_analitica import ANCHORS as UNC
 from .base_analitica import fmt as f
 from .base_biaxial_desenho import image
+from .base_biaxial_hastes import unc_area
 from .base_biaxial_mc import (
     DATA,
+    FLEX_METHOD,
+    FLEX_LIMITS,
+    HARDWARE,
+    flex_summary,
+    flex_rows,
+    flex_results,
     OBLIQUE,
     PATHS,
     PLATES,
@@ -34,13 +40,22 @@ def number(col, key, label, initial):
     return col.number_input(label, key=name, format="%.3f")
 
 
-def unc_area(label):
-    a = UNC[label.replace('"', "″")]
-    return pi / 4 * (a.db - 0.9743 * 25.4 / a.threads_inch) ** 2
-
-
 def use_unc():
     st.session_state.bb_at = unc_area(st.session_state.bb_db)
+
+
+def solve(values):
+    # Retain only the last combination within the current engineering session.
+    last = st.session_state.get("biaxial_last_result")
+    if last is not None and last["inputs"] == values:
+        return last
+    if values["flexible"]:
+        with st.spinner("Comparando duas malhas da placa e conferindo as hastes…"):
+            result = evaluate(values)
+    else:
+        result = evaluate(values)
+    st.session_state.biaxial_last_result = result
+    return result
 
 
 def load_json():
@@ -52,17 +67,21 @@ def load_json():
         if (
             not isinstance(data, dict)
             or data.get("type") != "base_w_biaxial"
+            or type(data.get("version")) is not int
             or data.get("version") != 1
         ):
             raise ValueError(
                 "O arquivo deve ser um projeto base W biaxial da versão 1."
             )
         inputs = data["inputs"]
-        if not isinstance(inputs, dict) or set(inputs) != set(DATA):
+        if not isinstance(inputs, dict) or set(inputs) not in (
+            set(DATA),
+            set(DATA) - {"flexible"},
+        ):
             raise ValueError(
                 "O conjunto de dados da base está incompleto ou contém campos desconhecidos."
             )
-        result = evaluate(inputs)
+        result = solve(normalize(inputs))
     except (KeyError, ValueError, TypeError, ArithmeticError, RecursionError) as exc:
         st.session_state.biaxial_import_error = "Projeto mantido. " + str(exc)
         return
@@ -83,6 +102,10 @@ def show_result(case, encoded):
     else:
         st.info(msg)
     st.caption(SCOPE)
+    if case["flex"]:
+        st.info(flex_summary(case))
+    else:
+        st.caption(flex_summary(case))
     for note in case["issues"] + case["warnings"]:
         st.warning(note)
     a, p, q = st.columns(3)
@@ -92,7 +115,7 @@ def show_result(case, encoded):
     png = image(case)
     st.image(png, width="stretch")
     st.caption(
-        "Planta com os furos reais e a região de contato do modelo. O corte à direita representa o detalhe em elevação. A tração nas hastes é indicada em laranja."
+        "Planta com os furos reais e a região de contato do modelo principal. O corte à direita representa o detalhe em elevação. A tração nas hastes é indicada em laranja."
     )
     st.subheader("Projeto e memória")
     a, bx = st.columns(2)
@@ -210,13 +233,59 @@ def show_result(case, encoded):
         st.caption(
             f"Resíduos de equilíbrio · N = {dn / 1000:.3g} kN · Mx = {dmx / 1e6:.3g} kN·m · My = {dmy / 1e6:.3g} kN·m."
         )
+    if case["flex"]:
+        with st.expander("Placa flexível · trações, pressão e tensão", expanded=True):
+            st.write(FLEX_METHOD)
+            columns = [
+                "Haste",
+                "Principal (kN)",
+                "Rígida elástica (kN)",
+                "Flexível (kN)",
+                "Acréscimo (kN)",
+            ]
+            st.dataframe(
+                [dict(zip(columns, row)) for row in flex_rows(case)],
+                hide_index=True,
+                width="stretch",
+            )
+            st.dataframe(
+                [
+                    {"Grandeza": name, "Resultado": val}
+                    for name, val in flex_results(case)
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(FLEX_LIMITS)
+    with st.expander("Arruelas, porcas, flexão das hastes e metal-base"):
+        st.caption(HARDWARE)
+        for note in case["hardware_notes"]:
+            st.write(note)
+        st.dataframe(
+            [
+                {
+                    "Caso": "/".join(q["cases"]),
+                    "Verificação": q["label"],
+                    "Sd": q["sd"],
+                    "Rd": q["rd"],
+                    "Unidade": q["unit"],
+                    "Índice": ratio(q["ratio"]),
+                    "Referência": q["reference"],
+                    "Equação": q["equation"],
+                    "Substituição": q["substitution"],
+                }
+                for q in case["hardware"]
+            ],
+            hide_index=True,
+            width="stretch",
+        )
     st.subheader("Chumbadores e ancoragem no concreto")
     st.caption(
         f"Resistências por haste de {f(case['tr'] / 1000, 3)} kN em tração e {f(case['vr'] / 1000, 3)} kN em corte. A tração considera o menor entre o valor declarado e a resistência do aço pelo ACI 318-19."
     )
-    if len(case["patterns"]) > 1:
+    if any(q["mode"] == "near_row" for q in case["patterns"]):
         st.caption(
-            "Hipóteses alternativas para o corte. No caso 1 as quatro hastes recebem corte desde o início. No caso 2 cada fileira dianteira recebe o corte da respectiva direção. Confirmar o contato no furo alargado com arruela solta."
+            "Hipóteses alternativas para o corte. Para cada modelo de tração, avaliam-se quatro hastes em contato desde o início e, separadamente, apenas a fileira dianteira de cada direção. Confirmar o contato no furo alargado com arruela solta."
         )
     for i, pattern in enumerate(case["patterns"], 1):
         st.markdown(f"**Caso {i} · {pattern['title']}**")
@@ -344,7 +413,7 @@ def render():
         "N positivo comprime. Para as reações, Mx = Σ yRz e My = −Σ xRz."
     )
     with st.sidebar:
-        st.caption("Base W biaxial · R02")
+        st.caption("Base W biaxial · R03")
         st.file_uploader(
             "Abrir projeto de base biaxial", type=["json"], key="biaxial_upload"
         )
@@ -355,7 +424,16 @@ def render():
     for key, value in saved.items():
         if key not in st.session_state:
             st.session_state[key] = value
-    for key in ("project", "w", "weld"):
+    for key in (
+        "project",
+        "w",
+        "weld",
+        "steel",
+        "db",
+        "path",
+        "flexible",
+        "check_plastic",
+    ):
         if "bb_" + key not in st.session_state:
             st.session_state["bb_" + key] = DATA[key]
     st.text_input(
@@ -397,6 +475,12 @@ def render():
         f"Chumbador {label} · furo Ø{f(det['df'], 1)} mm · arruela solta {f(det['washer_side'], 1)} × {f(det['washer_t'], 1)} mm (lado × espessura). "
         f"Referência da Tabela 18 para borda e passo de {f(det['a1'], 1)} e {f(det['a2'], 1)} mm."
     )
+    st.caption(HARDWARE)
+    st.checkbox(
+        "Analisar também a placa flexível e a redistribuição das trações",
+        key="bb_flexible",
+        help="Usa duas malhas e as rigidezes da haste e do apoio. Confira At, comprimento deformável e kc. O cálculo pode levar alguns segundos.",
+    )
     with st.expander("Faixas geométricas para as bordas da placa"):
         half = det["washer_side"] / 2
         low = max(half, det["a1"])
@@ -430,7 +514,7 @@ def render():
         number(b, "grout", "Resistência do graute (MPa)", 60)
         number(c, "ratio", "A2/A1 efetiva para apoio", 1)
         st.caption(
-            "A2 é a área efetiva de confinamento. O ganho de pressão tem o limite do DG1. "
+            "O cálculo limita A2/A1 a 4 e à ampliação centrada que cabe no bloco. "
             "O croqui representa o contato sobre a área bruta do retângulo."
         )
         a, b, c = st.columns(3)
@@ -493,7 +577,7 @@ def render():
     st.session_state.biaxial_project_inputs = state
     try:
         data = normalize({k: state["bb_" + k] for k in DATA})
-        case = evaluate(data)
+        case = solve(data)
     except (ValueError, ArithmeticError) as exc:
         st.session_state.pop("biaxial_report", None)
         st.error(str(exc))

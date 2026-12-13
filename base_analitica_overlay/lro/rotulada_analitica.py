@@ -37,6 +37,8 @@ def conclusion(r):
         return "Conclusão condicionada"
     if not any(row.demand for row in r.checks if row.id in ('bp_contact','bp_plate_tension','p2_union','bp_shear','bp_anchor_shear_native')):
         return "Sem solicitação"
+    if 'painel_tipo2' in r.geometry:
+        return "Atende à combinação no modelo complementar de N e V"
     return "Atende à combinação no domínio da ligação"
 
 

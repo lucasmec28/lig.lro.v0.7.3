@@ -112,7 +112,7 @@ def plate_bearing(base, rods, db, hole, fu, washer_side=None):
     pending = [
         "Contato direto após mobilização. A NBR 8800, 6.3.3.3, restringe os furos alargados "
         "ao atrito e o item 6.7.2.5 trata de arruelas soldadas. Confirmar o caminho do corte.",
-        "Conferir a flexão da haste e o apoio e a resistência da arruela solta no detalhe executado.",
+        "Sem crédito de corte na arruela solta. Confirmar o deslocamento admissível e a distribuição real de contato.",
     ]
     if washer_side is not None:
         cover = (washer_side - hole) / 2 - shift

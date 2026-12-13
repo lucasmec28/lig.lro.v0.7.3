@@ -18,6 +18,10 @@ FOUNDATION = "O resultado termina na transferência ao concreto. O projeto globa
 DG = "AISC Design Guide 1, 3ª ed., §4.5.3, Tab. 4-3"
 ACI = "ACI 318-19, capítulo 17 · concreto normal fissurado, condição B"
 NBR = "ABNT NBR 8800:2024 corrigida 2025, §§6.2, 6.5 e 6.7"
+# ASME B18.2.2, porca hexagonal pesada. Altura mínima em polegadas,
+# complementar à máxima de channel_upper_washer.nut_geometry.
+MIN_NUT = {'3/4"':.710,'7/8"':.833,'1"':.956,'1 1/4"':1.187,
+           '1 1/2"':1.433,'1 3/4"':1.679,'2"':1.925}
 # Máximo furo coberto, largura e espessura mínima da arruela, em polegadas.
 DG_WASHER = {
     '3/4"': (1+5/16, 2, .25), '7/8"': (1+9/16, 2.5, .375),
@@ -56,10 +60,20 @@ def add_components(data, c, r, rods, nut, cone):
     layout = mounting(c,data,nut)
     g['montagem_tipo2'] = layout
     g['detalhe_tipo2'] = (
-        f"Detalhe adotado com passo a₂ de {fmt(c.a2,1)} mm e comprimento estimado até a ponta de "
-        f"{fmt(layout['tip'],1)} mm para a altura máxima da porca. Confirmar a medida em fabricação. A Tabela 18 corrigida indica a₂ de {fmt(layout['a2'],1)} mm e "
+        f"Passo a₂ de {fmt(c.a2,1)} mm. Até a ponta inferior, de {fmt(layout['tip_min'],1)} a "
+        f"{fmt(layout['tip'],1)} mm conforme a altura da porca. Conferir em fabricação. A Tabela 18 corrigida indica a₂ de {fmt(layout['a2'],1)} mm e "
         f"h₁ de {fmt(layout['h1'],1)} mm. A ancoragem usa o embutimento efetivo real e o modelo ACI. "
         "As dimensões fora da tabela não têm presunção de atendimento pelo item 6.7.1.5."
+    )
+    g['civil_tipo2'] = (
+        f"Bloco · Tabela 18, nota h. Referência de armadura mínima Ø {fmt(layout['bar'],1)} mm, "
+        f"S = {fmt(layout['spacing'],0)} mm. Conferir a distância dₐ entre eixos do chumbador e da armadura vertical "
+        f"até {fmt(layout['da'],1)} mm. Para dₐ maior, recalcular a armadura mínima. Dimensionar pela NBR 6118."
+    )
+    g['roscas_tipo2'] = (
+        f"Projeção superior h₂ de {fmt(layout['h2'],0)} mm. Para as porcas pesadas e uma bitola abaixo da porca enterrada, "
+        f"prever roscas de pelo menos {ceil(layout['thread_top'])} mm acima e {ceil(layout['thread_bottom'])} mm abaixo. "
+        f"Referências r₁ e r₂ de {fmt(layout['r1'],0)} e {fmt(layout['r2'],0)} mm. Conferir ajuste e tolerâncias."
     )
     if c.washer_clearance >= 0 and layout['clearance'] < -1.e-8:
         from .models import Issue
@@ -72,8 +86,11 @@ def add_components(data, c, r, rods, nut, cone):
             add('geom_toe','Arruela · espaço para filete junto à concordância',c.upper_washer.leg,layout['clearance'],'mm',
                 'z ≤ g livre', f"Folga de {fmt(layout['clearance'],3)} mm com raio de concordância estimado "
                 "a partir da altura reta da alma. Conferir o perfil fornecido.",'Montagem do conjunto')
-        if t and layout['tip']+1e-6 < layout['h1']:
-            pending.append("A ponta enterrada fica aquém de h₁ da Tabela 18. Os índices ACI usam o hef informado. "
+        add('geom_stack','Projeção superior disponível para a montagem',layout['upper_pack'],layout['h2'],'mm',
+            'en + tp + ta + hporca + db ≤ h₂',
+            "Uma bitola de sobra acima da porca superior como critério de montagem.",'Detalhe adotado · Tabela 18')
+        if requested and layout['tip_min']+1e-6 < layout['h1']:
+            pending.append("A montagem não garante h₁ da Tabela 18 com a menor altura da porca. Os índices ACI usam o hef informado. "
                            "Validar a solução alternativa ou ajustar o comprimento do chumbador.")
     if not current:
         pending.append("Confirmar o detalhe de fabricação para verificar a união pilar–placa, as arruelas e as porcas.")
@@ -262,6 +279,11 @@ def mounting(c, data, nut):
     # Keep the minimum Nb in the envelope when that dimension itself fails.
     min_depth = max(ref['Ab'], data['block_l'])
     tip = c.hef + nut['height'] + c.db
+    min_nut = 25.4*MIN_NUT[data['bolt']]
+    tip_min = c.hef+min_nut+c.db
+    thread_top = max(ref['r1'],ref['h2']-c.grout_t+c.anchor_washer_t+nut['height'])
+    thread_bottom = ceil(max(ref['r2'],nut['height']+c.db))
+    da = (min(tip_min,ref['h1'])-.5*(thread_bottom+c.db))/2
     g = c.washer_clearance
     root = max(0., (c.column.d-2*c.column.tf-c.column.clear)/2)
     if root:
@@ -275,15 +297,18 @@ def mounting(c, data, nut):
             from math import sqrt
             g = min(g,(x+y-2*root+sqrt(2*root*root-(x-y)**2))/2)
     return dict(min_l=ref['Nb'],min_b=ref['Bb'],min_h=min_depth,tip=tip,
-                h1=ref['h1'],h2=ref['h2'],r2=ref['r2'],a2=ref['a2'],
+                h1=ref['h1'],h2=ref['h2'],r1=ref['r1'],r2=ref['r2'],a2=ref['a2'],
                 spacing_matches=ref['matches_spacing'],clearance=g,
-                min_hef=ref['h1']-nut['height']-c.db,
+                min_hef=ref['h1']-min_nut-c.db,tip_min=tip_min,
+                thread_top=thread_top,thread_bottom=thread_bottom,
+                upper_pack=c.grout_t+c.tp+c.anchor_washer_t+nut['height']+c.db,
+                bar=ref['rebar_diameter'],spacing=ref['S'],da=da,
                 max_hef=data['block_h']-76.2-nut['height']-c.db,
                 lower_pack=c.anchor_washer_t+nut['height'])
 
 
 def shear_checks(c, g, t, v, plate, add, pending):
-    """Independent rod interaction and nominal strip checks. No plate FE claim."""
+    """Independent rod and nominal strip checks before the optional local panel."""
     # Equilibrated, symmetrical hypotheses tried by the ACI calculations:
     # each leading or trailing pair receives all V, or all four share it.
     # Largest individual demand is V/2 and V/2 crosses each half-plate.
@@ -356,6 +381,57 @@ def shear_checks(c, g, t, v, plate, add, pending):
         f'Mloc = |V| [(tp + ta/2)/2 + ta/2 + tp/2] = {fmt(moment/1000,3)} kN·mm. '
         f'σ = {fmt(axial,3)} + {fmt(bending,3)} MPa. Envoltória nominal da linha carregada.',
         'Modelo elástico complementar de seção líquida. Braço de flexão da haste pelo DG1 §4.3.3.')
-    pending.append("As seções da placa foram verificadas para o corte e o binário local. "
-                   "A distribuição bidimensional entre a alma, os filetes e os furos, inclusive a combinação "
-                   "com a flexão por N, requer avaliação específica.")
+    # The bearing assumed for the local panel must also be admissible on
+    # the actual footprint. Keep the NBR gross-area checks independent.
+    hole = pi*c.upper_washer.base_hole**2/4
+    if c.N>0:
+        area = c.L*c.B-4*hole
+        add('plate_pressure','Graute e concreto · pressão sem a área dos furos',c.N/area,c.sigma_rd,'MPa',
+            'p = N/(L B − π df²) ≤ σc,Rd',
+            f"Área de apoio em compressão de {fmt(area,1)} mm². Furos sem reação.",
+            "Hipótese do painel. Limite de contato da NBR 8800, §6.6.5.")
+    elif t:
+        area = c.anchor_washer_side**2-hole
+        add('plate_pressure','Contato da arruela superior com a placa',t/area,min(plate.fy,345)/1.10,'MPa',
+            'p = Ti/(s² − π df²/4) ≤ mín(fy)/γa1',
+            f"Área de apoio por arruela de {fmt(area,1)} mm². Descontado o furo da placa.",
+            "Hipótese de contato uniforme do painel. Limite elástico complementar.")
+    local_panel(c, g, plate, add, pending)
+
+
+def local_panel(c, g, plate, add, pending):
+    """The analytical path remains available if the numerical check fails."""
+    p = c.column
+    if g['montagem_tipo2']['clearance']+1.e-8 < c.upper_washer.leg or c.B < p.bf+25-1.e-8:
+        pending.append("Corrigir a montagem antes de avaliar a distribuição bidimensional na placa.")
+        return
+    geometry = (c.L,c.B,p.d,p.bf,p.tw,p.tf,c.a,c.anchor_washer_side,c.upper_washer.base_hole)
+    try:
+        from .rotulada_painel import panel, LIMIT
+        out = panel(geometry,c.tp,c.anchor_washer_t,c.N,c.V)
+    except (ImportError, MemoryError, ArithmeticError, RuntimeError, ValueError) as exc:
+        reason = str(exc) if isinstance(exc,ValueError) else type(exc).__name__
+        pending.append(f"Painel bidimensional indisponível ({reason}). Verificar a interação local N e V. "
+                       "As verificações analíticas permanecem disponíveis.")
+        return
+    g['painel_tipo2'] = out
+    w = out['worst']
+    g['resumo_painel'] = (
+        f"Painel perfurado · máximo de {fmt(w['vm'],2)} MPa para {w['case']}. "
+        f"Região crítica em x = {fmt(w['x'],1)} mm e y = ±{fmt(w['y'],1)} mm. "
+        f"Variação máxima entre malhas de {fmt(100*out['delta'],2)}% para a tolerância de {fmt(100*LIMIT,0)}%. "
+        "Modelo elástico complementar com seção W rígida e arruelas centradas. "
+        "Verificar em obra o apoio contínuo e a mobilização simétrica. Folgas assimétricas, "
+        "efeito de alavanca e contato não linear exigem análise específica."
+    )
+    if not out['stable']:
+        pending.append("A distribuição bidimensional é sensível à malha. Refinar o modelo local e conferir "
+                       "a região de pico. O valor exibido é diagnóstico e não comprova resistência.")
+        return
+    face = "superior" if w['face']==1 else "inferior"
+    add('panel','Painel perfurado · flexão e membrana sob N e V',w['vm'],plate.fy/1.10,'MPa',
+        'σenv = √[σx² − σx σy + σy² + 3(τxy² + τt²)] ≤ fy/γa1',
+        f"Face {face}, x = {fmt(w['x'],2)} mm, y = ±{fmt(w['y'],2)} mm. Em MPa, "
+        f"σx = {fmt(w['sx'],2)}, σy = {fmt(w['sy'],2)}, τxy = {fmt(w['tau'],2)}, "
+        f"τt = {fmt(w['transverse'],2)}. Máximo das duas malhas e das três distribuições de V.",
+        "Limite elástico complementar do modelo local. A NBR 8800 não prescreve este painel.")

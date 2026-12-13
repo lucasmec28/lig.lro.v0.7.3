@@ -21,23 +21,36 @@ ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab
 
 # Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
+    'lro/base_analitica.py': '7f7c0ba8abe5292cf4cd45277c04d6fe21d71640aa2e0e731da3c92bfa2379fd',
+    'lro/base_analitica_componentes.py': '2af724084e33dffd950d31aecff3d876ba193d3602d19309ea880581fcbf20cc',
+    'lro/base_analitica_desenho.py': '336eb0e163d373621fad0c31574035c818ed81881e8a1e04f0f47eadace2b79d',
+    'lro/base_analitica_mc.py': '6e8292f9c36574cbcd9fe6901f784666a48586b38f82299bf40b30f6dfa6b4dd',
+    'lro/base_analitica_motor.js': 'bb01cfb9b1f39d05287d5934bcf25db97b81a786b1f937a21c0aa80cb5e1096c',
+    'lro/base_analitica_ui.py': 'be491c2354c789bd4134404aa50f4eb27c0bccce4e331e46b099023220be4185',
     'lro/base_biaxial.py': 'd892623fd314028008d9ef9cd55b8e60ec37d47ae98fd1ba355fa63c78165c82',
-    'lro/base_biaxial_componentes.py': '1c57faaee11271d33f6be41f32d1f7c2e07a44f1cd09f0c63ecf3e62b68b47c4',
+    'lro/base_biaxial_componentes.py': '146c6e94d9490c19edb7974921f4cd4c05d35d64ce2a2cd15a867bbfa3c8228c',
     'lro/base_biaxial_desenho.py': '15fbcf2a0ca82e0e42842b42af5f5d9b718218093ba7bec749d297a362f605ad',
-    'lro/base_biaxial_mc.py': '5ce4b26f1e9a92d145db9392887ffef9cf7fe575e14fa2f2eccdf60af9b1dcb0',
-    'lro/base_biaxial_ui.py': '77b82f90f7a46dd5fe87617cadbb60554f6d63a358cfc63e5f1914be738d7316',
-    'lro/rotulada_analitica.py': '13d77066c5432fc5083cef4f1a8f5caf3eedb7288c8f66f22550ce5a7211bb8b',
-    'lro/rotulada_analitica_mc.py': '9b593b8fd0a3c181a82db5c4016ab4af94ca654ae3bb6986fd0c07b8ee00a2ee',
-    'lro/rotulada_analitica_ui.py': 'f4308bf89ab7988c965344a181b9cc151ab82113b310004672a668c9ae27baac',
-    'lro/rotulada_componentes.py': '81f0dd731260cf285bdbaa0b0850ccee3780908c3dfa252327604d468ab903e9',
+    'lro/base_biaxial_hastes.py': 'ef4ac3a47c7a39fa418d13efbbad8dfb2f5fa8c9b872751edd7ed106ebe1e8b7',
+    'lro/base_biaxial_mc.py': '1591fd7934b8d84bedeb7ef491a407e8e618f4a8a4c439b849fa8787901295cf',
+    'lro/base_biaxial_placa.py': '1e62a7de98f2c5016bd7c9aac42226f92d8817f0487100a9d8be474f61f1308d',
+    'lro/base_biaxial_ui.py': '1917e1dd55a2efe9230cfb2f2971fd7d509eac21e19246e5c020c977cbdcb633',
+    'lro/base_uniaxial.py': '770626896df1778219080b51f492cb45c79dba0eb2387404fcb6f814ea1be5ec',
+    'lro/base_uniaxial_desenho.py': '243e25300a3cfb95deaf6ba8fd0e6a9bf9793f3068ec2286f0f33b25c78a1424',
+    'lro/base_uniaxial_mc.py': 'be54688d4c03a4d21f4bd30618d3f4ea30fbdbc8f4d4b07364dfd1b8b3986014',
+    'lro/base_uniaxial_ui.py': '09a9a567984ca8fd1fad773ad8219d22f71ed856fb52a3860596d0f85377ac42',
+    'lro/rotulada_analitica.py': '756d91ab96fa6cd43385009c12277ce5757b6b63098398381adb3f43e139ea8c',
+    'lro/rotulada_analitica_mc.py': 'd9231978f532fb02e039dafafb610a392a02c2c13d65a30cdc9f85fe34e0834b',
+    'lro/rotulada_analitica_ui.py': '99db1c14873b194f1fafbdcc1d305612c47e7a8eb5c667c2e5415b7957b23bcb',
+    'lro/rotulada_componentes.py': 'e9ff6beffab83a8d602011e2385c538bd7a518ee0e0fa7cd9b6f8696dc39a83d',
+    'lro/rotulada_painel.py': '6df90281a42218c643eb71aaad689b7990584d685f296fabef6e0041b6e33cbc',
 }
 
 
 CATALOGUE_FILES = {
-    'app.py': 'd7de9a4c4e1a22b38bdd09d0cbf119c3859b8e1da7df2cf9ec7241eb960360e0',
-    'lro/catalogue_image.py': 'a7c5c67202a52076b7e5cfb1d60e3b5e7e8a611534b69fe4fc96e3fd63993e4d',
-    'lro/catalogue_ui.py': 'c2f63cf3d67ee1df68639e97879d15f57d18ffd5ef8e59cbf67e6095076c8d70',
-    'lro/guided_selection.py': '2ffc90f1f6c521ca64d6f8fcf6ed5cacd6bea9ab82ad85c7132e76f479c6064a',
+    'app.py': '62a9c0c7f5b7f5452e84dd95481ddcafec50b3e00d8498bf1a06f80e3e80a4dc',
+    'lro/catalogue_image.py': '24c66a892b0bbb5e4c92b2b843d03804202c0a005e20f2a371ce86a8975a961a',
+    'lro/catalogue_ui.py': '33622bdad879fc066eb4c04a3965eeced617816170650dccb298a65294df6521',
+    'lro/guided_selection.py': 'd4e5539a9081e7c76694e9d4a807d51d13b5cbfa35dc878830a952974f5f55bf',
 }
 
 DOUBLE_COVER_FILES = {

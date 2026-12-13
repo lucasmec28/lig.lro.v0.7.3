@@ -50,7 +50,7 @@ def restore():
 
 def render():
     st.title("Placa de base W rotulada · cálculo analítico")
-    st.caption("Tipo 2 · R02 · quatro chumbadores internos · N e V na face superior da placa · ELU estático.")
+    st.caption("Tipo 2 · R03 · quatro chumbadores internos · N e V na face superior da placa · ELU estático.")
     data={**DEFAULTS,**st.session_state.get(STATE,{})}
     revision=st.session_state.get('p2a_import_count',0)
     prefix=f'p2a_import{revision}_' if revision else 'p2a_'
@@ -103,9 +103,14 @@ def render():
         st.caption(f"Dimensões mínimas de referência do bloco em mm · comprimento {ceil(layout['min_l'])}, "
                    f"largura {ceil(layout['min_b'])}, altura {ceil(layout['min_h'])}. A altura considera o comprimento informado.")
         lo,hi=ceil(layout['min_hef']),floor(layout['max_hef'])
+        geometric_hi=hi
+        if (c.N<0 or (c.native_anchor_shear and c.V)) and data['detail']==CURRENT:
+            hi=min(635,hi)
         if lo <= hi:
-            st.caption(f"Com altura máxima de porca, h₁ de referência e cobrimento de fundo adotado, hef de {lo} a {hi} mm. "
+            st.caption(f"Considerando tolerâncias da porca, h₁ e cobrimento do fundo, adote hef de {lo} a {hi} mm. "
                        "O cálculo da ancoragem ACI deste módulo abrange hef de até 635 mm.")
+        elif lo<=geometric_hi:
+            st.warning("O h₁ de referência exige hef acima de 635 mm. A ancoragem requer outra verificação.")
         else:
             st.warning("A altura de bloco informada não comporta simultaneamente h₁ de referência e o cobrimento de fundo adotado.")
         if c.native_anchor_shear:
@@ -117,6 +122,10 @@ def render():
                     f"Faixa geométrica de {fmt(wmin,2)} a {fmt(floor(wmax*100+1e-8)/100,2)} mm. Confira resistência e acesso de execução."
                     if wmax>=wmin else "Sem faixa de filete compatível. Reveja perfil, chapa ou bitola.")
         st.caption(r.geometry['detalhe_tipo2'])
+        if data['detail']==CURRENT:
+            with st.expander('Roscas e armadura mínima de referência'):
+                st.write(r.geometry['roscas_tipo2'])
+                st.write(r.geometry['civil_tipo2'])
         if r.geometry['pendencias_tipo2'] or not conclusion(r).startswith('Atende'):
             st.warning(conclusion(r)+". Consulte Desenho e verificações.")
     export_id=f"p2a_export_{revision}_"+sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:16]
@@ -136,7 +145,15 @@ def render():
         if r.geometry.get('corte_local') and 'p2_breakout' in {x.id for x in r.checks}:
             st.caption("O corte verifica as alternativas de quatro hastes, linha dianteira e linha oposta. "
                        "O momento local integra a conferência da haste e a transferência soldada, sem somá-lo ao momento externo.")
+        if 'painel_tipo2' in r.geometry:
+            st.caption(r.geometry['resumo_painel'])
+            with st.expander('Painel local · malhas e distribuição do corte'):
+                st.caption('Tensão equivalente máxima em MPa. A envoltória inclui a flexão por N, o corte, o binário local e os furos.')
+                st.table([{'Elementos em meia placa':v['nel'],'Quatro hastes':fmt(v['peaks'][0],2),
+                           'Linha dianteira':fmt(v['peaks'][1],2),'Linha oposta':fmt(v['peaks'][2],2),
+                           'Resíduo de equilíbrio':f"{v['error']:.1e}"} for v in r.geometry['painel_tipo2']['levels']])
         for reason in dict.fromkeys(r.geometry['pendencias_tipo2']):st.warning(reason)
+        st.caption(r.geometry['civil_tipo2'])
         st.caption(FOUNDATION)
         st.download_button("Baixar desenho cotado",fig,"Base_W_rotulada.png","image/png",key=export_id+"_png",on_click="ignore")
     with design:

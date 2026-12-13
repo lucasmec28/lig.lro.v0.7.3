@@ -10,9 +10,9 @@ import quickjs
 from .models import STEELS, profiles
 
 FAMILY = "Placa de base W · duas chapas laterais · analítica"
-SCOPE = ("Dimensionamento parcial. Faltam a flexão da placa entre as mesas e a alavanca, a flexão transversal das abas da placa, "
-         "a estabilidade das laterais, as soldas, o W receptor, o contato da haste no furo e os demais modos da ancoragem. "
-         "As trações e o cone usam o modelo de placa globalmente rígida.")
+SCOPE = ("Análise parcial, sem liberação global. Placa rígida no equilíbrio, faixas elásticas nos detalhes. "
+         "Validar a compatibilidade entre esses modelos, o enrijecimento e a ligação ao bloco. "
+         "A configuração enrijecida exige método alternativo ao procedimento simplificado da NBR 8800.")
 SHEAR = ("Arruela solta, sem atrito. O corte passa à haste após o deslizamento. "
          "A nota d da Tabela 18 prevê solda da arruela quando necessária para transmitir o corte. "
          "O contato direto é uma hipótese de análise alternativa.")
@@ -44,6 +44,8 @@ DEFAULTS = dict(project="Base W", profile=PROFILE, steel="ASTM A36", bolt='3/4�
                 layout=0, B=320., L=480., tp=25., ts=10., h=120., flat=20., edge_x=40., edge_y=40.,
                 N=84., Mx=44., My=12., Vx=48., Vy=-36., Mz=0., fc=30., hef=250.,
                 block_x=800., block_y=900., depth=950., cx=0., cy=0., kc=20., leq=430.,
+                plate_grade="ASTM A36", profile_grade="ASTM A572 Gr.50", grout_fc=60.,
+                leg_flange=8., leg_web=6., leg_base=6., leg_side=6.,
                 kh=20., offsets="", hole_override=None, grout_override=None, core=None, arm=None)
 
 @lru_cache(maxsize=1)
@@ -71,6 +73,23 @@ def parse_offsets(text, n, gap):
 
 def calculate(data):
     c={**DEFAULTS, **data}
+    for key,default in DEFAULTS.items():
+        v=c[key]
+        if isinstance(default,str):
+            if not isinstance(v,str) or len(v)>(500 if key=="offsets" else 120) or any(ord(ch)<32 and (key!="offsets" or ch not in "\t\n\r") for ch in v):
+                raise ValueError("Confira o campo de texto "+key+".")
+        elif v is not None or default is not None:
+            if isinstance(v,bool) or not isinstance(v,(int,float)) or abs(v)>1e8 or not math.isfinite(v):
+                raise ValueError("Valor fora da faixa de cálculo em "+key+".")
+    if (type(c["n"]) is not int or c["n"] not in (4,6,8) or type(c["layout"]) is not int
+        or c["layout"] not in (0,1) or c["profile"] not in w_profiles() or c["bolt"] not in ANCHORS
+        or c["steel"] not in MATERIALS or c["plate_grade"] not in MATERIALS or c["profile_grade"] not in MATERIALS[:2]):
+        raise ValueError("Confira o perfil, aços, bitola e disposição das hastes.")
+    if min(c[k] for k in ("grout_fc","leg_flange","leg_web","leg_base","leg_side","ts","kc","leq","kh"))<=0:
+        raise ValueError("Informe resistências, pernas dos filetes, rigidezes e dimensões positivas.")
+    plate=STEELS[c["plate_grade"]]
+    if not plate.plate_min<=c["tp"]<=plate.plate_max:
+        raise ValueError("Espessura da placa fora da faixa do material selecionado.")
     prof=w_profiles()[c["profile"]]
     steel=STEELS[c["steel"]]
     a=ANCHORS[c["bolt"]]
@@ -95,7 +114,7 @@ def calculate(data):
     if (c["core"] is None)!=(c["arm"] is None):
         raise ValueError("Para verificar a flexão da haste, informe o diâmetro mínimo da raiz e o braço.")
     p={k:c[k] for k in ("N","Mx","My","Vx","Vy","Mz","B","L","ts","h","n","layout","kc","kh")}
-    p.update(d=prof.d,bf=prof.bf,ax=c["B"]/2-c["edge_x"],ay=c["L"]/2-c["edge_y"],db=a.db,
+    p.update(flat=c["flat"],tf=prof.tf,d=prof.d,bf=prof.bf,ax=c["B"]/2-c["edge_x"],ay=c["L"]/2-c["edge_y"],db=a.db,
              fy=steel.fy,fub=400,ga1=1.10,ga2=1.35,ki=200000*at/c["leq"],hole=hole,
              mode=0,kn=0,pad=0,local=int(c["core"] is not None),fyb=250,
              core=c["core"] or 0,arm=c["arm"] or 0,qRd=.85*c["fc"]/1.40)
@@ -108,8 +127,11 @@ def calculate(data):
         result=json.loads(fn(json.dumps(dict(p=p,c=concrete,o=offsets),allow_nan=False)))
     except quickjs.JSException as e:
         raise ValueError(str(e).splitlines()[0].removeprefix("Error: ")) from e
-    return dict(c=c,p=p,profile=asdict(prof),anchor=asdict(a),concrete=concrete,offsets=offsets,
+    s=dict(c=c,p=p,profile=asdict(prof),anchor=asdict(a),concrete=concrete,offsets=offsets,
                 at=at,grout=grout,r=result)
+    from .base_analitica_componentes import supplement
+    s["extra"]=supplement(s)
+    return s
 
 def checks(s):
     c,p,r=s["c"],s["p"],s["r"]
@@ -127,4 +149,26 @@ def checks(s):
     if r["local"]:
         i,sec=max(enumerate(r["local"]["sections"]),key=lambda item:item[1]["index"])
         rows.append((f"Flexão, tração e corte · raiz da haste {i+1}",sec["stress"],p["fyb"]/p["ga1"],"MPa",sec["index"]))
-    return rows
+    return rows + s["extra"]["rows"]
+
+
+def dump_case(data):
+    raw = {"modelo":"base_w_duas_laterais", "versao":1, "dados":{**DEFAULTS,**data}}
+    return json.dumps(raw, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
+
+
+def load_case(payload):
+    if not isinstance(payload,bytes) or len(payload)>64000:
+        raise ValueError("Informe um arquivo JSON da base com duas laterais de até 64 kB.")
+    try:
+        raw=json.loads(payload.decode("utf-8-sig"))
+    except (ValueError,RecursionError) as exc:
+        raise ValueError("Arquivo JSON inválido.") from exc
+    if (not isinstance(raw,dict) or raw.get("modelo")!="base_w_duas_laterais"
+        or raw.get("versao")!=1 or not isinstance(raw.get("dados"),dict)
+        or set(raw["dados"])!=set(DEFAULTS)):
+        raise ValueError("O arquivo deve corresponder ao modelo W com duas laterais e conter todos os campos.")
+    c=raw["dados"]
+    if c["hole_override"] is not None or c["grout_override"] is not None:
+        raise ValueError("A tela utiliza as dimensões tabeladas do furo e do graute.")
+    return calculate(c)["c"]

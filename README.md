@@ -1,7 +1,8 @@
 # Ligações LRO · revisão de 13/12/2026
 
 - [Tala dupla de viga em viga](docs/TALA_DUPLA_VIGA_VIGA.md). Três exemplos com combinações e recortes diferentes.
-- [Base W biaxial R02](docs/BASE_BIAXIAL_PLACA.md). **Recalcule casos anteriores que usaram a interação do DG1**. A resistência parcial podia ser superestimada se a placa atingisse o limite de flexão antes da tração nas hastes.
+- [Qual rotina de placa de base usar](docs/BASES_W.md). Selecione o cartão conforme o caminho do corte, a posição das hastes e os momentos aplicados.
+- [Base W biaxial R03](docs/BASE_BIAXIAL_PLACA.md). **Recalcule casos anteriores que usaram a interação do DG1**. A resistência parcial podia ser superestimada se a placa atingisse o limite de flexão antes da tração nas hastes.
 - [Ancoragem e corte](docs/BASE_BIAXIAL_ANCORAGEM.md) e [base rotulada Tipo 2](docs/BASE_ROTULADA.md). Os relatórios indicam as limitações e verificações externas.
 - [Situação e próximos passos](docs/FILA_LIGACOES.md).
 

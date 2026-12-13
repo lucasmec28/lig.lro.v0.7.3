@@ -29,10 +29,11 @@ FAMILIES = (
     Family('beam_web_double_cover', 'Alma de viga · duas talas', ('beam_web',), 'nominal_no_external_moment', 'Viga–viga a 90° com chapa central soldada, duas talas parafusadas, recortes e enrijecedor oposto opcional. Esforços N e V.'),
     Family('end_plate_pinned', 'End plate · rotulada', ('column_flange','column_web'), 'nominal_no_external_moment', 'Mesa de coluna: chapa soldada à alma e às mesas; modelo nominal com V na alma e N na seção completa, em tração ou compressão. SCI/Eurocode: opção para V na alma da coluna e materiais EN.'),
     Family('end_plate_moment', 'End plate · engastada', ('column_flange',), 'moment_intent', 'End plate de momento na mesa de coluna: variantes internas 4E, 4ES CJP, 8ES CJP com 16 parafusos e MRE12_U no seu domínio próprio. 4E mantém extensões e linhas intermediárias próprias; 4ES/8ES exigem simetria e nervuras. Não certifica rigidez fora do domínio DG39.'),
-    Family('base_plate_fixed', 'Placa de base · engastada', ('base_plate',), 'moment_intent', 'Base Tipo 1, quatro chumbadores externos, N/M/V. Intenção de engaste não verifica rigidez. Arquivo Tipo 1 legado com indicação rotulada mantém geometria, momento, aviso e rota externa; nunca vira Tipo 2.'),
-    Family('base_w_biaxial', 'Base W sem enrijecedores · flexão biaxial', ('base_plate',), 'moment_intent', 'Quatro hastes externas. Compressão e flexão biaxial por Hassan e DG1. Tração axial por compatibilidade elástica. Verificações de componentes.'),
+    Family('base_plate_fixed', 'Placa de base · engastada', ('base_plate',), 'moment_intent', 'Modelo anterior Tipo 1 com quatro chumbadores externos. Para novos casos no eixo forte, consulte a opção NBR 8800. Intenção de engaste não verifica rigidez. Arquivo Tipo 1 legado com indicação rotulada mantém geometria, momento, aviso e rota externa; nunca vira Tipo 2.'),
+    Family('base_w_uniaxial', 'Base W sem enrijecedores · momento no eixo forte', ('base_plate',), 'moment_intent', 'ABNT NBR 8800, seção 6.7. Tipo 1, 4, 6 ou 8 hastes externas. N de tração ou compressão, M no eixo forte e V paralelo à alma. Atrito, arruelas soldadas ou chave.'),
+    Family('base_w_biaxial', 'Base W sem enrijecedores · flexão biaxial', ('base_plate',), 'moment_intent', 'Quatro hastes externas. Compressão e flexão biaxial por Hassan e DG1. Tração por compatibilidade elástica. Análise complementar de placa flexível e verificações por componente.'),
     Family('base_plate_w_analytical', 'Placa de base W · duas chapas laterais · analítica', ('base_plate',), 'moment_intent', 'Duas chapas laterais contínuas, esforços biaxiais, 4, 6 ou 8 chumbadores e cone de concreto em tração. Verificações parciais em validação.'),
-    Family('base_plate_pinned', 'Placa de base · rotulada', ('base_plate',), 'nominal_no_external_moment', 'Base W rotulada analítica Tipo 2, quatro chumbadores internos. N/V, cone e arrancamento sob a porca, atrito ou arruelas soldadas. Desenho e memórias em Word/PDF. Chaves de cisalhamento e projetos anteriores nas opções avançadas.'),
+    Family('base_plate_pinned', 'Placa de base · rotulada', ('base_plate',), 'nominal_no_external_moment', 'Base W rotulada analítica Tipo 2, quatro chumbadores internos. N/V, cone e arrancamento sob a porca. Atrito ou corte pelos chumbadores com arruelas soldadas. Desenho e memórias em Word/PDF. Chaves de cisalhamento e projetos anteriores nas opções avançadas.'),
     Family('base_plate_channel', 'Placa de base · U rotulada', ('base_plate',), 'nominal_no_external_moment', 'Base rotulada de perfil U, com dois chumbadores centralizados, um de cada lado da alma, ou quatro. N/V sem momento externo; geometria, arruelas, soldas e ancoragem conforme o detalhe escolhido. Premissas de concreto e projeção proposta exigem confirmação no projeto e na montagem.'),
     Family('w_splice_conventional', 'Emenda W · talas parafusadas · N/M/V', ('w_splice',), 'conventional_nmv', 'Dois W idênticos e coaxiais, talas externas e opção de talas internas nas mesas. N/M integralmente nas mesas; V/Ve na alma. M no eixo forte, V no plano da alma; quantidades longitudinais e verticais de parafusos da alma ajustáveis por ponta. Ações estáticas combinadas. Estabilidade global no Robot. JSON axial antigo é importado com mudança de partilha declarada.'),
     Family('double_angle_r016', 'Cantoneiras duplas · R016 · cortante', ('column_flange',), 'nominal_no_external_moment', 'Duas cantoneiras parafusadas à alma de viga W sem recortes e à mesa de pilar W; V estático, N=M=T=0. Interfaces alternativas presentes no formulário são fora do domínio.'),
@@ -57,6 +58,10 @@ FAMILIES = (
 
 def route_label(value):
     """Presentation label only; preserve the existing native route selector key."""
+    if value == 'Placa de base · engastada':
+        return 'Placa de base · engastada · versão anterior'
+    if value == 'Base W sem enrijecedores · momento no eixo forte':
+        return 'Base W · eixo forte · NBR 8800'
     if value == 'End plate · rotulada':
         return 'End plate · rotulada · NBR V + N / opção SCI'
     if value == 'Ligação 1L / 2L-T–gusset–mesa W · parafusada completa':
