@@ -226,7 +226,7 @@ def word(s, short, picture, *, content=None, title="Placa de base W", image_widt
                         cell.width=Mm(178*width);par=cell.paragraphs[0];par.paragraph_format.space_after=Pt(1)
                         run=par.add_run(str(value));run.font.size=Pt(10);run.bold=j==0;run.font.name="Times New Roman"
             elif kind=="image":
-                par=doc.add_paragraph();par.alignment=1;par.add_run().add_picture(BytesIO(picture),width=Mm(image_width or 172))
+                par=doc.add_paragraph();par.alignment=1;par.add_run().add_picture(BytesIO(items[0] if items else picture),width=Mm(image_width or 172))
             elif kind=="eq":
                 par=doc.add_paragraph();m=OxmlElement("m:oMath");run=OxmlElement("m:r");t=OxmlElement("m:t");t.text=items[0]
                 run.append(t);m.append(run);par._p.append(m)
@@ -256,7 +256,7 @@ def pdf(s,short,picture, *, content=None, title="Placa de base W", image_width=N
         if idx:story.append(PageBreak())
         for kind,*items in page:
             if kind=="image":
-                plot=Image(BytesIO(picture))
+                plot=Image(BytesIO(items[0] if items else picture))
                 plot.drawWidth=(image_width or 170)*mm
                 plot.drawHeight=plot.drawWidth*plot.imageHeight/plot.imageWidth
                 story.append(plot)
