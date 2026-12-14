@@ -10,6 +10,9 @@ from .base_biaxial_desenho import image
 from .base_biaxial_hastes import unc_area
 from .base_biaxial_mc import (
     DATA,
+    MODELS,
+    contact_map,
+    shear_balance,
     FLEX_METHOD,
     FLEX_LIMITS,
     HARDWARE,
@@ -20,8 +23,6 @@ from .base_biaxial_mc import (
     PATHS,
     PLATES,
     PROFILES,
-    SCOPE,
-    STANDARDS,
     direction,
     evaluate,
     normalize,
@@ -49,8 +50,8 @@ def solve(values):
     last = st.session_state.get("biaxial_last_result")
     if last is not None and last["inputs"] == values:
         return last
-    if values["flexible"]:
-        with st.spinner("Comparando duas malhas da placa e conferindo as hastes…"):
+    if values["model"] == "mitc4" or values["flexible"]:
+        with st.spinner("Conferindo a malha da placa, o contato e as hastes…"):
             result = evaluate(values)
     else:
         result = evaluate(values)
@@ -68,16 +69,17 @@ def load_json():
             not isinstance(data, dict)
             or data.get("type") != "base_w_biaxial"
             or type(data.get("version")) is not int
-            or data.get("version") != 1
+            or data.get("version") not in (1, 2)
         ):
             raise ValueError(
-                "O arquivo deve ser um projeto base W biaxial da versão 1."
+                "O arquivo deve ser um projeto base W biaxial da versão 1 ou 2."
             )
         inputs = data["inputs"]
-        if not isinstance(inputs, dict) or set(inputs) not in (
-            set(DATA),
-            set(DATA) - {"flexible"},
-        ):
+        schemas = [set(DATA)]
+        if data["version"] == 1:
+            legacy = set(DATA) - {"model", "mz"}
+            schemas.extend((legacy, legacy - {"flexible"}, set(DATA) - {"flexible"}))
+        if not isinstance(inputs, dict) or set(inputs) not in schemas:
             raise ValueError(
                 "O conjunto de dados da base está incompleto ou contém campos desconhecidos."
             )
@@ -85,11 +87,49 @@ def load_json():
     except (KeyError, ValueError, TypeError, ArithmeticError, RecursionError) as exc:
         st.session_state.biaxial_import_error = "Projeto mantido. " + str(exc)
         return
-    state = {"bb_" + k: v for k, v in result["inputs"].items()}
+    _restore(result["inputs"])
+
+
+def _restore(inputs):
+    state = {"bb_" + k: v for k, v in inputs.items()}
     st.session_state.update(state)
     st.session_state.biaxial_project_inputs = state
     st.session_state.pop("biaxial_import_error", None)
     st.session_state.pop("biaxial_report", None)
+
+
+def example():
+    _restore(
+        normalize(
+            dict(
+                model="mitc4",
+                project="Exemplo · seis esforços na face da placa",
+                n=-35.0,
+                mx=4.0,
+                my=1.5,
+                vx=6.0,
+                vy=-8.0,
+                mz=0.75,
+                path=PATHS[2],
+                b=340.0,
+                l=470.0,
+                tp=25.0,
+                ex=50.0,
+                ey=50.0,
+                db='1"',
+                at=unc_area('1"'),
+                rd=100.0,
+                le=500.0,
+                h_grout=60.0,
+                hef=500.0,
+                h_bloco=1100.0,
+                m_xm=330.0,
+                m_xp=330.0,
+                m_ym=265.0,
+                m_yp=265.0,
+            )
+        )
+    )
 
 
 def show_result(case, encoded):
@@ -101,19 +141,33 @@ def show_result(case, encoded):
         st.warning(msg)
     else:
         st.info(msg)
-    st.caption(SCOPE)
+    st.caption(case["scope"])
     if case["flex"]:
         st.info(flex_summary(case))
     else:
         st.caption(flex_summary(case))
-    for note in case["issues"] + case["warnings"]:
+    for note in case["issues"]:
         st.warning(note)
+    if not case["primary"]:
+        for note in case["warnings"]:
+            st.warning(note)
+    elif case["warnings"]:
+        with st.expander(f"Condições a conferir ({len(case['warnings'])})"):
+            for note in case["warnings"]:
+                st.write("• " + note)
     a, p, q = st.columns(3)
     a.metric("Resultante de contato", f(r["concrete"][0] / 1000) + " kN")
     p.metric("Pressão máxima", f(r["qmax"], 3) + " MPa")
     q.metric("Área de contato", f(r["area"] / 100, 1) + " cm²")
     png = image(case)
-    st.image(png, width="stretch")
+    if case["primary"] and case["flex"]:
+        maps, details = st.tabs(["Pressão e levantamento", "Geometria e ancoragem"])
+        with maps:
+            st.image(contact_map(case), width="stretch")
+        with details:
+            st.image(png, width="stretch")
+    else:
+        st.image(png, width="stretch")
     st.caption(
         "Planta com os furos reais e a região de contato do modelo principal. O corte à direita representa o detalhe em elevação. A tração nas hastes é indicada em laranja."
     )
@@ -200,7 +254,7 @@ def show_result(case, encoded):
             st.caption(
                 "Capacidades uniaxiais parciais para o mesmo N. A flexão considera o trecho efetivamente carregado até a maior projeção e a passagem de contato puro para contato com tração. A interação global exige todos os modos resistentes."
             )
-        elif r["capacities"] is None:
+        elif not case["primary"] and r["capacities"] is None:
             st.caption(
                 "A interação 4-69 requer compressão axial e cortante independente das hastes."
             )
@@ -212,9 +266,30 @@ def show_result(case, encoded):
             st.write(
                 f"DG1 §4.3.2 · Faixa de tração a 45° com largura de {f(width)} mm, braço de {f(arm)} mm e resistência de {f(rd / 1000)} kN por haste."
             )
-        st.caption(
-            "O corte bruto considera as ações simultâneas integradas além de cada linha de referência. A faixa comprimida representa a flexão local apenas pela reação de apoio."
-        )
+        if case["primary"]:
+            st.caption(
+                "Na face de cada mesa e nas extremidades laterais do W, integram-se as forças do apoio e "
+                "das arruelas no balanço. Os quatro índices representam a flexão média na seção líquida. "
+                "Um pico sem convergência permanece sob revisão."
+            )
+            if r["sections"]:
+                st.dataframe(
+                    [
+                        {
+                            "Face": direction(axis, side),
+                            "M (kN·m)": m / 1e6,
+                            "MRd elástico (kN·m)": cap / 1e6,
+                            "Índice": ratio(abs(m) / cap),
+                        }
+                        for axis, side, m, cap in r["sections"]
+                    ],
+                    hide_index=True,
+                    width="stretch",
+                )
+        else:
+            st.caption(
+                "O corte bruto considera as ações simultâneas integradas além de cada linha de referência. A faixa comprimida representa a flexão local apenas pela reação de apoio."
+            )
         if r.get("compression_strips"):
             st.dataframe(
                 [
@@ -243,6 +318,8 @@ def show_result(case, encoded):
                 "Flexível (kN)",
                 "Acréscimo (kN)",
             ]
+            if case["primary"]:
+                columns = ["Haste", "Rígida (kN)", "MITC4 (kN)", "Diferença (kN)"]
             st.dataframe(
                 [dict(zip(columns, row)) for row in flex_rows(case)],
                 hide_index=True,
@@ -283,6 +360,18 @@ def show_result(case, encoded):
     st.caption(
         f"Resistências por haste de {f(case['tr'] / 1000, 3)} kN em tração e {f(case['vr'] / 1000, 3)} kN em corte. A tração considera o menor entre o valor declarado e a resistência do aço pelo ACI 318-19."
     )
+    if case["primary"]:
+        st.caption(
+            "A interação da NBR 8800, 6.3.3.4, compara o aço da haste por analogia com uma barra "
+            "rosqueada, com a rosca no plano de corte. A flexão da haste aparece no quadro de componentes."
+        )
+    if case["primary"] and case["inputs"]["path"] == PATHS[2]:
+        j, rx, ry, rm = shear_balance(case)
+        st.caption(
+            f"Contato imediato. J = Σ(x² + y²) = {f(j, 1)} mm². "
+            "Vxi = Vx/4 − Mz yi/J e Vyi = Vy/4 + Mz xi/J, em N e mm. "
+            f"Resíduos de Vx, Vy e Mz de {rx / 1000:.2g} kN, {ry / 1000:.2g} kN e {rm / 1e6:.2g} kN·m."
+        )
     if any(q["mode"] == "near_row" for q in case["patterns"]):
         st.caption(
             "Hipóteses alternativas para o corte. Para cada modelo de tração, avaliam-se quatro hastes em contato desde o início e, separadamente, apenas a fileira dianteira de cada direção. Confirmar o contato no furo alargado com arruela solta."
@@ -301,7 +390,12 @@ def show_result(case, encoded):
                     "V (kN)": a["shear"] / 1000,
                     "T/Rd": a["beta_n"],
                     "V/Rd": a["beta_v"],
-                    "Índice": ratio(a["ratio"]),
+                    "Índice ACI": ratio(a["ratio"]),
+                    **(
+                        {"Interação NBR": ratio(a["nbr_interaction"])}
+                        if case["primary"]
+                        else {}
+                    ),
                 }
                 for a in pattern["rods"]
             ],
@@ -310,7 +404,7 @@ def show_result(case, encoded):
         if pattern["bearing"]:
             with st.expander("Contato nos furos · " + pattern["title"]):
                 st.caption(
-                    "Esmagamento e rasgamento da placa após a mobilização da folga. Estimativa por analogia com a NBR 8800, 6.3.3.3(a)."
+                    "Esmagamento e rasgamento com contato na parede do furo. Estimativa por analogia com a NBR 8800, 6.3.3.3(a)."
                 )
                 st.dataframe(
                     [
@@ -365,9 +459,9 @@ def show_result(case, encoded):
                     "Perna real (mm)": v["leg"],
                     "Mín. (mm)": v["minimum"],
                     "Máx. borda (mm)": v["maximum"],
-                    "Perna de cálculo (mm)": v["effective"]
-                    if v["length"] > 0
-                    else None,
+                    "Perna de cálculo (mm)": (
+                        v["effective"] if v["length"] > 0 else None
+                    ),
                 }
                 for v in case["limits"]
             ],
@@ -397,23 +491,25 @@ def show_result(case, encoded):
             hide_index=True,
         )
         st.caption(
-            "Grupo elástico com N integral inclusive em compressão, Mx, My, Vx e Vy. Garganta a = zc/√2. E70, fw = 485 MPa e γw2 = 1,35. Combinação normal."
+            "Grupo elástico com N integral inclusive em compressão, Mx, My, Vx, Vy e Mz. Garganta a = zc/√2. E70, fw = 485 MPa e γw2 = 1,35. Combinação normal."
         )
-    st.caption(STANDARDS)
+    st.caption(case["references"])
 
 
 def render():
     st.title("Base W sem enrijecedores · flexão biaxial")
-    st.info(
-        "Recalcule os projetos anteriores à R02 que usaram a interação biaxial do DG1. "
-        "A revisão corrige a resistência em situações nas quais a placa atinge o limite de flexão antes de os chumbadores entrarem em tração."
-    )
     st.caption(
-        "Quatro chumbadores externos iguais. Ações simultâneas de cálculo na face da placa. "
-        "N positivo comprime. Para as reações, Mx = Σ yRz e My = −Σ xRz."
+        "Ações de cálculo na face da placa. N positivo comprime. Mx positivo comprime +y e My positivo "
+        "comprime −x. Mz positivo atua no sentido anti-horário na planta (x, y)."
     )
     with st.sidebar:
-        st.caption("Base W biaxial · R03")
+        st.caption("Base W biaxial · R04")
+        st.button(
+            "Carregar exemplo com seis esforços",
+            key="bb_example",
+            on_click=example,
+            help="Substitui os campos da combinação em tela. Baixe o JSON para manter o projeto atual.",
+        )
         st.file_uploader(
             "Abrir projeto de base biaxial", type=["json"], key="biaxial_upload"
         )
@@ -424,6 +520,9 @@ def render():
     for key, value in saved.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    st.session_state.setdefault("bb_model", "mitc4")
+    if "bb_path" not in st.session_state and st.session_state.bb_model == "mitc4":
+        st.session_state.bb_path = PATHS[2]
     for key in (
         "project",
         "w",
@@ -436,6 +535,23 @@ def render():
     ):
         if "bb_" + key not in st.session_state:
             st.session_state["bb_" + key] = DATA[key]
+    model = st.radio(
+        "Modelo de cálculo",
+        list(MODELS),
+        format_func=MODELS.get,
+        key="bb_model",
+        horizontal=True,
+    )
+    primary = model == "mitc4"
+    if primary:
+        st.caption(
+            "A mesma placa perfurada fornece as quatro trações e a pressão de apoio. "
+            "Para transmitir a torção pelas hastes, selecione o contato direto no grupo."
+        )
+    else:
+        st.info(
+            "R03 · Hassan ou compatibilidade elástica. Recalcule projetos anteriores à R02 que usaram a interação do DG1."
+        )
     st.text_input(
         "Identificação da combinação",
         key="bb_project",
@@ -448,10 +564,22 @@ def render():
     number(a, "n", "N (kN)", 100)
     number(b, "mx", "Mx · eixo forte (kN·m)", 22)
     number(c, "my", "My · eixo fraco (kN·m)", 15)
+    if primary:
+        a, b, c = st.columns(3)
+        number(a, "vx", "Vx · paralelo às mesas (kN)", 0)
+        number(b, "vy", "Vy · paralelo à alma (kN)", 0)
+        number(c, "mz", "Mz · torção (kN·m)", 0)
+        st.selectbox("Caminho do cortante", list(PATHS), key="bb_path")
+        if st.session_state.bb_path == PATHS[2]:
+            st.caption(
+                "As quatro hastes recebem o corte desde o início, sem atrito. O desenho preserva o furo real."
+            )
+    elif st.session_state.get("bb_mz", saved.get("bb_mz", 0)):
+        number(st, "mz", "Mz · zere para usar a R03 (kN·m)", 0)
     a, b = st.columns(2)
     p = profile_catalog[a.selectbox("Perfil W", sections, key="bb_w")]
     b.selectbox("Aço da placa", list(PLATES), key="bb_steel")
-    if st.checkbox(
+    if not primary and st.checkbox(
         "Conferir a faixa estudada por Hassan com Mpx e Mpy da coluna",
         key="bb_check_plastic",
     ):
@@ -476,11 +604,12 @@ def render():
         f"Referência da Tabela 18 para borda e passo de {f(det['a1'], 1)} e {f(det['a2'], 1)} mm."
     )
     st.caption(HARDWARE)
-    st.checkbox(
-        "Analisar também a placa flexível e a redistribuição das trações",
-        key="bb_flexible",
-        help="Usa duas malhas e as rigidezes da haste e do apoio. Confira At, comprimento deformável e kc. O cálculo pode levar alguns segundos.",
-    )
+    if not primary:
+        st.checkbox(
+            "Analisar também a placa flexível e a redistribuição das trações",
+            key="bb_flexible",
+            help="Usa duas malhas. Confira At, comprimento deformável e kc.",
+        )
     with st.expander("Faixas geométricas para as bordas da placa"):
         half = det["washer_side"] / 2
         low = max(half, det["a1"])
@@ -505,9 +634,10 @@ def render():
         st.caption(
             "Faixas considerando as referências de borda e passo da Tabela 18, arruelas centradas e filete externo à mesa em toda a largura. Nos limites pode faltar folga para montagem e ferramentas."
         )
-        st.caption(
-            f"Para avaliar a faixa local de tração do DG1, o centro da haste deve ficar dentro da largura da mesa. Isso exige borda em x maior que {f(bx - p.bf / 2, 1)} mm."
-        )
+        if not primary:
+            st.caption(
+                f"Para avaliar a faixa local de tração do DG1, o centro da haste deve ficar dentro da largura da mesa. Isso exige borda em x maior que {f(bx - p.bf / 2, 1)} mm."
+            )
     with st.expander("Chumbadores, apoio e transferência do corte", expanded=True):
         a, b, c = st.columns(3)
         number(a, "fc", "Concreto f′c (MPa)", 30)
@@ -515,7 +645,11 @@ def render():
         number(c, "ratio", "A2/A1 efetiva para apoio", 1)
         st.caption(
             "O cálculo limita A2/A1 a 4 e à ampliação centrada que cabe no bloco. "
-            "O croqui representa o contato sobre a área bruta do retângulo."
+            + (
+                "O modelo de placa desconta os quatro furos."
+                if primary
+                else "O croqui usa a área bruta."
+            )
         )
         a, b, c = st.columns(3)
         number(a, "at", "Área resistente da rosca (mm²)", 215)
@@ -533,15 +667,12 @@ def render():
             "Rigidez da haste = 200 000 MPa × área resistente / comprimento deformável. "
             "Os valores iniciais são ilustrativos."
         )
-        path = st.selectbox(
-            "Caminho do cortante",
-            list(PATHS),
-            key="bb_path",
-        )
+        if not primary:
+            st.selectbox("Caminho do cortante", list(PATHS), key="bb_path")
         a, b = st.columns(2)
         number(a, "fy_rod", "Aço da haste · fy (MPa)", 250)
         number(b, "fu_rod", "Aço da haste · fu (MPa)", 400)
-        if path != "Sem cortante":
+        if not primary and st.session_state.bb_path != PATHS[0]:
             number(a, "vx", "Vx · paralelo às mesas (kN)", 0)
             number(b, "vy", "Vy · paralelo à alma (kN)", 0)
     with st.expander("Bloco de concreto e graute"):
@@ -583,7 +714,7 @@ def render():
         st.error(str(exc))
         return
     encoded = json.dumps(
-        {"type": "base_w_biaxial", "version": 1, "inputs": data},
+        {"type": "base_w_biaxial", "version": 2, "inputs": data},
         ensure_ascii=False,
         indent=2,
     )

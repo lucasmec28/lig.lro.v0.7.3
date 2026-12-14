@@ -318,7 +318,43 @@ def _analysis(base, axial, mx, my, web_t, hole, washer, sub):
         if sigma[index] > vm:
             vm = float(sigma[index])
             critical = (*map(float, xy[index]), *map(float, moments[index]))
+    # Forças nodais com as mesmas funções usadas na montagem das molas.
+    # A resultante é calculada no apoio real, sem ajustar um bloco equivalente.
+    net = contact - rod.T @ tension
+    sections = []
+    # Planos tangentes ao perímetro do perfil. Fora desses cortes não existem
+    # vínculos no W. A força da arruela pode atravessar o plano de corte.
+    for axis, distance, line, width in (
+        (0, coords[:, 1], base.depth / 2, B),
+        (1, -coords[:, 0], base.flange_width / 2, L),
+    ):
+        for side in (-1, 1):
+            m = float(np.maximum(0, side * distance - line) @ net)
+            # Comparação elástica da seção líquida descontando cordas dos furos.
+            span = L if axis == 0 else B
+            overlap = [
+                hole**2 / 4 - (side * a * span / 2 - line) ** 2
+                for a in base.anchors[:, axis]
+            ]
+            w_net = width - sum(2 * sqrt(v) for v in overlap if v > 0)
+            if w_net <= 0:
+                raise ValueError("Seção líquida da placa inválida.")
+            sections.append((axis, side, m, base.fy / 1.10 * t**2 * w_net / 6))
     return {
+        "field": dict(
+            coords=coords,
+            cells=cells,
+            pressure=pressure,
+            disp=disp,
+            anchors=anchors,
+            weights=weights,
+        ),
+        "sections": sections,
+        "contact_resultant": (
+            float(sum(contact)),
+            float(coords[:, 1] @ contact),
+            float(-coords[:, 0] @ contact),
+        ),
         "tensions": list(map(float, tension)),
         "rigid_tensions": list(map(float, rigid_t)),
         "extra_tensions": list(map(float, np.maximum(0.0, tension - rigid_t))),
@@ -338,11 +374,19 @@ def _analysis(base, axial, mx, my, web_t, hole, washer, sub):
     }
 
 
-def _compare(base, old, new):
+def _compare(base, old, new, *, primary=False):
     ts = np.array([old["tensions"], new["tensions"]])
     cs = np.array([old["contact"], new["contact"]])
     tr = np.max(abs(ts[1] - ts[0])) / max(1.0, np.max(ts))
     cr = abs(cs[1] - cs[0]) / max(1.0, np.max(cs))
+    if primary:
+        # Evita dividir pelo ruído de uma reação quase nula. Escala mínima de
+        # 1% da maior resultante, com controle separado da soma das trações.
+        floor = max(1.0, 0.01 * max(np.max(cs), np.max(ts.sum(axis=1))))
+        tr = np.max(abs(ts[1] - ts[0])) / max(floor, np.max(ts))
+        cr = abs(cs[1] - cs[0]) / max(floor, np.max(cs))
+        totals = ts.sum(axis=1)
+        tr = max(tr, abs(totals[1] - totals[0]) / max(floor, max(totals)))
     new["mesh_delta"] = max(float(tr), float(cr))
     for key, field in [("stress_delta", "sigma_vm"), ("pressure_delta", "qmax")]:
         new[key] = abs(new[field] - old[field]) / max(1.0e-8, new[field], old[field])
@@ -382,8 +426,8 @@ def _compare(base, old, new):
     return new
 
 
-def flexible_plate(base, axial, mx, my, *, web_t, hole, washer):
-    """Solução elástica suplementar da placa perfurada, com controle de malha."""
+def flexible_plate(base, axial, mx, my, *, web_t, hole, washer, primary=False):
+    """Solução elástica da placa perfurada, com controle de malha."""
     base.validate()
     if not all(isfinite(x) for x in (axial, mx, my, web_t, hole, washer)):
         raise ValueError("Dados não finitos na análise de placa.")
@@ -393,7 +437,11 @@ def flexible_plate(base, axial, mx, my, *, web_t, hole, washer):
         with np.errstate(over="raise", divide="raise", invalid="raise"):
             old = _analysis(base, axial, mx, my, web_t, hole, washer, 2)
             new = _analysis(base, axial, mx, my, web_t, hole, washer, 4)
-            return _compare(base, old, new)
+            result = _compare(base, old, new, primary=primary)
+            if primary and not result["converged"]:
+                finer = _analysis(base, axial, mx, my, web_t, hole, washer, 6)
+                result = _compare(base, new, finer, primary=True)
+            return result
     except (
         ArithmeticError,
         MatrixRankWarning,

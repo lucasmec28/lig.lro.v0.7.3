@@ -8,7 +8,9 @@ EXTRACT=tempfile.TemporaryDirectory(prefix='test_wwg_')
 with zipfile.ZipFile(ROOT/'codigo_lro.zip') as z:z.extractall(EXTRACT.name)
 sys.path.insert(0,EXTRACT.name)
 import lro
-lro.__path__.insert(0,str(ROOT/'w_gusset_overlay/lro'))
+# Em uma suíte com Streamlit, respeitar a origem verificada de todos os módulos.
+if not getattr(lro, "_lro_loaded_bundle", None):
+    lro.__path__.insert(0,str(ROOT/'w_gusset_overlay/lro'))
 from lro.w_brace_gusset import *
 from lro.w_brace_gusset_report import report_docx
 from docx import Document

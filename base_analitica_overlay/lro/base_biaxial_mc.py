@@ -17,6 +17,7 @@ from .base_biaxial_componentes import (
 from .base_biaxial_desenho import image
 from .base_biaxial_hastes import hardware_checks
 from .base_biaxial_placa import flexible_plate
+from .base_biaxial_mapa import contact_map
 from .base_plate import ANCHORS, DETAIL
 from .models import STEELS, profiles
 
@@ -45,7 +46,21 @@ STANDARDS = (
     "Engineering Structures 237, 112165, DOI 10.1016/j.engstruct.2021.112165. "
     "ACI 318-19, cap. 17. ABNT NBR 8800:2024, corrigida em 2025, 6.2, 6.3, 6.5 e Tabela 18 como referência de detalhe."
 )
+MODELS = {"mitc4": "Placa flexível · MITC4", "legacy": "Método anterior · R03"}
+MITC_SCOPE = (
+    "Verificação parcial em regime elástico. A chapa pode levantar e voltar a apoiar no graute. "
+    "As trações já incluem a redistribuição e a alavanca representadas pelo contato. "
+    "A resistência plástica global, o empenamento restringido do pilar e a fundação completa ficam fora do modelo."
+)
+MITC_REFS = (
+    "Cloete (2017), tese, University of Pretoria, §1.3. ABECE 007:2022, §10.2 e figs. 10.6 e 11.2. "
+    "AISC Design Guide 1, 3ª ed., §§4.3.2 e 4.3.3. ACI 318-19, cap. 17. "
+    "ABNT NBR 8800:2024, versão corrigida em 2025, seções 6.2, 6.3 e 6.5. "
+    "A geometria da Tabela 18 é referencial. A análise biaxial é alternativa ao procedimento do item 6.7."
+)
 DATA = {
+    "model": "legacy",
+    "mz": 0.0,
     "project": "Base W · combinação 1",
     "n": 100.0,
     "mx": 22.0,
@@ -108,7 +123,8 @@ def normalize(values):
         elif type(v) is not type(initial):
             raise ValueError("Entrada incompatível em " + k + ".")
     if (
-        d["w"] not in PROFILES
+        d["model"] not in MODELS
+        or d["w"] not in PROFILES
         or d["steel"] not in PLATES
         or d["db"] not in ANCHORS
         or d["path"] not in PATHS
@@ -123,6 +139,14 @@ def normalize(values):
         for ch in d["project"]
     ):
         raise ValueError("Identificação do projeto inválida.")
+    if d["mz"] and (d["model"] != "mitc4" or d["path"] != PATHS[2]):
+        raise ValueError(
+            "Para Mz diferente de zero, selecione a placa flexível MITC4 e o corte pelos chumbadores."
+        )
+    if d["model"] == "mitc4" and d["path"] == PATHS[0] and (d["vx"] or d["vy"]):
+        raise ValueError(
+            "Vx ou Vy diferente de zero. Defina o caminho do cortante ou zere os esforços."
+        )
     return d
 
 
@@ -163,6 +187,46 @@ def fillets(p, d):
     return rows
 
 
+def _plate_response(b, p, detail, n, mx, my):
+    """Um único campo equilibrado para placa, apoio e cada grupo de hastes."""
+    b.validate()
+    flex = None
+    if any((n, mx, my)):
+        flex = flexible_plate(
+            b,
+            n,
+            mx,
+            my,
+            web_t=p.tw,
+            hole=detail["df"],
+            washer=detail["washer_side"],
+            primary=True,
+        )
+        if not flex["converged"]:
+            raise ValueError(
+                "Trações ou contato variaram mais de 3% mesmo após refino. "
+                "Sem resultado MITC4 confiável. Confira as rigidezes e a geometria."
+            )
+    return {
+        "method": "Placa flexível MITC4" if flex else "Sem flexão fora do plano",
+        "tensions": flex["tensions"] if flex else [0.0] * 4,
+        "concrete": flex["contact_resultant"] if flex else (0.0, 0.0, 0.0),
+        "sections": flex["sections"] if flex else [],
+        "residual": flex["residual"] if flex else (0.0, 0.0, 0.0),
+        "area": flex["area"] if flex else 0.0,
+        "qmax": flex["qmax"] if flex else 0.0,
+        "scope_notes": [],
+        "poly": [],
+        "compression_strips": [],
+        "strip": None,
+        "limit": None,
+        "interaction": None,
+        "capacities": None,
+        "dg1_uniaxial": None,
+        "note": None,
+    }, flex
+
+
 def evaluate(values):
     d = normalize(values)
     p, steel, detail, db = (
@@ -186,6 +250,11 @@ def evaluate(values):
     n, mx, my = d["n"] * 1000, d["mx"] * 1e6, d["my"] * 1e6
     vx, vy = (d["vx"] * 1000, d["vy"] * 1000) if d["path"] != PATHS[0] else (0.0, 0.0)
     via_rods = d["path"] == PATHS[2]
+    primary = d["model"] == "mitc4"
+    mz = d["mz"] * 1e6
+    in_plane = bool(vx or vy or mz)
+    if primary and min(d["h_grout"], d["hef"], d["h_bloco"]) <= 0:
+        raise ValueError("Informe graute, embutimento e altura do bloco positivos.")
     tr, vr = rod_material(d["at"], d["fy_rod"], d["fu_rod"], db, d["rd"] * 1000)
     if min(d["l"], d["b"]) <= 0 or min(foundation.margins) < 0:
         raise ValueError(
@@ -219,15 +288,19 @@ def evaluate(values):
             "O furo deve caber na placa, ficar além da mesa e separado dos demais furos."
         )
     args = {}
-    if d["check_plastic"]:
+    if d["check_plastic"] and not primary:
         if min(d["mpx"], d["mpy"]) <= 0:
             raise ValueError(
                 "Informe momentos plásticos positivos nos dois eixos ou desative a comparação."
             )
         args = {"column_mpx": d["mpx"] * 1e6, "column_mpy": d["mpy"] * 1e6}
-    r = calculate(b, n, mx, my, not via_rods, **args)
-    if not any((n, mx, my)) and (vx or vy):
-        r["method"] = "Cortante isolado · sem N, Mx ou My"
+    flex = None
+    if primary:
+        r, flex = _plate_response(b, p, detail, n, mx, my)
+    else:
+        r = calculate(b, n, mx, my, not via_rods, **args)
+        if not any((n, mx, my)) and in_plane:
+            r["method"] = "Cortante isolado · sem N, Mx ou My"
     warnings, issues, checks, patterns = [], [], [], []
 
     def add(name, sd, rd=1.0, unit="—"):
@@ -235,7 +308,7 @@ def evaluate(values):
             raise ValueError("Resultado inválido em " + name + ".")
         checks.append((name, sd, rd, unit, sd / rd))
 
-    if not any((n, mx, my, vx, vy)):
+    if not any((n, mx, my, vx, vy, mz)):
         warnings.append("Sem solicitações de cálculo. Informe uma combinação não nula.")
     if r["note"]:
         warnings.append(r["note"] + " Foi utilizado o modelo elástico complementar.")
@@ -272,7 +345,40 @@ def evaluate(values):
     add("Apoio da placa", r["qmax"], 0.65 * b.nominal_bearing, "MPa")
     tmax = max(r["tensions"])
     add("Maior tração por haste", tmax / 1000, tr / 1000, "kN")
-    if tmax > 0:
+    if primary:
+        if via_rods and in_plane:
+            issues.append(
+                "Contato imediato nas quatro hastes, sem crédito de atrito. "
+                "Justificar no detalhe a transmissão do corte com furo alargado e arruela solta. "
+                "A hipótese de cálculo não garante o contato simultâneo em obra."
+            )
+        if mz:
+            issues.append(
+                "Torção pura no plano. Conferir eventual tração adicional por empenamento do perfil W "
+                "e as verificações de grupo no concreto sob torção."
+            )
+        if flex:
+            warnings.extend(flex["notes"])
+            if flex["stress_delta"] <= 0.10:
+                add(
+                    "Flexão local elástica · von Mises",
+                    flex["sigma_vm"],
+                    flex["stress_rd"],
+                    "MPa",
+                )
+            else:
+                issues.append(
+                    "Pico de tensão instável entre malhas. O índice dos cortes não libera a flexão local."
+                )
+            if flex["pressure_delta"] > 0.05:
+                issues.append(
+                    "Pressão de pico sem estabilidade entre malhas. Rever o apoio local."
+                )
+            if flex["sigma_vm"] > flex["stress_rd"]:
+                issues.append(
+                    "A tensão de pico supera fy/1,10. Rever a chapa antes de usar a distribuição elástica."
+                )
+    if tmax > 0 and not primary:
         if r["strip"] is None:
             warnings.append(
                 "Haste fora da largura tributária da mesa. A faixa local de tração exige outro modelo."
@@ -280,7 +386,13 @@ def evaluate(values):
         else:
             add("Placa · faixa em tração", tmax / 1000, r["strip"][2] / 1000, "kN")
     for axis, side, m, cap in r["sections"]:
-        add("Corte bruto " + direction(axis, side), abs(m) / 1e6, cap / 1e6, "kN·m")
+        add(
+            ("Flexão média na seção " if primary else "Corte bruto ")
+            + direction(axis, side),
+            abs(m) / 1e6,
+            cap / 1e6,
+            "kN·m",
+        )
     for v in r.get("compression_strips", []):
         add(
             "Faixa comprimida " + direction(v["axis"], v["side"]),
@@ -306,15 +418,14 @@ def evaluate(values):
     cases = [
         ("equal_four", "Quatro hastes em contato" if via_rods else "Tração nas hastes")
     ]
-    if via_rods and (vx or vy):
+    if not primary and via_rods and (vx or vy):
         cases.append(("near_row", "Fileira dianteira em cada direção"))
     if d["path"] == PATHS[1] and (vx or vy):
         warnings.append(
             "Atrito ou chave recebe o cortante informado. Sua resistência requer verificação própria."
         )
-    flex = None
     models = [("Principal", r["tensions"])]
-    if d["flexible"]:
+    if d["flexible"] and not primary:
         if any((n, mx, my)):
             try:
                 flex = flexible_plate(
@@ -354,9 +465,22 @@ def evaluate(values):
     for i, (model, tensions, mode, label) in enumerate(combinations, 1):
         title = model + " · " + label if len(models) > 1 else label
         rods = anchor_forces(
-            b, tensions, vx if via_rods else 0.0, vy if via_rods else 0.0, mode
+            b, tensions, vx if via_rods else 0.0, vy if via_rods else 0.0, mode, mz=mz
         )
         checks_rod = rod_checks(rods, tr, vr)
+        if primary:
+            # Seção nominal com rosca no plano de corte. Esta comparação do
+            # aço não autoriza a transferência por contato em furo alargado.
+            ab = pi * db**2 / 4
+            ft = 0.75 * ab * d["fu_rod"] / 1.35
+            fv = 0.45 * ab * d["fu_rod"] / 1.35
+            for rod in checks_rod:
+                rod["nbr_interaction"] = (rod["tension"] / ft) ** 2 + (
+                    rod["shear"] / fv
+                ) ** 2
+                rod["nbr_ft"], rod["nbr_fv"] = ft, fv
+            high = max(checks_rod, key=lambda rod: rod["nbr_interaction"])
+            add("Aço · interação NBR 6.3.3.4 · " + high["id"], high["nbr_interaction"])
         current = {
             "title": title,
             "key": "H" + str(i),
@@ -366,7 +490,7 @@ def evaluate(values):
             "concrete": None,
         }
         current["bearing"] = []
-        if via_rods and (vx or vy):
+        if via_rods and in_plane:
             contact = plate_bearing(
                 b, rods, db, detail["df"], steel.fu, washer_side=washer
             )
@@ -386,7 +510,9 @@ def evaluate(values):
         try:
             c = anchor_concrete(b, rods, db, foundation, mode, tr, vr)
         except ValueError as exc:
-            warnings.append("Ancoragem no concreto pendente. " + str(exc))
+            (issues if primary else warnings).append(
+                "Ancoragem no concreto pendente. " + str(exc)
+            )
         else:
             current["concrete"] = c
             warnings.extend(c["pending"])
@@ -438,9 +564,10 @@ def evaluate(values):
                 d["loss_f"],
                 d["loss_w"],
                 washer,
+                mz=mz,
             )
         except ValueError as exc:
-            warnings.append("Solda pendente. " + str(exc))
+            (issues if primary else warnings).append("Solda pendente. " + str(exc))
         else:
             s = max(weld["segments"], key=lambda x: x["ratio"])
             add("Solda · " + s["id"], s["max_stress_MPa"], s["design_MPa"], "MPa")
@@ -450,6 +577,7 @@ def evaluate(values):
     for i, pat in enumerate(patterns, 1):
         hw = hardware_checks(b, p, d, detail, db, pat["rods"], weld if i == 1 else None)
         pat["hardware"] = hw["checks"]
+        pat["free_arm"] = hw.get("free_arm")
         notes.extend(hw["notes"])
         issues.extend(hw["issues"])
         warnings.extend(hw["warnings"])
@@ -474,9 +602,7 @@ def evaluate(values):
     status = (
         "LIMITE EXCEDIDO"
         if critical[-1] > 1
-        else "REVISAR DETALHE"
-        if issues
-        else "VERIFICAÇÃO PARCIAL"
+        else "REVISAR DETALHE" if issues else "VERIFICAÇÃO PARCIAL"
     )
     return {
         "inputs": d,
@@ -488,6 +614,10 @@ def evaluate(values):
         "foundation": foundation,
         "vx": vx / 1000,
         "vy": vy / 1000,
+        "mz": mz / 1e6,
+        "primary": primary,
+        "scope": MITC_SCOPE if primary else SCOPE,
+        "references": MITC_REFS if primary else STANDARDS,
         "tr": tr,
         "vr": vr,
         "patterns": patterns,
@@ -517,7 +647,19 @@ def _values(values, digits=2):
     return " / ".join(f(v, digits) for v in values)
 
 
+def shear_balance(c):
+    rods = c["patterns"][0]["rods"]
+    return (
+        rods[0]["polar_mm2"],
+        sum(r["vx"] for r in rods) - 1000 * c["vx"],
+        sum(r["vy"] for r in rods) - 1000 * c["vy"],
+        sum(r["x"] * r["vy"] - r["y"] * r["vx"] for r in rods) - 1e6 * c["mz"],
+    )
+
+
 def _interaction(c):
+    if c["primary"]:
+        return "As quatro trações pertencem à mesma combinação. A referência rígida serve apenas para comparação."
     r = c["result"]
     if r["interaction"] is not None:
         x, y = r["capacities"]
@@ -555,6 +697,14 @@ def _summary(c, short):
             f"{f(b.width + sum(F.margins[0::2]), 1)} × {f(b.length + sum(F.margins[1::2]), 1)} × {f(F.depth, 1)} mm   ·   hef = {f(F.embedment, 1)} mm",
         ),
     ]
+    if c["primary"]:
+        projects.insert(
+            2,
+            (
+                "Torção no plano",
+                f"Mz = {f(d['mz'], 3)} kN·m   ·   positivo anti-horário",
+            ),
+        )
     if d["weld"]:
         projects.append(
             (
@@ -564,7 +714,12 @@ def _summary(c, short):
         )
     critical = f"{c['status']}   ·   {gov[0]}   ·   η = {ratio(gov[-1])}"
     front = [
-        ("title", TITLE + " · R03   /   " + ("Resumida" if short else "Detalhada")),
+        (
+            "title",
+            TITLE
+            + (" · R04   /   " if c["primary"] else " · R03   /   ")
+            + ("Resumida" if short else "Detalhada"),
+        ),
         ("p", d["project"]),
         ("h", critical),
         (
@@ -582,7 +737,7 @@ def _summary(c, short):
             "p",
             "Modelo principal com contato em azul e hastes tracionadas em laranja. Porcas de nivelamento e de ancoragem no corte.",
         ),
-        ("p", SCOPE),
+        ("p", c["scope"]),
     ]
     rows = [
         (name, f(sd, 3), f(rd, 3), u, ratio(ix)) for name, sd, rd, u, ix in c["checks"]
@@ -631,7 +786,7 @@ def _summary(c, short):
     if c["issues"] or c["warnings"]:
         page.append(("h", "Pontos para revisão"))
         page.extend(("p", w) for w in c["issues"] + c["warnings"])
-    page.append(("p", STANDARDS))
+    page.append(("p", c["references"]))
     return pages
 
 
@@ -1099,7 +1254,9 @@ def _welds(c):
                     "eq",
                     f"Aw = Σ aL = {f(w['area_mm2'])} mm²     Ix / Iy = {_values([ix, iy], 1)} mm⁴",
                 ),
-                ("eq", "σz = −N/Aw − Mx y/Ix + My x/Iy     τx = Vx/Aw     τy = Vy/Aw"),
+                ("eq", "σz = −N/Aw − Mx y/Ix + My x/Iy"),
+                ("eq", f"Jw = Ix + Iy = {f(ix+iy,1)} mm⁴"),
+                ("eq", "τx = Vx/Aw − Mz y/Jw     τy = Vy/Aw + Mz x/Jw"),
                 (
                     "eq",
                     "σeq = √(σz² + τx² + τy²)     Rd = 0,60 × 485/1,35 = 215,56 MPa",
@@ -1140,9 +1297,12 @@ def _welds(c):
 
 def reports(case, short, picture=None):
     pages = _summary(case, short)
+    if case["primary"]:
+        pages += _primary_pages(case, short)
     if not short:
-        pages += _plate(case)
-        if case["flex"]:
+        if not case["primary"]:
+            pages += _plate(case)
+        if case["flex"] and not case["primary"]:
             pages.append(_flex_details(case))
         pages += _bearing(case)
         for i, pat in enumerate(case["patterns"], 1):
@@ -1156,16 +1316,20 @@ def reports(case, short, picture=None):
 
 def flex_summary(c):
     u = c["flex"]
-    if not c["inputs"]["flexible"]:
+    if c["primary"] and not u:
+        return "N = Mx = My = 0. Sem pressão ou tração no modelo normal. As ações no plano são tratadas separadamente."
+    if not c["primary"] and not c["inputs"]["flexible"]:
         return "Placa flexível desativada. A redistribuição das trações pela flexão da placa não foi avaliada."
     if not u:
         return "Placa flexível sem resultado para esta combinação. Consultar as condições de aplicação."
     level = (
         "forças e picos estáveis entre malhas"
         if u["local_converged"]
-        else "somente forças estáveis entre malhas"
-        if u["converged"]
-        else "forças sem convergência"
+        else (
+            "somente forças estáveis entre malhas"
+            if u["converged"]
+            else "forças sem convergência"
+        )
     )
     return (
         f"Placa flexível · {level}. Maior tração de {f(max(u['tensions']) / 1000, 3)} kN "
@@ -1176,6 +1340,13 @@ def flex_summary(c):
 
 def flex_rows(c):
     u = c["flex"]
+    if c["primary"]:
+        return [
+            (a["id"], f(rigid / 1000, 3), f(t / 1000, 3), f((t - rigid) / 1000, 3))
+            for a, rigid, t in zip(
+                c["patterns"][0]["rods"], u["rigid_tensions"], u["tensions"]
+            )
+        ]
     return [
         (a["id"], *(f(float(v) / 1000, 3) for v in values))
         for a, *values in zip(
@@ -1289,4 +1460,194 @@ def _hardware_details(c):
                 ),
             ]
         )
+    return pages
+
+
+def _primary_pages(c, short):
+    """Trações e componentes de corte da mesma hipótese em ambas as memórias."""
+    u, b = c["flex"], c["base"]
+    d, pat = c["inputs"], c["patterns"][0]
+    rods = pat["rods"]
+    pages = []
+    page = [("title", "Esforços simultâneos por chumbador")]
+    if u:
+        page.append(("image", contact_map(c)))
+    page.extend(
+        [
+            (
+                "p",
+                "Coordenadas dos eixos das hastes em relação ao centro da placa. Vx e Vy incluem a torção. O índice usa o ACI e o teto de tração informado. O controle da NBR aparece no quadro de índices.",
+            ),
+            _table(
+                "Haste|x (mm)|y (mm)|T (kN)|Vx (kN)|Vy (kN)|V (kN)|Índice",
+                [
+                    (
+                        r["id"],
+                        f(r["x"]),
+                        f(r["y"]),
+                        *(f(r[k] / 1000, 3) for k in ("tension", "vx", "vy", "shear")),
+                        ratio(r["ratio"]),
+                    )
+                    for r in rods
+                ],
+                [0.1, 0.12, 0.12, 0.13, 0.13, 0.13, 0.13, 0.14],
+            ),
+            (
+                "p",
+                f"Resistências individuais à tração e ao corte de {f(c['tr']/1000,3)} e {f(c['vr']/1000,3)} kN. "
+                f"Graute de {f(d['h_grout'])} mm. Furo de {f(c['detail']['df'])} mm. "
+                f"Arruela solta de lado {f(c['detail']['washer_side'])} mm e espessura {f(c['detail']['washer_t'])} mm.",
+            ),
+        ]
+    )
+    through = d["path"] == PATHS[2]
+    if through:
+        j, rx, ry, rm = shear_balance(c)
+        page.append(
+            (
+                "p",
+                f"Contato imediato nas quatro hastes. J = Σ(x² + y²) = {f(j,1)} mm². "
+                f"Resíduos em Vx, Vy e Mz de {rx/1000:.2g} kN, {ry/1000:.2g} kN e {rm/1e6:.2g} kN·m.",
+            )
+        )
+    elif c["vx"] or c["vy"]:
+        page.append(
+            (
+                "p",
+                "Corte transferido por outro dispositivo. Verificar esse caminho à parte. Os filetes recebem o corte integral.",
+            )
+        )
+    if pat.get("free_arm"):
+        q = pat["free_arm"]
+        page.append(
+            (
+                "p",
+                f"Sem apoio lateral do graute, o braço alternativo é {f(q['arm_mm'])} mm. "
+                f"Maior índice de {ratio(q['critical']['ratio'])} em {q['critical']['id']}. "
+                "Esta comparação é independente da verificação principal.",
+            )
+        )
+    pages.append(page)
+    if short:
+        return pages
+    if u:
+        pages.append(
+            [
+                ("title", "Equilíbrio e flexão da placa perfurada"),
+                ("p", FLEX_METHOD),
+                ("eq", "Cⱼ = kc Aⱼ máx(wⱼ, 0)     Tᵢ = ka máx(−w̄ᵢ, 0)"),
+                (
+                    "eq",
+                    f"ka = E At/Le = 200000 × {f(d['at'],3)}/{f(d['le'])} = {f(b.ka)} N/mm",
+                ),
+                (
+                    "p",
+                    "w é positivo para baixo. A média sob cada arruela usa a área de contato geométrica com a placa, descontando o furo. Não somar nova força de alavanca.",
+                ),
+                (
+                    "eq",
+                    f"N = C − ΣT = {f(u['contact']/1000,3)} − {f(sum(u['tensions'])/1000,3)} = {f(d['n'],3)} kN",
+                ),
+                (
+                    "eq",
+                    "Mx = Σ yR     My = −Σ xR     R positivo no apoio e negativo nas hastes",
+                ),
+                _table(
+                    "Haste|Rígida (kN)|MITC4 (kN)|Diferença (kN)",
+                    flex_rows(c),
+                    [0.16, 0.26, 0.26, 0.32],
+                ),
+                _pairs(flex_results(c)),
+                ("p", FLEX_LIMITS),
+                (
+                    "p",
+                    "Para as forças, controlam-se as quatro trações na escala da maior, a sua soma e o contato total. O denominador mínimo é o maior entre 1 N e 1% da maior resultante de apoio ou tração.",
+                ),
+            ]
+        )
+        page = [
+            ("title", "Seções da placa e transferência de corte"),
+            (
+                "p",
+                "As forças nodais do apoio e das arruelas nos balanços são integradas no contorno externo do W. A largura líquida desconta as cordas dos furos interceptados. O momento médio por seção é uma verificação complementar à tensão local.",
+            ),
+            ("eq", "M = Σ Rⱼ aⱼ     MRd = (fy/1,10) bₗ t²/6"),
+            _table(
+                "Face|M (kN·m)|MRd (kN·m)|Índice",
+                [
+                    (
+                        direction(axis, side),
+                        f(m / 1e6, 3),
+                        f(cap / 1e6, 3),
+                        ratio(abs(m) / cap),
+                    )
+                    for axis, side, m, cap in u["sections"]
+                ],
+                [0.17, 0.29, 0.30, 0.24],
+            ),
+            ("eq", f"mxx / myy / mxy = {_values(u['critical'][2:], 3)} N·mm/mm"),
+            ("eq", "σVM = (6/t²) √(mxx² + myy² − mxx myy + 3 mxy²)"),
+            (
+                "eq",
+                f"σVM = {f(u['sigma_vm'])} MPa     fy / 1,10 = {f(u['stress_rd'])} MPa",
+            ),
+            (
+                "p",
+                "Esta tensão considera flexão e torção de placa. As forças no plano são verificadas por componente. A análise não combina tensões de membrana com flexão local no mesmo ponto.",
+            ),
+        ]
+    else:
+        page = [("title", "Transferência das forças no plano")]
+    if through:
+        page += [
+            ("h", "Corte direto e contribuição da torção"),
+            (
+                "p",
+                "Quatro hastes com a mesma rigidez ao corte, sem folga inicial no cálculo e sem atrito. O apoio por contato no furo real e a resistência do concreto exigem conferência do detalhe.",
+            ),
+            ("eq", "Vxi = Vx/4 − Mz yi/J     Vyi = Vy/4 + Mz xi/J"),
+            (
+                "eq",
+                f"Vx/4 = {f(c['vx']/4,3)} kN     Vy/4 = {f(c['vy']/4,3)} kN     Mz = {f(c['mz']*1000,3)} kN·mm",
+            ),
+            _table(
+                "Haste|Vx torção (kN)|Vy torção (kN)|V total (kN)",
+                [
+                    (
+                        r["id"],
+                        f(r["vx_torsion"] / 1000, 3),
+                        f(r["vy_torsion"] / 1000, 3),
+                        f(r["shear"] / 1000, 3),
+                    )
+                    for r in rods
+                ],
+                [0.15, 0.30, 0.30, 0.25],
+            ),
+        ]
+    else:
+        page.append(("p", d["path"] + ". Sem parcela de corte nas hastes."))
+    if u or through or c["vx"] or c["vy"]:
+        page += [
+            ("h", "Tração e corte no aço · ABNT NBR 8800, 6.3.3.4"),
+            (
+                "p",
+                "Comparação por analogia com a barra rosqueada. Usa-se a área bruta e a rosca no plano de corte. A flexão da haste e os limites do detalhe são conferidos à parte.",
+            ),
+            (
+                "eq",
+                f"Ft,Rd = 0,75 Ab fu/1,35 = {f(rods[0]['nbr_ft']/1000,3)} kN     Fv,Rd = 0,45 Ab fu/1,35 = {f(rods[0]['nbr_fv']/1000,3)} kN",
+            ),
+            ("eq", "η = (T/Ft,Rd)² + (V/Fv,Rd)² ≤ 1"),
+            _pairs(
+                [
+                    (
+                        "Índice por haste",
+                        "   ·   ".join(
+                            r["id"] + " = " + ratio(r["nbr_interaction"]) for r in rods
+                        ),
+                    )
+                ]
+            ),
+        ]
+        pages.append(page)
     return pages

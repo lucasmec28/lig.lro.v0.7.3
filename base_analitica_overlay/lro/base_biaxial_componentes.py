@@ -1,13 +1,13 @@
 """Componentes da base W retangular com quatro hastes externas. Unidades N, mm e MPa."""
 from dataclasses import dataclass
 from itertools import combinations
-from math import copysign, hypot, isclose, isfinite, pi, sqrt
+from math import copysign, fsum, hypot, isclose, isfinite, pi, sqrt
 
 from .channel_upper_washer import nut_geometry
 from .column_base_weld import fillet_line_resistance
 from .concrete_anchorage import breakout_group
 from .concrete_headed import evaluate_headed
-from .concrete_shear import aci_steel, evaluate_shear, interaction
+from .concrete_shear import aci_steel, evaluate_shear, interaction, shear_breakout_row
 from .receiver_weld_group import elastic_weld_group_3d
 
 
@@ -31,20 +31,42 @@ class Foundation:
                 base.width / 2 + right, base.length / 2 + top)
 
 
-def anchor_forces(base, tensions, vx, vy, pattern):
+def anchor_forces(base, tensions, vx, vy, pattern, mz=0.0):
+    """Esforços da placa sobre as hastes, com Mz = Σ(x Vy − y Vx) em N·mm.
+
+    ABECE 007:2022, §10.2, Fig. 10.6. A distribuição elástica pressupõe
+    quatro rigidezes de corte iguais, contato imediato e placa rígida no plano.
+    A folga geométrica real continua considerada na verificação dos furos.
+    """
     if pattern not in ("equal_four", "near_row"):
         raise ValueError("Distribuição de corte desconhecida.")
-    if len(tensions) != 4 or not all(isfinite(v) for v in (vx, vy, *tensions)) or min(tensions) < 0:
-        raise ValueError("Informe quatro trações não negativas e cortantes finitos.")
+    if len(tensions) != 4 or not all(isfinite(v) for v in (vx, vy, mz, *tensions)) or min(tensions) < 0:
+        raise ValueError("Informe quatro trações não negativas, cortantes e momento torsor finitos.")
+    if mz and pattern != "equal_four":
+        raise ValueError("Mz requer quatro hastes simultaneamente em contato.")
+    coords = [(float(-v * base.width / 2), float(u * base.length / 2)) for u, v in base.anchors]
+    polar = fsum(x*x + y*y for x, y in coords)
+    if not isfinite(polar) or polar <= 0:
+        raise ValueError("O grupo de hastes precisa de inércia polar positiva.")
     rods = []
-    for i, ((u, v), tension) in enumerate(zip(base.anchors, tensions), 1):
-        x, y = float(-v * base.width / 2), float(u * base.length / 2)
+    for i, ((x, y), tension) in enumerate(zip(coords, tensions), 1):
+        tx, ty = -mz * y / polar, mz * x / polar
         if pattern == "equal_four":
-            sx, sy = vx / 4, vy / 4
+            sx, sy = vx / 4 + tx, vy / 4 + ty
         else:
             sx = vx / 2 if x * vx > 0 else 0.
             sy = vy / 2 if y * vy > 0 else 0.
-        rods.append(dict(id=f"H{i}", x=x, y=y, tension=float(tension), vx=sx, vy=sy, shear=hypot(sx, sy)))
+        rods.append(dict(id=f"H{i}", x=x, y=y, tension=float(tension), vx=sx, vy=sy, shear=hypot(sx, sy),
+                         mz=mz, polar_mm2=polar, vx_torsion=tx, vy_torsion=ty))
+    # Tolerância relativa à soma dos módulos em cada equação, inclusive
+    # na torção pura, em que as duas forças resultantes se anulam.
+    for target, terms in (
+        (vx, [r["vx"] for r in rods]),
+        (vy, [r["vy"] for r in rods]),
+        (mz, [r["x"] * r["vy"] - r["y"] * r["vx"] for r in rods]),
+    ):
+        if not all(map(isfinite, terms)) or abs(fsum(terms) - target) > 1e-10 * max(1., fsum(map(abs, terms))):
+            raise ValueError("Equilíbrio de Vx, Vy e Mz nas hastes não atendido.")
     return rods
 
 
@@ -110,7 +132,7 @@ def plate_bearing(base, rods, db, hole, fu, washer_side=None):
     shift = (hole - db) / 2
     cover = margin = None
     pending = [
-        "Contato direto após mobilização. A NBR 8800, 6.3.3.3, restringe os furos alargados "
+        "Contato direto na parede do furo. A NBR 8800, 6.3.3.3, restringe os furos alargados "
         "ao atrito e o item 6.7.2.5 trata de arruelas soldadas. Confirmar o caminho do corte.",
         "Sem crédito de corte na arruela solta. Confirmar o deslocamento admissível e a distribuição real de contato.",
     ]
@@ -151,12 +173,16 @@ def _verify_pattern(base, rods, pattern):
     """An edge calculation cannot silently use a different shear distribution."""
     if len(rods) != 4 or len({r["id"] for r in rods}) != 4:
         raise ValueError("A ancoragem requer quatro hastes identificadas.")
-    vx, vy = (sum(r[k] for r in rods) for k in ("vx", "vy"))
-    expected = anchor_forces(base, [r["tension"] for r in rods], vx, vy, pattern)
+    vx, vy = (fsum(r[k] for r in rods) for k in ("vx", "vy"))
+    mz = rods[0].get("mz", 0.)
+    if any(r.get("mz", 0.) != mz for r in rods):
+        raise ValueError("Momento torsor inconsistente entre as hastes da mesma hipótese.")
+    expected = anchor_forces(base, [r["tension"] for r in rods], vx, vy, pattern, mz)
+    tol = 1.e-12 * max(1., max(r["shear"] for r in expected))
     by_position = {(r["x"], r["y"]): r for r in rods}
     for target in expected:
         actual = by_position.get((target["x"], target["y"]))
-        if actual is None or any(not isclose(actual[k], target[k], rel_tol=1.e-10)
+        if actual is None or any(not isclose(actual[k], target[k], rel_tol=1.e-10, abs_tol=tol)
                                  for k in ("vx", "vy", "shear")):
             raise ValueError("A posição ou o corte das hastes diverge da hipótese de contato da base 2×2.")
     return pattern == "near_row" and vx != 0 and vy != 0
@@ -262,6 +288,84 @@ def _base_pryout(rods, bounds, h, fc, oblique):
     return dict(status="calculated", oblique=True, checks=checks, reasons=[])
 
 
+def _torsion_pryout(rods, bounds, h, fc):
+    """Triagem individual de alavanca do concreto para V e Mz simultâneos.
+
+    ABECE 007:2022, Fig. 11.2b: as áreas individuais param na meia distância
+    entre hastes. Mantêm-se os parâmetros de resistência do ACI do aplicativo.
+    Esta analogia não constitui uma verificação integral por nenhuma das normas.
+    """
+    g = _cone_2x2([dict(r, tension=1.) for r in rods], bounds, h, fc)
+    checks = []
+    kcp = 1.0 if h < 2.5 * 25.4 else 2.0
+    phi = .70
+    for r, (xmin, ymin, xmax, ymax) in zip(rods, g["projected_rectangles"]):
+        if not r["shear"]:
+            continue
+        # Os planos x=0 e y=0 bissetam os passos do grupo centrado.
+        dx = xmax - max(0., xmin) if r["x"] > 0 else min(0., xmax) - xmin
+        dy = ymax - max(0., ymin) if r["y"] > 0 else min(0., ymax) - ymin
+        area = dx * dy
+        ncp = area / g["area0"] * g["psi_ed"] * g["nb"]
+        rd = phi * kcp * ncp
+        if min(dx, dy, rd) <= 0 or not isfinite(rd):
+            raise ValueError("Área tributária de pryout inválida para o grupo sob torção.")
+        checks.append(dict(
+            id="pryout_mz_" + r["id"], ids=[r["id"]], basis="tributary", label="Pryout · Mz",
+            method="Triagem ACI 17.7.3 · área por haste análoga à Fig. 11.2b da ABECE 007",
+            vx=r["vx"], vy=r["vy"], demand=r["shear"], resistance=rd, ratio=r["shear"]/rd,
+            nominal=kcp*ncp, phi=phi, kcp=kcp, hef_physical=h, hcalc=g["hcalc"],
+            area=area, area0=g["area0"], nb=g["nb"], ncp=ncp, psi_ed=g["psi_ed"],
+        ))
+    return dict(status="partial", oblique=False, checks=checks, reasons=[
+        "Torção nas hastes. Conferir a ruptura de borda e o pryout do grupo. "
+        "Triagem com resistências do ACI 318-19 e distribuição por analogia às Figuras "
+        "11.2b, 11.5 e 11.6 da ABECE 007. Sem aprovação do concreto sob torção."
+    ])
+
+
+def _torsion_edges(rods, bounds, h, fc, depth, db):
+    """Verificar as quatro faces sem cancelar os cortes em sentidos opostos.
+
+    A distribuição com Mz não é a distribuição uniforme de evaluate_shear.
+    Aplicam-se os mesmos casos de projeção do ACI por fileira, agora com
+    excentricidade real das forças. Na direção paralela usa-se o módulo
+    por haste na construção virtual perpendicular, sem compensação de sinais.
+    """
+    checks = []
+    for axis, tangent, j in (("x", "y", 0), ("y", "x", 1)):
+        for sign, edge in ((-1, bounds[j]), (1, bounds[j + 2])):
+            face = ("+" if sign > 0 else "−") + axis
+            near, far = sorted({r[axis] for r in rods}, reverse=sign > 0)
+            # Casos 1 e 2 com fileiras afastadas, caso 3 com fileiras próximas.
+            states = [(near, False), (far, True)] if abs(far-near) >= abs(edge-near) else [(near, True)]
+            for pos, accumulate in states:
+                row = [r for r in rods if r[axis] == pos]
+                for parallel in (False, True):
+                    direction = tangent if parallel else axis
+                    forces = []
+                    for r in row:
+                        contributors = [a for a in rods if a[tangent] == r[tangent]] if accumulate else [r]
+                        values = [a["v" + direction] for a in contributors]
+                        forces.append(sum(abs(v) if parallel else max(0., sign*v) for v in values))
+                    if not any(forces):
+                        continue
+                    result = shear_breakout_row(
+                        ca1=abs(edge-pos), positions=[r[tangent] for r in row],
+                        edge_min=bounds[1-j], edge_max=bounds[3-j], member_depth=depth,
+                        hef=h, diameter=db, fc=fc, forces=forces,
+                        ids=[r["id"] for r in row], parallel=parallel,
+                    )
+                    for q in result["checks"]:
+                        checks.append(dict(
+                            q, id=f"mz_{face}_{direction}_" + q["id"],
+                            label=f"Borda {face} · V{direction} com Mz",
+                            method="Triagem " + q["method"] + " · forças por face sob torção",
+                            accumulated=accumulate, edge=face, virtual_perpendicular=parallel,
+                        ))
+    return checks
+
+
 def anchor_concrete(base, rods, db, foundation, pattern, tension_rd, shear_rd):
     oblique = _verify_pattern(base, rods, pattern)
     bounds = foundation.bounds(base, db)
@@ -290,9 +394,15 @@ def anchor_concrete(base, rods, db, foundation, pattern, tension_rd, shear_rd):
     for mode in ("pullout", "sideface"):
         n_checks.extend(headed[mode]["checks"])
         pending.extend(headed[mode]["reasons"])
+    torsion = rods[0].get("mz", 0.) != 0
+    if torsion:
+        pryout = _torsion_pryout(rods, bounds, h, fc)
+        v_checks.extend(_torsion_edges(rods, bounds, h, fc, foundation.depth, db))
+    else:
+        pryout = _base_pryout(rods, bounds, h, fc, oblique)
     # evaluate_shear recebe corte no seu eixo x. Para Vy permutam-se coordenadas e bordas.
     # ACI R17.7.2.1: junto ao canto, avaliar cada componente e as bordas paralelas.
-    for axis in ("x", "y"):
+    for axis in (() if torsion else ("x", "y")):
         component = sum(r["v" + axis] for r in rods)
         if not component:
             continue
@@ -307,7 +417,6 @@ def anchor_concrete(base, rods, db, foundation, pattern, tension_rd, shear_rd):
             v_checks.append(dict(check, label=f"Ruptura de borda · V{axis} · face {faces[check['edge']]}"))
         pending.extend(edge["reasons"])
 
-    pryout = _base_pryout(rods, bounds, h, fc, oblique)
     v_checks.extend(pryout["checks"])
     pending.extend(pryout["reasons"])
     steel_n = [dict(demand=r["tension"], resistance=tension_rd) for r in rods]
@@ -318,9 +427,9 @@ def anchor_concrete(base, rods, db, foundation, pattern, tension_rd, shear_rd):
     return dict(checks=n_checks + v_checks, envelope=envelope, pending=pending, pryout=pryout)
 
 
-def column_weld(base, profile, nv, mx, my, vx, vy, leg_flange, leg_web, loss_flange, loss_web, washer_side):
+def column_weld(base, profile, nv, mx, my, vx, vy, leg_flange, leg_web, loss_flange, loss_web, washer_side, mz=0.0):
     """Quatro filetes retos e simétricos, comprimentos efetivos centrados na parte reta."""
-    if not all(isfinite(v) for v in (nv, mx, my, vx, vy, leg_flange, leg_web, loss_flange, loss_web, washer_side)):
+    if not all(isfinite(v) for v in (nv, mx, my, vx, vy, mz, leg_flange, leg_web, loss_flange, loss_web, washer_side)):
         raise ValueError("Informe esforços e dimensões finitos para os filetes.")
     if min(leg_flange, leg_web, washer_side) <= 0 or min(loss_flange, loss_web) < 0:
         raise ValueError("As pernas devem ser positivas e os descontos nas extremidades não negativos.")
@@ -342,7 +451,9 @@ def column_weld(base, profile, nv, mx, my, vx, vy, leg_flange, leg_web, loss_fla
                  leg_mm=leg_flange, fillet_count=1),
             dict(id="Alma " + suffix + "x", start_mm=(x,-half_web,0), end_mm=(x,half_web,0),
                  leg_mm=leg_web, fillet_count=1)])
-    group = elastic_weld_group_3d(segments, (vx,vy,-nv), (0,0,0), (-mx,-my,0))
+    # Mx e My são reações. Vx, Vy e Mz já são ações transmitidas à placa.
+    # O grupo plano simétrico tem Jw = Ix + Iy na componente zz do tensor.
+    group = elastic_weld_group_3d(segments, (vx,vy,-nv), (0,0,0), (-mx,-my,mz))
     for segment in group["segments"]:
         strength = fillet_line_resistance(segment["leg_mm"]) / segment["throat_mm"]
         segment["design_MPa"] = strength

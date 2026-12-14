@@ -1,5 +1,7 @@
 # Base W biaxial sem enrijecedores
 
+**Histórico R03.** Para o modelo principal de placa flexível e as seis ações simultâneas, consulte a [R04](BASE_BIAXIAL_R04.md).
+
 A revisão cobre quatro hastes externas em malha retangular, esforços simultâneos no plano de referência da placa e ações estáticas sem torção em torno do pilar. O resultado permanece parcial. A ABNT NBR 8800:2024, corrigida em 2025, fornece referências de resistência e de detalhe. A combinação biaxial e as adaptações abaixo exigem a avaliação do engenheiro responsável pelo projeto.
 
 ## Caminho do corte

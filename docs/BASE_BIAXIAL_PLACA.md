@@ -1,5 +1,7 @@
 # Placa de base W sem enrijecedores · contato e flexão
 
+**Histórico R03.** Para o modelo principal de placa flexível e as seis ações simultâneas, consulte a [R04](BASE_BIAXIAL_R04.md).
+
 A placa é retangular. O perfil e a malha retangular de quatro chumbadores iguais estão centrados. As duas linhas externas em y ultrapassam as mesas. A rotina usa N, mm e MPa. Na face da placa, a força axial P é positiva em compressão. As reações verticais R satisfazem P = ΣR, Mx = ΣyR e My = −ΣxR. O eixo x é paralelo às mesas. A soma inclui as forças de contato positivas e as trações das hastes com sinal negativo.
 
 ## O que mudou e quando recalcular

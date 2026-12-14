@@ -30,6 +30,11 @@ def _shear_strength(steel):
     return min(0.60 * steel.fy / GA1, 0.60 * steel.fu / GA2)
 
 
+def _interaction(a, b):
+    """Envoltória de C-J3-4a e do exemplo 4.7-6 do DG1, para um só braço."""
+    return max(hypot(a, b), (a + b) / 1.3)
+
+
 def _rod_bending(b, d, db, rods, add, out):
     """DG1 utiliza Ab e Z nominais. Não reaplicar os redutores da rosca sobre At."""
     active = [r for r in rods if r["shear"] > 0]
@@ -39,8 +44,14 @@ def _rod_bending(b, d, db, rods, add, out):
     z = db**3 / 6
     ft_rd, fv_rd = 0.75 * 0.75 * d["fu_rod"], 0.75 * 0.45 * d["fu_rod"]
     arm = b.plate_t
+    immediate = d.get("model") == "mitc4"
+    contact = (
+        "Contato imediato idealizado na parede do furo."
+        if immediate
+        else "Corte na parede do furo após deslizamento."
+    )
     out["notes"].append(
-        "Corte na parede do furo após deslizamento. Haste em balanço do topo do graute "
+        f"{contact} Haste em balanço do topo do graute "
         f"à face superior da placa, e = tp = {f(arm)} mm, sem crédito de dupla curvatura ou da arruela solta. "
         f"Ab = πdb²/4 = {f(area)} mm², Z = db³/6 = {f(z)} mm³. "
         f"φFnt = 0,75 × 0,75fu = {f(ft_rd)} MPa e φFnv = 0,75 × 0,45fu = {f(fv_rd)} MPa."
@@ -50,15 +61,19 @@ def _rod_bending(b, d, db, rods, add, out):
         "Se a placa levantar ou o graute não contiver a haste, o braço de flexão aumenta. "
         "As folgas também podem concentrar corte em uma só haste."
     )
+    # A porca de nivelamento sob a placa não está apoiada diretamente no concreto.
+    # No cenário livre, o corte atua no plano médio da chapa, com αM = 1.
+    compare = immediate and d["h_grout"] > 0
+    if compare:
+        free_arm = d["h_grout"] + arm / 2 + db / 2
+        free_rows = []
     for rod in active:
         shear, tension = rod["shear"], rod["tension"]
         moment = shear * arm
         ft = tension / area + moment / z
         fv = shear / area
         n, v = ft / ft_rd, fv / fv_rd
-        # C-J3-4a and the linear envelope in Example 4.7-6 are independent
-        # screens. Express both in terms of a proportional load multiplier.
-        eta = max(hypot(n, v), (n + v) / 1.3)
+        eta = _interaction(n, v)
         add(
             "rod_bending_" + rod["id"],
             "Haste · tração, flexão e corte · " + rod["id"],
@@ -71,6 +86,42 @@ def _rod_bending(b, d, db, rods, add, out):
             f"a = {f(n, 4)}, b = {f(v, 4)}.",
             "AISC DG1, 3ª ed., §4.3.3, eqs. 4-27 e 4-28, C-J3-4a e Ex. 4.7-6 · braço adaptado",
         )
+        if compare:
+            # Mesma haste sob T e V simultâneos. Substituir Ve, nunca acumulá-lo.
+            free_moment = shear * free_arm
+            free_n = (tension / area + free_moment / z) / ft_rd
+            free_rows.append(
+                dict(
+                    id=rod["id"],
+                    moment_Nmm=free_moment,
+                    ratio=_interaction(free_n, v),
+                )
+            )
+    if compare:
+        critical = max(free_rows, key=lambda row: row["ratio"])
+        out["free_arm"] = {
+            "arm_mm": free_arm,
+            "rows": free_rows,
+            "critical": critical,
+        }
+        summary = ", ".join(
+            f"{r['id']} ({f(r['moment_Nmm'] / 1e6, 4)} / {f(r['ratio'], 4)})"
+            for r in free_rows
+        )
+        peak = f"{critical['id']} com η = {f(critical['ratio'], 4)}"
+        out["notes"].append(
+            "Sensibilidade sem apoio lateral do graute. ABECE 007:2022, §10.2.2, "
+            f"eqs. 10.1 e 10.2. ℓ = hgraute + tp/2 + db/2 = {f(free_arm, 3)} mm. "
+            "Com αM = 1 e corte no meio da chapa, M = Vℓ substitui Ve na interação do DG1. "
+            f"Por haste (M em kN·m / η) — {summary}. Maior índice em {peak}. "
+            "Comparação separada. O contato imediato no modelo não comprova a transferência "
+            "de corte em furo alargado com arruela solta (§10.2, Tabela 10.1)."
+        )
+        if critical["ratio"] > 1:
+            out["warnings"].append(
+                f"Sem apoio lateral do graute, a triagem excede o limite em {peak}. "
+                "Demonstrar a contenção lateral ou rever o detalhe de corte."
+            )
 
 
 def _assembly(b, p, d, db, rods, nut, side, ta, hole, add, out):
@@ -293,8 +344,8 @@ def _base_metals(b, p, plate, weld, add, out):
             "O metal-base requer dois filetes de alma e dois externos de mesa."
         )
     for key, lines in groups.items():
-        # Axial line stresses vary affinely. The norm is convex, so maxima
-        # along a straight segment always occur at one or both endpoints.
+        # As três componentes, inclusive as parcelas de Mz, são afins.
+        # A norma da força por comprimento é máxima em uma extremidade.
         peaks = [
             max(hypot(*e["line_force_N_per_mm"]) for e in s["endpoint_stresses"])
             for s in lines

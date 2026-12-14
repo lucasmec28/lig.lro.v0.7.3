@@ -41,7 +41,10 @@ def image(case, fmt_out="png"):
             (-B / 2, -L / 2), B, L, facecolor="#f8fafc", edgecolor=INK, lw=1.4, zorder=1
         )
     )
-    if len(r["poly"]) >= 3 and r["qmax"] > 0:
+    if case.get("primary") and r["qmax"] > 0:
+        from .base_biaxial_mapa import draw_contact
+        draw_contact(ax, case["flex"]["field"], BLUE)
+    elif len(r["poly"]) >= 3 and r["qmax"] > 0:
         uv = r["poly"]
         ax.fill(-uv[:, 1] * B / 2, uv[:, 0] * L / 2, color=BLUE, zorder=1.1)
     for y0 in (-p.d / 2, p.d / 2 - p.tf):

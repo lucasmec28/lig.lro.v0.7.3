@@ -187,6 +187,9 @@ def test_packaged_catalogue_and_both_axial_signs():
     ).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
     assert not app.error and not app.exception
+    assert any("MITC4" in s.value for s in app.subheader)
+    app.radio(key="bb_model").set_value("legacy").run()
+    app.selectbox(key="bb_path").select("Sem cortante").run()
     assert any("Hassan" in s.value for s in app.subheader)
     assert any("4-69" in s.value for s in app.markdown)
     app.number_input(key="bb_n").set_value(-100.0).run()

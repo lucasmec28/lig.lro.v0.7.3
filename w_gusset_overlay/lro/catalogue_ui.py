@@ -26,7 +26,7 @@ BASE_NOTES = {
     'base_plate_fixed': 'Para reabrir casos antigos com quatro hastes externas. Para novos casos uniaxiais, use o cartão Eixo forte.',
     'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
     'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
-    'base_w_biaxial': 'Quatro hastes externas. N, Mx e My. A placa flexível é opcional. Verificações parciais.',
+    'base_w_biaxial': 'Quatro hastes externas. N, Mx, My, Vx, Vy e Mz. Placa flexível MITC4. Verificação parcial.',
     'base_plate_w_analytical': 'Duas chapas laterais contínuas. Modelo complementar com convenção de momentos própria.',
 }
 EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; as origens estão indicadas no manifesto. '

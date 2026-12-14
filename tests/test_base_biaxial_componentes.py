@@ -318,6 +318,8 @@ def test_actual_form_shear_paths_and_validation(package):
     def bearing_tables():
         return [df.value for df in app.dataframe if "Esmagamento (kN)" in df.value.columns]
 
+    # A segunda distribuição (fileira dianteira) pertence à R03.
+    app.radio(key="bb_model").set_value("legacy").run()
     app.number_input(key="bb_n").set_value(-80.).run()
     app.selectbox(key="bb_path").select("Cortante transmitido pelos chumbadores").run()
     app.number_input(key="bb_vx").set_value(30.).run()
