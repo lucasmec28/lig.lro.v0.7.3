@@ -34,6 +34,35 @@ EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; 
                 'não representam o projeto atual nem sua aprovação. Abra o formulário para ver o projeto real.')
 
 
+# Status do método no escopo local documentado. Não ler a situação de
+# um projeto nem o resultado do exemplo para definir a moldura do catálogo.
+# Apenas rotinas conferidas entram na lista. Novas famílias começam pendentes.
+# Ver docs/VALIDACAO_CATALOGO.md.
+VALIDATED_LOCAL = frozenset({
+    'w_brace_gusset', 'end_plate_pinned', 'end_plate_moment',
+    'base_w_uniaxial', 'base_plate_pinned',
+    'w_splice_conventional', 'welded_w_splice',
+    'double_angle_r016', 'welded_double_angle_r015', 'coped_double_angle_r017',
+    'axial_double_angle_bolted', 'axial_single_angle_bolted',
+    'welded_angle_gusset', 'welded_double_angle_gusset', 'welded_opposed_angle_gusset',
+    'bolted_angle_gusset', 'corner_gusset',
+    'welded_support_single_angle', 'welded_support_double_angle_shear',
+    'beam_direct_seat', 'stiffened_console',
+})
+
+CARD_BORDER_CSS = """
+<style>
+[class*="st-key-lro_validada_"] {border: 2px solid #159457 !important;}
+[class*="st-key-lro_pendente_"] {border: 2px solid #E67A16 !important;}
+</style>
+"""
+
+
+def catalogue_card_key(family_id):
+    status = 'validada' if family_id in VALIDATED_LOCAL else 'pendente'
+    return f'lro_{status}_{family_id}'
+
+
 @lru_cache(maxsize=1)
 def catalogue_assets():
     """Validate the complete packaged asset map once; return no mutable globals."""
@@ -201,11 +230,12 @@ def _filters_and_cards(st, state, show_cards=True, home=False):
     actions[2].caption(str(len(results)) + ' famílias · clique na foto ou em “Abrir ligação” para acessar o formulário abaixo. A lista acima apenas prepara uma escolha.')
     if not show_cards:
         return
+    st.html(CARD_BORDER_CSS)
     for start in range(0, len(results), 3):
         columns = st.columns(3)
         for col, family in zip(columns, results[start:start + 3]):
             asset = assets[family.id]
-            with col.container(border=True):
+            with col.container(border=True, key=catalogue_card_key(family.id)):
                 st.markdown('**' + asset['title'] + '**')
                 st.caption(groups[asset['group']] + ' · exemplo ilustrativo')
                 from .catalogue_image import render_image
