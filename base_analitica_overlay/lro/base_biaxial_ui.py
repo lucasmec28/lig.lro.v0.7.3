@@ -4,6 +4,7 @@ import json
 
 import streamlit as st
 
+from . import base_medidas
 from .base_analitica import ANCHORS as UNC
 from .base_analitica import fmt as f
 from .base_biaxial_desenho import image
@@ -13,6 +14,8 @@ from .base_biaxial_mc import (
     FLEX_METHOD,
     FLEX_LIMITS,
     HARDWARE,
+    LEGENDA_MEDIDAS,
+    MEDIDAS,
     flex_summary,
     flex_rows,
     flex_results,
@@ -24,20 +27,22 @@ from .base_biaxial_mc import (
     STANDARDS,
     direction,
     evaluate,
+    faixa_placa,
     normalize,
     ratio,
     reports,
+    situacao_ancoragem,
     uniaxial_text,
     washer_text,
 )
 from .base_plate import ANCHORS, DETAIL
 
 
-def number(col, key, label, initial):
+def number(col, key, label, initial, hint=None):
     name = "bb_" + key
     if name not in st.session_state:
         st.session_state[name] = float(initial)
-    return col.number_input(label, key=name, format="%.3f")
+    return col.number_input(label, key=name, format="%.3f", help=hint)
 
 
 def use_unc():
@@ -136,7 +141,7 @@ def show_result(case, encoded):
     detailed = st.checkbox(
         "Memória detalhada com equações e hipóteses", key="biaxial_detailed"
     )
-    key = (encoded, detailed)
+    key = ("medidas", encoded, detailed)
     if st.session_state.get("biaxial_report", (None,))[0] != key:
         st.session_state.pop("biaxial_report", None)
     if st.button("Gerar memória da base biaxial", key="biaxial_generate"):
@@ -462,13 +467,18 @@ def render():
             "Momentos plásticos da seção bruta do pilar, obtidos com os módulos plásticos e o aço do perfil."
         )
     st.markdown("**2 · Placa e chumbadores**")
+    # Streamlit atualiza os campos com chave antes de executar o formulário.
+    # As referências ficam disponíveis mesmo se a geometria impedir a análise.
+    dados = {k: st.session_state.get("bb_" + k, v) for k, v in DATA.items()}
+    medidas = base_medidas.a03(dados, p, DETAIL[dados["db"]])
+    dicas = base_medidas.ajudas(medidas)
     a, b, c = st.columns(3)
-    number(a, "l", "Placa L · direção y (mm)", 450)
-    number(b, "b", "Placa B · direção x (mm)", 320)
-    number(c, "tp", "Espessura da placa (mm)", 25)
-    number(a, "ey", "Centro da haste à borda em y (mm)", 40)
-    number(b, "ex", "Centro da haste à borda em x (mm)", 40)
-    label = c.selectbox("Bitola da haste", list(ANCHORS), key="bb_db")
+    number(a, "l", "Placa L · direção y (mm)", 450, dicas["l"])
+    number(b, "b", "Placa B · direção x (mm)", 320, dicas["b"])
+    number(c, "tp", "Espessura da placa (mm)", 25, dicas["tp"] + " " + faixa_placa(dados["steel"]))
+    number(a, "ey", "Centro da haste à borda em y (mm)", 40, dicas["ey"])
+    number(b, "ex", "Centro da haste à borda em x (mm)", 40, dicas["ex"])
+    label = c.selectbox("Bitola da haste", list(ANCHORS), key="bb_db", help=dicas["db"])
     det = DETAIL[label]
     st.caption(
         f"{p.name} · d = {f(p.d)} mm · bf = {f(p.bf)} mm. "
@@ -510,9 +520,14 @@ def render():
         )
     with st.expander("Chumbadores, apoio e transferência do corte", expanded=True):
         a, b, c = st.columns(3)
-        number(a, "fc", "Concreto f′c (MPa)", 30)
-        number(b, "grout", "Resistência do graute (MPa)", 60)
+        fc = number(a, "fc", "Concreto f′c (MPa)", 30, dicas["fc"])
+        graute = number(b, "grout", "Resistência do graute (MPa)", 60, dicas["grout"])
         number(c, "ratio", "A2/A1 efetiva para apoio", 1)
+        referencia = dicas["grout"] + " Para essa comparação, confirme a equivalência entre f′c e fck."
+        if fc > 0 and graute < 2 * fc:
+            st.warning("Graute abaixo da referência. " + referencia)
+        else:
+            st.caption(referencia)
         st.caption(
             "O cálculo limita A2/A1 a 4 e à ampliação centrada que cabe no bloco. "
             "O croqui representa o contato sobre a área bruta do retângulo."
@@ -554,11 +569,12 @@ def render():
         for col, key, face in zip(
             cols, ("xm", "ym", "xp", "yp"), ("−x", "−y", "+x", "+y")
         ):
-            number(col, "m_" + key, "Borda " + face + " (mm)", 150.0)
+            number(col, "m_" + key, "Borda " + face + " (mm)", 150.0, dicas["m_" + key])
         a, b, c = st.columns(3)
-        number(a, "h_bloco", "Altura do bloco (mm)", 700)
-        number(b, "hef", "Embutimento efetivo hef (mm)", 400)
-        number(c, "h_grout", "Espessura do graute (mm)", 40)
+        number(a, "h_bloco", "Altura do bloco (mm)", 700, dicas["h_bloco"])
+        number(b, "hef", "Embutimento efetivo hef (mm)", 400, dicas["hef"])
+        number(c, "h_grout", "Espessura do graute (mm)", 40, dicas["h_grout"])
+        st.caption(dicas["h_grout"])
     with st.expander("Solda entre pilar e placa"):
         st.checkbox("Verificar os quatro filetes retos", key="bb_weld")
         st.caption(
@@ -566,8 +582,8 @@ def render():
             "O comprimento de alma usa a parte reta do perfil. Informe o desconto adicional em cada ponta."
         )
         a, b = st.columns(2)
-        number(a, "leg_f", "Perna do filete de mesa (mm)", 6)
-        number(b, "leg_w", "Perna do filete de alma (mm)", 5)
+        number(a, "leg_f", "Perna do filete de mesa (mm)", 6, dicas["leg_f"])
+        number(b, "leg_w", "Perna do filete de alma (mm)", 5, dicas["leg_w"])
         number(a, "loss_f", "Desconto em cada ponta · mesa (mm)", 0)
         number(b, "loss_w", "Desconto em cada ponta · alma (mm)", 0)
     state = {
@@ -575,6 +591,12 @@ def render():
         for k, v in DATA.items()
     }
     st.session_state.biaxial_project_inputs = state
+    with st.expander("Medidas, graute e armaduras · NBR 8800 e limites do detalhe"):
+        st.caption(LEGENDA_MEDIDAS)
+        st.table([dict(zip(MEDIDAS, linha)) for linha in base_medidas.linhas(medidas)])
+        st.markdown("**Recomendações para o concreto e limites da verificação**")
+        for nota in base_medidas.notas(medidas):
+            st.write(nota)
     try:
         data = normalize({k: state["bb_" + k] for k in DATA})
         case = solve(data)
@@ -582,6 +604,7 @@ def render():
         st.session_state.pop("biaxial_report", None)
         st.error(str(exc))
         return
+    st.caption(situacao_ancoragem(case))
     encoded = json.dumps(
         {"type": "base_w_biaxial", "version": 1, "inputs": data},
         ensure_ascii=False,

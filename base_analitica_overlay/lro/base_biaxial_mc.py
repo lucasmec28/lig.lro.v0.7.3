@@ -2,6 +2,7 @@
 
 from math import isfinite, pi
 
+from . import base_medidas
 from .base_analitica import fmt as f
 from .base_analitica_mc import pdf, word
 from .base_biaxial import Base, calculate
@@ -44,6 +45,12 @@ STANDARDS = (
     "AISC Design Guide 1, 3ª ed., §§4.3.2, 4.3.3, 4.3.6 a 4.3.8 e 4.3.11. Hassan et al. (2021), "
     "Engineering Structures 237, 112165, DOI 10.1016/j.engstruct.2021.112165. "
     "ACI 318-19, cap. 17. ABNT NBR 8800:2024, corrigida em 2025, 6.2, 6.3, 6.5 e Tabela 18 como referência de detalhe."
+)
+MEDIDAS = ("Medida", "Adotado", "Mín.", "Máx.", "Ref. / tabela")
+LEGENDA_MEDIDAS = (
+    "Dimensões em mm, salvo indicação em contrário. Resistências em MPa. "
+    "A Tabela 18 da ABNT NBR 8800:2024, corrigida em 2025, orienta o detalhamento. "
+    "A flexão biaxial exige verificação por método alternativo."
 )
 DATA = {
     "project": "Base W · combinação 1",
@@ -138,17 +145,19 @@ def ratio(v):
     return f(v, 3)
 
 
+def faixa_placa(aco):
+    material = PLATES[aco]
+    minimo = "t > 0" if material.plate_min <= 0 else f"t ≥ {f(material.plate_min, 1)} mm"
+    return f"O cadastro do aço {aco} admite {minimo} e t ≤ {f(material.plate_max, 1)} mm."
+
+
 def fillets(p, d):
     rows = []
     for name, z, t, length in (
         ("Mesa", d["leg_f"], p.tf, p.bf - 2 * d["loss_f"]),
         ("Alma", d["leg_w"], p.tw, min(p.clear, p.d - 2 * p.tf) - 2 * d["loss_w"]),
     ):
-        smaller = min(t, d["tp"])
-        minimum = (
-            3 if smaller <= 6.3 else 5 if smaller <= 12.5 else 6 if smaller <= 19 else 8
-        )
-        maximum = t if t < 6.3 else t - 1.5
+        minimum, maximum = base_medidas.limites_filete(d["tp"], t)
         rows.append(
             {
                 "part": name,
@@ -172,7 +181,7 @@ def evaluate(values):
         ANCHORS[d["db"]],
     )
     if not steel.plate_min <= d["tp"] <= steel.plate_max:
-        raise ValueError("Espessura fora do intervalo do aço selecionado.")
+        raise ValueError("Espessura fora do intervalo. " + faixa_placa(d["steel"]))
     if d["at"] <= 0 or d["at"] > pi * db**2 / 4 or d["le"] <= 0:
         raise ValueError(
             "Confira a área resistente da rosca e o comprimento deformável."
@@ -513,6 +522,53 @@ def _pairs(rows):
     return _table("Parâmetro|Valor adotado", rows, [0.34, 0.66])
 
 
+def situacao_ancoragem(c):
+    """Limites do resultado local para a combinação e as hipóteses da R03."""
+    pendentes, sem_demanda = [], []
+    for i, pat in enumerate(c["patterns"], 1):
+        con = pat["concrete"]
+        if not con or con["pending"]:
+            pendentes.append(str(i))
+        elif not con["checks"]:
+            sem_demanda.append(str(i))
+    if pendentes:
+        casos = "no caso " if len(pendentes) == 1 else "nos casos "
+        return (
+            "Verificação da ancoragem no concreto pendente "
+            + casos
+            + ", ".join(pendentes)
+            + ". Consulte os pontos para revisão. Os índices disponíveis cobrem somente os modos calculados."
+        )
+    if len(sem_demanda) == len(c["patterns"]):
+        return (
+            "Sem solicitação de tração ou corte nos modos locais de ruptura do concreto pelos "
+            "chumbadores nesta combinação. Confira também as combinações que mobilizam a ancoragem."
+        )
+    return (
+        "Os índices de ancoragem abrangem os modos locais solicitados nesta combinação. "
+        "Na tração, a projeção dos cones considera as bordas livres do concreto e a "
+        "sobreposição entre chumbadores tracionados. Confira os índices de cada hipótese."
+    )
+
+
+def _medidas_pages(c):
+    v = base_medidas.a03(c["inputs"], c["profile"], c["detail"])
+    medidas = [
+        ("title", "Medidas adotadas e referências de projeto"),
+        ("p", LEGENDA_MEDIDAS),
+        _table("|".join(MEDIDAS), base_medidas.linhas(v), [0.29, 0.15, 0.13, 0.13, 0.30]),
+        ("p", faixa_placa(c["inputs"]["steel"])),
+    ]
+    concreto = [
+        ("title", "Concreto, graute e armaduras do fuste"),
+        ("h", "Recomendações de projeto e limites da verificação"),
+        *(("p", nota) for nota in base_medidas.notas(v)),
+        ("h", "Ancoragem nesta combinação"),
+        ("p", situacao_ancoragem(c)),
+    ]
+    return [medidas, concreto]
+
+
 def _values(values, digits=2):
     return " / ".join(f(v, digits) for v in values)
 
@@ -632,7 +688,7 @@ def _summary(c, short):
         page.append(("h", "Pontos para revisão"))
         page.extend(("p", w) for w in c["issues"] + c["warnings"])
     page.append(("p", STANDARDS))
-    return pages
+    return pages + _medidas_pages(c)
 
 
 def _plate(c):
