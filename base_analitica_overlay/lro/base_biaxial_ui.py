@@ -409,6 +409,13 @@ def show_result(case, encoded):
 
 def render():
     st.title("Base W sem enrijecedores · flexão biaxial")
+    metodo = st.radio(
+        "Método de análise", ["Por componentes · R03", "Modelo 3D · W 250 × 44,8 · R11"],
+        horizontal=True, key="bb_metodo",
+    )
+    if metodo.endswith("R11"):
+        from w250.interface import render as render_3d
+        return render_3d()
     st.info(
         "Recalcule os projetos anteriores à R02 que usaram a interação biaxial do DG1. "
         "A revisão corrige a resistência em situações nas quais a placa atinge o limite de flexão antes de os chumbadores entrarem em tração."

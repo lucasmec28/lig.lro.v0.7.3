@@ -21,7 +21,8 @@ ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab
 
 # Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
-    'lro/base_medidas.py': 'df6890bf483532fa208f73e214307a65cccdb3654f874ef0089f2c0f112735e3',
+    'lro/base_medidas.py': '80906a5276493f841e372d0b41a0122bf8d56a912e5914809aa2d7f39508cb5b',
+    'lro/base_w250_mc.py': 'bfa01c77a72caa9bef5c4d8a940e44577aa6c592c9ba679b87ebf9950ada22d1',
     'lro/base_analitica.py': '7f7c0ba8abe5292cf4cd45277c04d6fe21d71640aa2e0e731da3c92bfa2379fd',
     'lro/base_analitica_componentes.py': '2af724084e33dffd950d31aecff3d876ba193d3602d19309ea880581fcbf20cc',
     'lro/base_analitica_desenho.py': '336eb0e163d373621fad0c31574035c818ed81881e8a1e04f0f47eadace2b79d',
@@ -34,7 +35,7 @@ BIAXIAL_FILES = {
     'lro/base_biaxial_hastes.py': 'ef4ac3a47c7a39fa418d13efbbad8dfb2f5fa8c9b872751edd7ed106ebe1e8b7',
     'lro/base_biaxial_mc.py': '98eb88fc742a3b85de3b28f056de42bcbb2c2c654c1f0e93874bedb159b885e6',
     'lro/base_biaxial_placa.py': '1e62a7de98f2c5016bd7c9aac42226f92d8817f0487100a9d8be474f61f1308d',
-    'lro/base_biaxial_ui.py': 'ca140e061546717f1701e4370eea204e7f87d6b7f1462f8fa39f5f82c8555ef4',
+    'lro/base_biaxial_ui.py': 'b96e2fff5c6c7df53ac980d70d95fd133f729738aa9ea2d6041d3b2346594802',
     'lro/base_uniaxial.py': '770626896df1778219080b51f492cb45c79dba0eb2387404fcb6f814ea1be5ec',
     'lro/base_uniaxial_desenho.py': '243e25300a3cfb95deaf6ba8fd0e6a9bf9793f3068ec2286f0f33b25c78a1424',
     'lro/base_uniaxial_mc.py': 'be54688d4c03a4d21f4bd30618d3f4ea30fbdbc8f4d4b07364dfd1b8b3986014',
@@ -188,6 +189,8 @@ def main():
                 st.error('Uma versão anterior está carregada. Reinicie o app no Streamlit '
                          'para abrir todos os modulos desta revisao juntos.')
                 st.stop()
+    if str(archive_path.parent) not in sys.path:
+        sys.path.append(str(archive_path.parent))
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     import lro

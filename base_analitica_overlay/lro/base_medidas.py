@@ -77,7 +77,26 @@ def a03(d, p, det):
         bx=_soma(d.get("b"), d.get("m_xm"), d.get("m_xp")),
         by=_soma(d.get("l"), d.get("m_ym"), d.get("m_yp")),
         df=det.get("df"), lado=det.get("washer_side"), ta=det.get("washer_t"),
-        diametro=_DB.get(db),
+        diametro=_DB.get(db), fc_aci=d.get("fc"), estudo=False,
+    )
+
+
+def a11(obj, anc):
+    """Adaptador dos ensaios W 250 × 44,8 do estudo, inclusive fuste deslocado."""
+    r, p = obj["resumo"], anc["painel"]
+    bitola = {"D32": "1 1/4″", "D38": "1 1/2″", "D44": "1 3/4″"}[r["tipo"]]
+    b, l = (410, 550) if r["tipo"] == "D44" else (340, 470)
+    x, y = abs(obj["hastes"][0]["x_mm"]), abs(obj["hastes"][0]["y_mm"])
+    mx, my = (p["bx"] - b) / 2, (p["by"] - l) / 2
+    return dict(
+        db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
+        b=b, l=l, ex=b / 2 - x, ey=l / 2 - y, tp=r["t"],
+        d=266, bf=148, tf=13, tw=7.6, weld=True, leg_f=r["d"], leg_w=6,
+        df=r["furo"], lado=r["arruela"], ta=r["ta"],
+        bx=p["bx"], by=p["by"], h_bloco=p["h"], hef=r["hef"],
+        m_xm=mx+p["ex"], m_xp=mx-p["ex"], m_ym=my+p["ey"], m_yp=my-p["ey"],
+        fc=p["fck"], fc_aci=p["fc_aci"], grout=anc["graute_MPa"],
+        h_grout=r["graute"], estudo=True,
     )
 
 
@@ -144,7 +163,7 @@ def linhas(v):
     item("Furo da placa · Ø", v.get("df"), ref=t.furo if t else None)
     item("Arruela · lado × t", _par(v.get("lado"), v.get("ta"), " × "),
          ref=_par(t.lado, t.esp, " × ") if t else None)
-    item("Furo da arruela · Ø", furo,
+    item("Furo da arruela · Ø", None if v.get("estudo") else furo,
          ref=f"{_f(furo)} · db + 1,5" if furo else None)
     item("Haste · h₁ / h₂", ref=_par(t.h1, t.h2) if t else None)
     item("Rosca · r₁ / r₂", ref=_par(t.r1, t.r2) if t else None)
@@ -207,7 +226,9 @@ def ajudas(v):
 def notas(v):
     """Recomendações que acompanham o quadro na tela e na memória de cálculo."""
     t = _T18.get(v.get("db"))
-    aco = ("Confirmar aço A36 ou equivalente." if (v.get("fy_rod"), v.get("fu_rod")) == (250, 400)
+    estudo = v.get("estudo")
+    aco = ("As hastes ASTM F1554 Gr. 55 estão fora dessa solução." if estudo else
+           "Confirmar aço A36 ou equivalente." if (v.get("fy_rod"), v.get("fu_rod")) == (250, 400)
            else "As resistências da haste diferem das do A36 de referência.")
     dominio = (
         "ABNT NBR 8800:2024 com Errata 1 de 2025. A Tabela 18 orienta o detalhe tipo 1. "
@@ -229,7 +250,8 @@ def notas(v):
         + aviso
     )
     concreto = (
-        "Adotou-se o valor numérico de f′c para estimar fck. Confirmar a equivalência. "
+        (f"O ACI usa f′c = {_f(v.get('fc_aci'))} MPa. " if estudo else
+         "Adotou-se o valor numérico de f′c para estimar fck. Confirmar a equivalência. ")
         + ajudas(v)["grout"] +
         " O mínimo de fck da tabela trata do esmagamento junto à porca. Conferir pressões locais e assentamento."
     )

@@ -100,5 +100,23 @@ class MedidasW(unittest.TestCase):
             self.assertIn("fora da Tabela 18", " ".join(medidas.notas(v)))
             self.assertTrue(medidas.ajudas(v)["grout"])
 
+    def test_estudo_gr55_com_excentricidade_do_fuste(self):
+        r = dict(tipo="D38", diametro=38.1, t=32, d=10, furo=50, arruela=75,
+                 ta=12.5, hef=400, graute=60)
+        obj = dict(resumo=r, hastes=[dict(x_mm=120, y_mm=-185)])
+        p = dict(bx=700, by=800, ex=60, ey=-50, h=900, fck=25, fc_aci=32)
+        v = medidas.a11(obj, dict(painel=p, graute_MPa=50))
+        q = quadro(v)
+        self.assertEqual(q["Borda x / y · a₁"][0], "50 / 50")
+        self.assertEqual(q["Eixo à face x · a₃"][0], "170")
+        self.assertEqual(q["Bloco · Nb em y"][:2], ("800", "1300"))
+        self.assertEqual(q["Bloco · Bb em x"][:2], ("700", "640"))
+        self.assertEqual(q["Graute (MPa)"][:2], ("50", "50"))
+        self.assertEqual(q["Arruela · lado × t"][3], "90 × 9,5")
+        self.assertEqual(q["Embutimento hef"][0], "400")
+        self.assertEqual(q["Haste · h₁ / h₂"][0], "—")
+        self.assertIn("Gr. 55", " ".join(medidas.notas(v)))
+
+
 if __name__ == "__main__":
     unittest.main()
