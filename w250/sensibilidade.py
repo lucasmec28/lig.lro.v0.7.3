@@ -38,7 +38,10 @@ def parametros(obj,p):
 
 def salvo(obj,p):
     n=obj['resumo']['id']
-    if n in disponiveis() and p['h']==900 and p['fck']==25:
+    if obj["resumo"].get("caminho") and p["h"]==900 and p["fck"]==25 and n=="Bt44_5":
+        from .dados import acervo29
+        return acervo29(obj["resumo"]["caminho"], "apoio")
+    if not obj["resumo"].get("caminho") and n in disponiveis() and p['h']==900 and p['fck']==25:
         return _ler(n,'apoio.json')
     return None
 
@@ -70,7 +73,7 @@ def verificar_campo(obj,plano,k):
     igual(area[P>1.e-4].sum(),a['area_ativa_mm2'])
     if P.sum()>.01:igual(P@xy/P.sum(),a['centro_mm'])
     h=obj['hastes']
-    xyz=np.array([[q['x_mm'],q['y_mm'],0] for q in h])
+    xyz=np.array([[q['x_mm'],q['y_mm'],r.get('z_corte_mm',0.)] for q in h])
     f=np.array([[q['Vx_kN'],q['Vy_kN'],q['T_kN']] for q in h])
     df=1000*(f.sum(0)-[r['Vx'],r['Vy'],P.sum()/1000-r['N']])
     dm=1000*np.cross(xyz,f).sum(0)-[P@xy[:,1],-P@xy[:,0],0]+1.e6*np.array([r['Mx'],r['My'],0.])
@@ -103,7 +106,11 @@ def _avisar_soldas(nominal, grupos):
                              status=status, orientacao=texto)
 
 
-def integrar(rigido,pacote,p):
+def integrar(rigido,pacote,p,detalhe=None):
+    indices = dict(INDICES)
+    if detalhe is not None:
+        from .modelo.detalhe29 import aplicar
+        indices.update(Utransf="transferência do corte", Uarruela="arruelas")
     plano=parametros(rigido,p)
     if pacote['plano'] != plano or len(pacote['solucoes'])!=len(FATORES):
         raise ValueError('O apoio mudou ou a série está incompleta. Recalcule a sensibilidade.')
@@ -126,8 +133,13 @@ def integrar(rigido,pacote,p):
                 raise ValueError('Ações, geometria ou malha incompatíveis entre soluções.')
             verificacao=verificar_campo(obj,plano,k)
             grupos_filetes.update(s['grupos_rever'])
-            if fator==1:
-                nominal=dict(obj,resumo=dict(r,id=rigido['resumo']['id']))
+        locais = {}
+        if detalhe is not None:
+            obj=aplicar(obj,fck=p["fck"],**detalhe)
+            r=obj["resumo"]
+            locais={k:obj["r29"][k] for k in ("Utransf","Uarruela")}
+        if fator==1:
+            nominal=dict(obj,resumo=dict(r,id=rigido['resumo']['id']))
         anc=avaliar(obj,**p)
         z=anc['painel']
         apoio=anc['apoio']
@@ -136,16 +148,18 @@ def integrar(rigido,pacote,p):
             # Preservar os quatro esforços individuais e os outros modos da mesma solução.
             # O concreto será reavaliado para a geometria atual caso se simule a armadura.
             cenarios_armadura.append(dict(fator=fator, k=k, modelo={
-                chave:obj[chave] for chave in ('resumo','hastes','apoio')}))
+                chave:obj[chave] for chave in ('resumo','hastes','apoio','r29') if chave in obj}))
         pico=obj['apoio'].get('pico_MPa')
         mb=max(r[t] for t in ('W_Usigma_local_ref','W_Utau_local_ref','faixa_Usigma_local_ref','faixa_Utau_local_ref'))
-        linhas.append(dict(fator=fator,k=k,C=r['C'],Tmax=r['Tmax'],media=apoio['media_MPa'],pico=pico,
+        if detalhe is not None:
+            mb=obj["r29"]["Umetal"]
+        linhas.append(dict(**locais,fator=fator,k=k,C=r['C'],Tmax=r['Tmax'],media=apoio['media_MPa'],pico=pico,
             Upico=None if pico is None else pico/apoio['limite_MPa'],Uq=s['Uq'],Uloc=s['Uloc'],UPT=s['UPT'],
             VM=r['VM'],Uel=r['Uel'],Umetal=mb,Uanc=z['U'],U_ref=tr['U_ref'],U_bruto=tr['U_bruto'],
             U_min=tr['U_min'],incertas=tr['incertas'],muda_grupo=tr['muda'],**verificacao))
     linhas[1:]=sorted(linhas[1:],key=lambda z:z['fator'])
     mudancas=[]; excessos=[]; alertas=[]; divergencias=[]; envoltoria={}
-    for indice,rotulo in INDICES.items():
+    for indice,rotulo in indices.items():
         if linhas[0][indice] is None:continue
         minimo=min(linhas[1:],key=lambda x:x[indice])
         maximo=max(linhas[1:],key=lambda x:x[indice])

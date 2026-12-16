@@ -21,8 +21,8 @@ ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab
 
 # Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
-    'lro/base_medidas.py': 'e8f451a58f0e69112b4421b01a02a006ffd7e8e5af3d4263c9759eb05242fac2',
-    'lro/base_w250_mc.py': 'd66cb8212088e9e73b47f30a0baaf05818fe274f40a47bbd4847a89b761e4711',
+    'lro/base_medidas.py': '372c2160086650aaf89374538d9ad99fecd20edadf2cee160b3571db9605745e',
+    'lro/base_w250_mc.py': '2546f401521348ebef351b211fc13953775e048032066be73bd3e3221c24de15',
     'lro/base_analitica.py': '7f7c0ba8abe5292cf4cd45277c04d6fe21d71640aa2e0e731da3c92bfa2379fd',
     'lro/base_analitica_componentes.py': '2af724084e33dffd950d31aecff3d876ba193d3602d19309ea880581fcbf20cc',
     'lro/base_analitica_desenho.py': '336eb0e163d373621fad0c31574035c818ed81881e8a1e04f0f47eadace2b79d',
@@ -35,7 +35,7 @@ BIAXIAL_FILES = {
     'lro/base_biaxial_hastes.py': 'ef4ac3a47c7a39fa418d13efbbad8dfb2f5fa8c9b872751edd7ed106ebe1e8b7',
     'lro/base_biaxial_mc.py': '98eb88fc742a3b85de3b28f056de42bcbb2c2c654c1f0e93874bedb159b885e6',
     'lro/base_biaxial_placa.py': '1e62a7de98f2c5016bd7c9aac42226f92d8817f0487100a9d8be474f61f1308d',
-    'lro/base_biaxial_ui.py': '2c9b5aac63c4185fccca21157c5f3238f18defde8b868d388b5bfb0f5a0e66d0',
+    'lro/base_biaxial_ui.py': '007a2cad42f997f0993c5a4951468fdfc6b0ca7bb555f84bc9aade5f1ba77979',
     'lro/base_uniaxial.py': '770626896df1778219080b51f492cb45c79dba0eb2387404fcb6f814ea1be5ec',
     'lro/base_uniaxial_desenho.py': '243e25300a3cfb95deaf6ba8fd0e6a9bf9793f3068ec2286f0f33b25c78a1424',
     'lro/base_uniaxial_mc.py': 'be54688d4c03a4d21f4bd30618d3f4ea30fbdbc8f4d4b07364dfd1b8b3986014',

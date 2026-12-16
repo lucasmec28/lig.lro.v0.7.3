@@ -32,6 +32,8 @@ def entrada(obj):
     extra = {}
     if r.get("solda","filetes") != "filetes" or r.get("alma",6) != 6:
         extra = dict(solda=r["solda"], alma=r["alma"])
+    if r.get("caminho"):
+        extra["caminho"]=r["caminho"]
     return dict(**extra, acoes=acoes, i={"H": 8, "I": 9, "J": 10, "M": 13}[r["malha"]],
                 **{k: r[k] for k in ("t", "d", "tipo", "hef", "escala", "curta")})
 
@@ -42,6 +44,8 @@ def assinatura(obj):
     # Os mapas históricos correspondem exclusivamente aos filetes com alma de 6 mm.
     modo, alma = r.get("solda", "filetes"), r.get("alma", 6)
     prefixo = ["R20-1"] if (modo, alma) == ("filetes", 6) else ["R25-1", modo, alma]
+    if r.get("caminho"):
+        prefixo=["R29",r["caminho"],r["z_corte_mm"]]+prefixo
     if r.get('k_N_mm3') is not None:
         prefixo=['R27-K', r['k_N_mm3']]+prefixo
     return prefixo + [r["tipo"], r["malha"], bool(r["ct"]), bool(r["curta"])] + [

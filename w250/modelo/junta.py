@@ -71,6 +71,13 @@ def resolver(q,escala=1.,inicio=None,log=False,k=None):
     n=q.nn;base=3*np.arange(n)+2
     T=simetria(q) if q.caso!='B' else sp.eye(len(q.f),format='csr')
     if hasattr(q,'espelho'): T=meia(q,q.espelho)
+    if hasattr(q, "caminho"):
+        from caminho29 import vinculos, conferir
+        fixos=vinculos(q)
+        # Pinos de referência sem participação no equilíbrio horizontal.
+        livres=np.ones(T.shape[1],bool)
+        livres[T[fixos].indices]=False
+        T=T[:,livres]
     K=(T.T@(q.K@T)).tocsr();D=(q.D@T).tocsr();C=(q.C[n:]@T).tocsr()
     F=T.T@q.f;kk=q.ks[n:]
     area=q.areas;g=escala*G/q.aw
@@ -138,6 +145,8 @@ def resolver(q,escala=1.,inicio=None,log=False,k=None):
     P=np.maximum(P,0.)
     U=d[:q.load.size].reshape(-1,3)
     R=U[-4:]*[q.g.kv,q.g.kv,q.g.ka]
+    if hasattr(q, "caminho"):
+        conferir(q,R,P,res,fixos)
     assert np.min(R[:,2])>-1.e-3 and np.min(fcon)>=0
     if k is None:
         assert min(uz)>-1.e-10 and np.max(abs(P*uz))<1e-6

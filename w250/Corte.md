@@ -1,8 +1,10 @@
-# R11 • Resistência local do concreto ao corte
+# Resistência local do concreto ao corte
 
 ## Objeto e domínio
 
 O módulo `modelo/corte.py` compara o esforço cortante aplicado pelas hastes ao concreto com dois mecanismos de ruptura local. O primeiro é o destacamento de uma cunha na face lateral (*concrete breakout in shear*). O segundo é o destacamento por alavanca da cabeça embutida (*pryout*). A ruptura lateral provocada por **tração** de uma haste profunda perto da borda pertence ao módulo de tração.
+
+O modo original da R11 conserva as verificações por subconjuntos. O modo `vetor=True` acrescenta uma verificação da resultante para as hipóteses de repartição da R29. Em ambas, a eventual solda une a arruela à placa. A haste continua sem solda direta à placa e a resistência do concreto não recebe acréscimo por essa união.
 
 Consideram-se quatro hastes iguais pré-instaladas com porca de ancoragem, sem solda à chapa, em dois pares ortogonais alinhados a um fuste retangular. A concretagem envolve as hastes. A porca deve desenvolver a ação de cabeça. Valem ações estáticas majoradas, concreto de peso normal, fissurado, sem crédito de armadura, sem transferência por atrito ou chave. Não há força sismicamente amplificada. Hastes coladas, instaladas após a cura, encaixadas em bainha ou junto de juntas e aberturas requerem outra avaliação. A análise termina na ancoragem local.
 
@@ -42,9 +44,19 @@ A seção 17.7.3 fornece a resistência de cálculo 0,70 kcp Ncp. O fator kcp va
 
 Adotou-se como demanda de cada subconjunto a soma dos módulos √(Vx² + Vy²) das forças individuais. Esses módulos também ponderam o centro de forças equivalente usado para os fatores de excentricidade do cone. A soma evita cancelar forças opostas e iguala o módulo da resultante quando os vetores são paralelos no mesmo sentido. A verificação inclui cada haste e cada subconjunto conectado por sobreposição das projeções quadradas de lado 3hef. O uso de todos os subconjuntos e dos módulos é uma envoltória de engenharia da R11. Evita contar como disponível uma haste pouco solicitada. Não corresponde a uma expressão específica de interação biaxial do ACI.
 
+### R29 • Resultante e excentricidade das fileiras
+
+Em corte oblíquo, a soma dos módulos pode aumentar a demanda e, ao mesmo tempo, reduzir a excentricidade. Por isso, para cada grupo físico conectado de hastes que transmitem corte, a R29 compara o resultado anterior com uma segunda verificação. Esta adota V = √[(ΣVx)² + (ΣVy)²] e a interseção das linhas de ação das componentes. Com as coordenadas medidas em relação ao centro do fuste, xR = Σ(xᵢ Vyᵢ)/ΣVy e yR = Σ(yᵢ Vxᵢ)/ΣVx. Essas coordenadas preservam o momento do grupo em planta. Se uma componente é nula, a coordenada livre recebe o valor do centroide geométrico do grupo. O modo vetorial recusa reações de sentidos opostos no mesmo eixo.
+
+Os afastamentos absolutos de xR e yR em relação a esse centroide entram nos fatores de excentricidade do cone. A geometria projetada e a resistência básica são as mesmas da triagem anterior. A distribuição por duas fileiras com três hastes ativas também confere cada fileira conectada para sua respectiva componente. As demais combinações de hastes, inclusive pares diagonais dentro de grupos maiores, permanecem como controles pela soma dos módulos. A envoltória dos controles é uma escolha do modelo. Ela pode mudar abruptamente ao entrar uma haste com corte muito pequeno.
+
+No JSON, `metodo` identifica `modulos` ou `vetorial`. Neste último, `caso` identifica `grupo`, `fileira_X` ou `fileira_Y`. O índice de *pryout* é o máximo dos controles. A checagem das bordas permanece separada por componente e por face, conforme o comentário R17.7.2.1 para ações junto ao canto. A interação tração–corte é tratada em `modelo/ancoragem.py`.
+
+Para conferir o exemplo da [base biaxial analítica](../docs/BASE_BIAXIAL_ANCORAGEM.md), considere eixos em x = ±120 mm e y = ±185 mm, fuste centrado de 620 × 750 mm, hef = 400 mm, f′c = 30 MPa e componentes de 30 e −40 kN nas respectivas fileiras dianteiras. No trio ativo, V = 50 kN, centroide (40, −61,667) mm, resultante em (0, 0) mm, área de 376.200 mm² e ψec = 0,623668. A resistência de cálculo ao *pryout* é 178,392 kN. O índice sobe de 0,26741 na envoltória anterior para 0,28028. Os valores tratam somente desse mecanismo. Reproduza com `python -m pytest -q tests/test_w250_corte.py tests/test_w250_pryout29.py` na raiz do aplicativo.
+
 ## Conferências independentes
 
-Execute `python -m unittest -v test_corte.py` na pasta modelo. Os testes cobrem rotação e espelhamento, sinais, grupos excêntricos, seção estreita, limites geométricos, espessura, profundidade e exemplos de referência. A conferência adicional do guia AISC está em `benchmark_ancoragem.py`. Não houve execução dos programas comerciais.
+Os testes cobrem rotação e espelhamento, sinais, grupos excêntricos, seção estreita, limites geométricos, espessura, profundidade e exemplos de referência. Não houve execução dos programas comerciais.
 
 | Controle | Publicação | Recálculo e alcance |
 |---|---|---|

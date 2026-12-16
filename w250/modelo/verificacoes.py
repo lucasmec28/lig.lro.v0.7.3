@@ -23,6 +23,9 @@ def hastes(q,r,fck=25.):
         contato=min(1.2*lf,2.4*d)*q.t*400/1.35
         h.update(Ab_mm2=Ab,FtRd_kN=ft/1e3,FvRd_kN=fv/1e3,interacao=(z/ft)**2+(V/fv)**2,
                 FcRd_kN=contato/1e3,Ufuro=V/contato,folga_radial_placa=par.rad-d/2)
+        if getattr(q, "caminho", None) == "soldada":
+            # O corte vai à arruela. O pós-processador verifica seu próprio furo.
+            h.update(Ufuro=None,FcRd_kN=None,contato_em="arruela")
         linhas.append(h)
     return linhas
 def cortessolda(q,r):
@@ -67,6 +70,8 @@ def avaliar(q,r,escala=1.,fck=25.):
       n_acima=sum(a['acima_ref'] for a in c),
       n_pts=len(q.areas),n_est=len(x),DG10=r8,errF=float(r['errF']),errM=float(r['errM']),
       residuo=float(r['res']),iteracoes=int(r['it']),automatico=False)
+    if hasattr(q, "caminho"):
+        info.update(caminho=q.caminho,z_corte_mm=q.z_corte_mm,controle_corte=q.controle29)
     # Reavaliar a lei e verificar o caminho das ações em TODOS os resultados.
     jump=r['U'][q.up]-r['U'][q.lo]
     Gk=escala*G/q.aw

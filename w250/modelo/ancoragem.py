@@ -36,7 +36,10 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     margem=min((bx-X)/2-abs(ex),(by-Y)/2-abs(ey))
     if margem<0:raise ValueError('A projeção da placa deve ficar dentro do fuste.')
     dados=(hastes,bx,by,hef,fc_aci,db,r['area_apoio'],h,ex,ey)
-    n=tracao.avaliar(*dados);v=corte.avaliar(*dados)
+    if "r29" in obj and obj["r29"]["fck"] != fck:
+        raise ValueError("O fck mudou. Atualize o detalhe das hastes antes de recalcular a ancoragem.")
+    n=tracao.avaliar(*dados)
+    v=corte.avaliar(*dados, vetor="r29" in obj)
     # Limites inferiores de referência sem comprovação da classe de ductilidade.
     # 17.6.1 e 17.7.1, Tabela 17.5.3(a). Área de raiz para corte (conservadora).
     fu=min(517.,1.9*379.,125*6.894757293)
@@ -49,7 +52,7 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     if graute<2*fck:pendencias.append('Graute com resistência característica inferior ao dobro do fck.')
     if margem<r['graute']:pendencias.append('Projeção a 45° do graute ultrapassa o fuste.')
     if contato['estado'] not in ('sem_contato','indicativo'):pendencias.append(contato['mensagem'])
-    if max(abs(r['Vx']),abs(r['Vy']))>1.e-6:pendencias.append('O corte pressupõe quatro hastes em contato imediato. Com folga real, a transferência precisa de comprovação própria.')
+    if "r29" not in obj and max(abs(r['Vx']),abs(r['Vy']))>1.e-6:pendencias.append('O corte pressupõe quatro hastes em contato imediato. Com folga real, a transferência precisa de comprovação própria.')
     grupos=n['detalhes']['grupos']
     g=max(grupos,key=lambda x:x['U'],default=None)
     T=sum(max(0.,x['T_kN']) for x in hastes)

@@ -179,7 +179,7 @@ def campo_campanha(obj,mef):
 def imagens(obj,anc):
     # Cache limitado ao último caso da sessão, sem dados de outros usuários.
     r=obj['resumo']
-    k=(tuple(mapa_mef.assinatura(obj)), r['id'], r['VM'], r.get('solda','filetes'), r['d'], r.get('alma',6),
+    k=(obj.get("r29",{}).get("soldada"),obj.get("r29",{}).get("perna"),tuple(mapa_mef.assinatura(obj)), r['id'], r['VM'], r.get('solda','filetes'), r['d'], r.get('alma',6),
        tuple(anc['painel'][s] for s in ('bx','by','h','ex','ey','fc_aci','fck')),
        bool(obj.get('campos')), tuple((p.name, p.stat().st_mtime_ns) for p in mapa_mef.arquivos() if p.is_file()))
     salva=st.session_state.get('w250_figuras')

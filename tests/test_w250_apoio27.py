@@ -1,4 +1,4 @@
-"""Regressões de contato, recálculo, variações do fuste e exportações R28."""
+"""Regressões de contato, recálculo, variações do fuste e exportações R29."""
 from copy import deepcopy
 from pathlib import Path
 from io import BytesIO
@@ -112,16 +112,29 @@ def test_fluxo_apoio_e_exportacoes(monkeypatch):
     assert not a.exception and not a.checkbox(key='w250_referencia').value
     a.selectbox(key='w250_cenario').select('Estudo • 750 × 900 mm')
     a.selectbox(key='w250_caso').select('Bt44_5').run()
-    assert not a.exception and a.metric[-1].value=='1,067'
+    assert not a.exception and a.metric[-1].value=='1,136'
     assert any('tração próxima de zero' in m.value for m in a.warning)
-    prefixo='W250_R28_Bt44_5'
+    prefixo='W250_R29_Bt44_5'
     for modo in ('Resumida','Completa'):
         d=Document(BytesIO(saidas[prefixo+'_'+modo+'.docx']))
         texto=' '.join(p.text for p in d.paragraphs)
-        assert all(s in texto for s in ('39,475','0,921','1,067','0,000150','Sem aprovação automática'))
+        assert all(s in texto for s in ('39,475','0,989','1,136','0,000152','Sem aprovação automática'))
         assert len(d.inline_shapes)>=(4 if modo=='Resumida' else 6)
     def dados():return json.loads(saidas[prefixo+'.json'])
     assert dados()['ancoragem']['painel']['transicao']['muda']
+    assert dados()['r29']['acoplado'] and dados()['resumo']['Vmax']==pytest.approx(10.)
+    a.checkbox(key='w250_arruela_soldada').check().run()
+    assert not a.exception and dados()['r29']['soldada'] and dados()['r29']['perna']==6.
+    assert dados()['resumo']['Vmax']==pytest.approx(5.)
+    assert dados()['ancoragem']['painel']['U']==pytest.approx(1.0855383)
+    assert dados()['estudo_apoio']['envoltoria']['Uel']['maximo']<1
+    assert dados()['r29']['arruelas'][0]['Usolda']<1
+    a.number_input(key='w250_arruela_perna').set_value(4.).run()
+    assert not a.exception and dados()['r29']['arruelas'][0]['Usolda']>1
+    assert dados()['r29']['Uarruela']>1
+    a.checkbox(key='w250_arruela_soldada').uncheck().run()
+    assert not a.exception and not dados()['r29']['soldada'] and dados()['r29']['perna'] is None
+    assert dados()['estudo_apoio']['envoltoria']['Uel']['maximo']>1
     a.selectbox(key='w250_cenario').select('Estudo • 800 × 950 mm').run()
     assert not a.exception and dados()['ancoragem']['painel']['U']<1
     assert not dados()['ancoragem']['painel']['transicao']['muda']
@@ -135,4 +148,4 @@ def test_fluxo_apoio_e_exportacoes(monkeypatch):
     a.button(key='w250_editar').click().run()
     next(b for b in a.button if b.label=='Resolver pelo MEF').click().run()
     assert not a.exception and a.session_state['w250_calculado'][1]['resumo']['id']=='C400_11_6'
-    assert 'estudo_apoio' in json.loads(saidas['W250_R28_C400_11_6.json'])
+    assert 'estudo_apoio' in json.loads(saidas['W250_R29_C400_11_6.json'])

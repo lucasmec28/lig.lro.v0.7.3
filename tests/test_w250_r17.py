@@ -118,15 +118,17 @@ def test_tela_e_memorias():
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),default_timeout=85).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
     seletor = app.radio(key="bb_metodo")
-    assert seletor.options[1].endswith("R28")
+    assert seletor.options[1].endswith("R29")
     seletor.set_value(seletor.options[1]).run()
-    # Conferir os valores originais do acervo em apoio rígido.
+    from w250.dados import acervo29
+    from w250.modelo.detalhe29 import aplicar
+    # R29 resolve o corte do caso biaxial no plano de contato do furo.
     app.checkbox(key="w250_referencia").check().run()
     assert not app.exception and "C1ct" not in app.selectbox(key="w250_caso").options
     for nome in ("Bt44_5", "C1t44_5", "T1t44_5"):
         app.selectbox(key="w250_caso").select(nome).run()
         assert not app.exception
-        v = leitura_elastica(ler(nome))
+        v = aplicar(leitura_elastica(acervo29("solta") if nome=="Bt44_5" else ler(nome)))
         status = v["soldas"]["status"]
         assert app.metric[0].value == f'{v["resumo"]["Uq"]:.3f}'.replace(".",",")
         assert len(app.get("download_button"))==4
@@ -136,11 +138,12 @@ def test_tela_e_memorias():
             doc = Document(BytesIO(word(v, ancoragem(v), curta=curto)))
             txt = " ".join(p.text for p in doc.paragraphs)
             assert "Sem aprovação automática" in txt and "ABNT NBR 8800:2024" in txt
-            assert "R28" in doc.sections[0].header.paragraphs[0].text
+            assert "R29" in doc.sections[0].header.paragraphs[0].text
             assert "Usup" not in txt and "Uloc" in txt and status in txt
     app.radio(key="w250_origem").set_value("Nova combinação").run()
+    app.selectbox(key="w250_tp").select(44.5).run()
     next(b for b in app.button if b.label=="Resolver pelo MEF").click().run()
-    assert not app.exception and app.metric[0].value=="1,492"
+    assert not app.exception and app.metric[0].value=="1,133"
     app.number_input(key="w250_BN").set_value(-123.).run()
     assert not app.exception and len(app.get("download_button"))==1
     assert any("modificadas" in s.value for s in app.info)

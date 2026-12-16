@@ -158,6 +158,8 @@ def _table(doc, labels, data, widths, left=(0,), compact=False):
                 cell._tc.get_or_add_tcPr().append(shade)
             p = cell.paragraphs[0]
             pf = p.paragraph_format
+            if i == 0 and data:
+                pf.keep_with_next = True
             pf.space_after = pf.space_before = Pt(1.5 if compact else 3)
             pf.line_spacing = 1
             p.alignment = 0 if j in left else 2
@@ -181,20 +183,22 @@ def _page(doc, title):
 
 def _entrada(doc, obj, anc, projeto, alternativa, figs):
     r, p = obj["resumo"], anc["painel"]
+    detalhe = obj.get("r29")
     g = p["grupo"]
     solda = obj.get("soldas", {})
     doc.add_heading("Placa de base engastada sem enrijecedores", 1)
     if projeto:
         doc.add_paragraph(str(projeto))
-    doc.add_paragraph(f"Perfil W 250 × 44,8 em A572 Gr. 50 sobre placa A36 de {_med(r['t'])} mm, "
-                      f"com quatro chumbadores ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
+    doc.add_paragraph(f"W 250 × 44,8 A572 Gr. 50, placa A36 de {_med(r['t'])} mm e "
+                      f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
                       f"Malha {r['malha']}. " + detalhe_soldas(r))
     doc.add_heading("Ações de cálculo no plano médio da placa", 2)
     _table(doc, ("N (kN)", "Mx (kN·m)", "My (kN·m)", "Vx (kN)", "Vy (kN)"),
            [[_f(r[k]) for k in ("N", "Mx", "My", "Vx", "Vy")]], [1]*5, ())
     h = doc.add_paragraph("N positivo em compressão. X paralelo às mesas. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).")
     h.paragraph_format.space_before = Pt(5)
-    _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.",141)
+    _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.",
+            126 if detalhe else 141)
     doc.add_heading("Resultados sem crédito de armadura", 2)
     nota = doc.add_paragraph(resumo_apoio(obj))
     nota.runs[0].font.size = Pt(10)
@@ -212,11 +216,24 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     resultados = [
         ("Chapa", r["VM"], "Von Mises linearizada"),
         ("Haste", r["Uel"], "Tração, flexão e corte na rosca"),
+    ]
+    if detalhe:
+        soldada = detalhe["soldada"]
+        controle = "Hastes e grupo com arruelas soldadas" if soldada else "Hastes e parede do furo da placa"
+        if detalhe["Vsd_kN"] == 0:
+            controle = "Interação nas hastes sem corte externo"
+        resultados.extend([
+            ("Transferência do corte", detalhe["Utransf"], controle),
+            ("Arruela superior", detalhe["Uarruela"],
+             f"Soldada com filete de {_med(detalhe['perna'])} mm" if soldada else "Solta, sem parcela de corte na arruela"),
+            ("Metal-base", detalhe["Umetal"], "Mesas, alma e placa junto às soldas"),
+        ])
+    resultados.extend([
         ("Cone do grupo principal", g["U"] if g else None, "Hastes tracionadas"),
         ("Tração na ancoragem", p["UN"], "Inclui a triagem dos grupos e da transição"),
         ("Corte na ancoragem", p["UV"], "Aço e modos de ruptura do concreto"),
         ("Ancoragem local", p["U"], "Envoltória com interação entre tração e corte"),
-    ]
+    ])
     _table(doc, ("Verificação", "Índice", "Referência"),
            [(a, "—" if b is None else indice_solda(b), c) for a, b, c in soldas + resultados],
            [37, 14, 49], (0, 2), compact=True)
@@ -224,13 +241,15 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     para = doc.add_paragraph()
     para.paragraph_format.space_before = Pt(6)
     para.add_run("Sem aprovação automática. ").bold = True
+    if detalhe:
+        para.add_run(detalhe["status"].rstrip(".") + ". ")
     if excesso:
         itens = " e ".join(filter(None, [", ".join(excesso[:-1]), excesso[-1]]))
         para.add_run(f"Índice acima de 1 em {itens}. ")
     para.add_run(solda.get("status", "Estudo elástico sem redistribuição").rstrip(".") + ".")
     estudo = obj.get("estudo_apoio", {})
     if estudo.get("mudancas") or estudo.get("divergencias") or p.get("transicao", {}).get("muda"):
-        para.add_run(" Rever os controles que mudam de conclusão na análise de sensibilidade.").bold = True
+        para.add_run(" Rever as mudanças de conclusão na análise de sensibilidade.").bold = True
     elif estudo.get("alertas"):
         para.add_run(" Conferir os alertas da análise de sensibilidade.").bold = True
     if obj.get("penetracao"):
@@ -242,18 +261,49 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
                           "Sem esse acréscimo, " + equacao_indice("U", p["U_sem_subconjuntos_cone"]) + ".")
     if anc["apoio"]["estado"] not in ("indicativo", "sem_contato"):
         doc.add_paragraph(anc["apoio"]["mensagem"])
-    metal = max(r[k] for k in ("W_Usigma_local_ref", "W_Utau_local_ref",
-                               "faixa_Usigma_local_ref", "faixa_Utau_local_ref"))
-    if metal > 1:
-        doc.add_paragraph(f"Índice local do metal-base de {indice_solda(metal)}. Conferir o perfil e a chapa.")
     if aviso := excessos_fora_do_nominal(estudo):
         para.add_run(" " + aviso).bold = True
     if estudo:
         doc.add_paragraph(resumo_ancoragem_apoios(estudo))
     if alternativa is not None:
         doc.add_paragraph(resumo_armadura(alternativa))
-    doc.add_paragraph("ABNT NBR 8800:2024 para o aço. ACI 318-19 e DG1 para a ancoragem local. "
-                      "As verificações do metal-base são parciais.")
+    if not detalhe:
+        metal = max(r[k] for k in ("W_Usigma_local_ref", "W_Utau_local_ref",
+                                   "faixa_Usigma_local_ref", "faixa_Utau_local_ref"))
+        if metal > 1:
+            doc.add_paragraph(f"Índice local do metal-base de {indice_solda(metal)}. Conferir o perfil e a chapa.")
+        doc.add_paragraph("ABNT NBR 8800:2024 para o aço. ACI 318-19 e DG1 para a ancoragem local. "
+                          "As verificações do metal-base são parciais.")
+
+
+def _detalhe_local(doc, obj, curta):
+    """Mesmo caminho das forças, hipóteses e índices da tela e da memória em texto."""
+    from w250.modelo.leitura29 import tabelas, textos
+    detalhe = obj["r29"]
+    _page(doc, "Corte, arruelas e metal-base")
+    for texto in textos(obj, curta=curta):
+        p = doc.add_paragraph(texto)
+        p.paragraph_format.keep_together = True
+    if not curta:
+        _page(doc, "Verificações por haste e por seção")
+    else:
+        doc.add_paragraph("Uel combina tração, flexão e corte na raiz da rosca. A coluna Transf. considera "
+                          "a interação de tração e corte e a pressão no furo" +
+                          (", além do limite de corte por haste." if detalhe["soldada"] else "."))
+    for titulo, cab, corpo in tabelas(obj, curta=curta):
+        doc.add_heading(titulo, 2)
+        alinhar = tuple(i for i, coluna in enumerate(cab) if coluna in ("Haste", "Parte", "Seção", "Controle"))
+        _table(doc, cab, corpo, [1]*len(cab), left=alinhar, compact=True)
+    nota = doc.add_paragraph()
+    nota.paragraph_format.space_before = Pt(6)
+    nota.add_run("Leitura do índice da arruela. ").bold = True
+    nota.add_run("Vale o maior índice entre resistência e geometria. ")
+    if detalhe["soldada"]:
+        nota.add_run("A parcela geométrica inclui os limites da perna, o espaço para a solda, "
+                     "o comprimento dos filetes e a sobreposição das chapas.")
+    else:
+        nota.add_run("A parcela geométrica compara o deslocamento possível nas folgas com o "
+                     "espaço disponível até o perfil ou o filete da mesa.")
 
 
 def _orientacao(doc, obj):
@@ -275,7 +325,8 @@ def _sensibilidade(doc, obj, anc, curta):
         introducao, limites = leitura_apoio(obj)
         doc.add_paragraph(introducao)
         for cab, linhas_ in tabelas_apoio(estudo):
-            doc.add_heading("Contato e tração nas hastes" if "C (kN)" in cab else "Índices por componente", 2)
+            titulo = "Contato e tração nas hastes" if "C (kN)" in cab else "Índices por componente"
+            doc.add_heading("Arruelas e transferência do corte" if "Arruela" in cab else titulo, 2)
             pesos = {"Apoio": 14, "Metal-base": 15, "Ancoragem": 16}
             _table(doc, cab, linhas_, [pesos.get(c, 11) for c in cab], compact=True)
         par = doc.add_paragraph(limites)
@@ -347,8 +398,11 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
         doc.add_heading("Armadura e transferência do corte", 2)
         doc.add_paragraph("A Tabela 18 é referência para A36. O detalhe F1554 Gr. 55 requer verificação própria. "
                           + armadura)
-        doc.add_paragraph("Arruelas soltas, sem atrito. A mobilização simultânea das hastes no corte depende da montagem. "
-                          + corte)
+        if obj.get("r29"):
+            doc.add_paragraph(corte)
+        else:
+            doc.add_paragraph("Arruelas soltas, sem atrito. A mobilização simultânea das hastes no corte depende da montagem. "
+                              + corte)
         doc.add_heading("Limites da análise", 2)
         doc.add_paragraph(escopo)
         doc.add_paragraph("Conferir também arruelas, soldas, montagem e rigidez global do engaste.")
@@ -386,8 +440,12 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
     doc.add_paragraph(corte)
     doc.add_heading("Verificações a cargo do projetista", 2)
     doc.add_paragraph(escopo)
-    doc.add_paragraph("Ficam ainda fora da análise a rigidez global do engaste, a resistência completa "
-                      "das arruelas, a montagem, a fadiga, o sismo e o incêndio.")
+    if obj.get("r29"):
+        doc.add_paragraph("Conferir as tolerâncias e o procedimento de montagem. A análise local não comprova "
+                          "a rigidez global do engaste nem cobre fadiga, sismo ou incêndio.")
+    else:
+        doc.add_paragraph("Ficam ainda fora da análise a rigidez global do engaste, a resistência completa "
+                          "das arruelas, a montagem, a fadiga, o sismo e o incêndio.")
     if anc["painel"]["pendencias"]:
         doc.add_heading("Pendências deste caso", 2)
         for s in anc["painel"]["pendencias"]:
@@ -542,7 +600,9 @@ def _aco(doc, obj, anc, prem):
            [(lab, _f(plac[k]["x_mm"], 1), _f(plac[k]["y_mm"], 1), indice_solda(plac[k]["indice"]))
             for k, lab in (("VM", "Von Mises nas faces"), ("VM_mem", "Von Mises de membrana"),
                            ("V", "Cisalhamento transversal médio"))], [49, 17, 17, 17], compact=True)
-    p = doc.add_paragraph("Os cortes junto às soldas fornecem os índices parciais do metal-base.")
+    p = doc.add_paragraph("Os índices abaixo são máximos individuais. Consulte a interação em "
+                          "“Corte, arruelas e metal-base”." if obj.get("r29") else
+                          "Os cortes junto às soldas fornecem os índices parciais do metal-base.")
     p.paragraph_format.space_before = Pt(5)
     _table(doc, ("Metal-base", "Tração", "Compressão", "Corte", "Tensão\nlinear", "Normal\nlocal", "Corte\nlocal"),
            [[lab] + [indice_solda(r[key + suffix]) for suffix in ("Ut_ref", "Uc_ref", "Uv", "Usigma_ref")]
@@ -561,9 +621,10 @@ def _aco(doc, obj, anc, prem):
                       f"e braço e = {_med(r['braco'])} mm. A combinação de máximos em pontos distintos "
                       "dá um limite superior elástico.")
     _eq(doc, "Utv = (T / Ft,Rd)² + (V / Fv,Rd)²")
+    contato = ("O corte atua no furo da arruela superior soldada." if obj.get("r29", {}).get("soldada") else
+               f"Maior índice de contato na parede do furo da placa de {indice_solda(max(x['Ufuro'] for x in h))}.")
     doc.add_paragraph(f"Com área bruta de {_f(h[0]['Ab_mm2'], 2)} mm², fu = 517 MPa e γ = 1,35, "
-                      f"Ft,Rd = {_f(h[0]['FtRd_kN'])} kN e Fv,Rd = {_f(h[0]['FvRd_kN'])} kN. "
-                      f"Maior índice de contato na parede do furo de {indice_solda(max(x['Ufuro'] for x in h))}.")
+                      f"Ft,Rd = {_f(h[0]['FtRd_kN'])} kN e Fv,Rd = {_f(h[0]['FvRd_kN'])} kN. " + contato)
     doc.add_heading("Apoio da placa", 2)
     doc.add_paragraph(prem[5])
     a = anc["apoio"]
@@ -638,6 +699,8 @@ def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
         from w250.figuras import gerar
         figuras=gerar(obj,anc)
     _entrada(doc, obj, anc, projeto, alternativa, figuras)
+    if obj.get("r29"):
+        _detalhe_local(doc, obj, curta)
     _sensibilidade(doc, obj, anc, curta)
     _mapas(doc, obj, anc, figuras, curta)
     _recomendacoes(doc, obj, anc, prem, alternativa, curta, figuras)

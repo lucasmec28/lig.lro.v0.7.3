@@ -1,11 +1,11 @@
-"""R11. Corte local no concreto, ACI 318-19 (US), §§17.7.2–3.
+"""Corte local no concreto, ACI 318-19 (US), §§17.7.2–3.
 
 Hastes pré-instaladas em retângulo 2 x 2, sem solda entre hastes e chapa.
 Entradas em mm, MPa, kN. Concreto normal, fissurado, sem crédito de armadura.
 As envoltórias adicionais e os limites do procedimento estão em Corte.md.
 """
 from itertools import combinations, product
-from math import hypot, isfinite, sqrt
+from math import fsum, hypot, isfinite, sqrt
 
 IN = 25.4
 KIP = 4.4482216152605  # kN
@@ -110,12 +110,51 @@ def _conexo(grupo, hef):
         visitados.update(novos)
 
 
-def _pryout(anc, bx, by, hef, fck):
+def _pryout_vetorial(grupo, esforcos, nc, kcp, eixo=None):
+    """Reconstituir a linha de ação das duas componentes do grupo ativo.
+
+    O grupo e a geometria do cone não mudam. Somente a excentricidade e a
+    demanda mudam em relação ao controle pela soma dos módulos da R11.
+    """
+    fx, fy = zip(*(esforcos[p['haste']] for p in grupo))
+    if eixo == 0:
+        fy = (0.,)*len(grupo)
+    if eixo == 1:
+        fx = (0.,)*len(grupo)
+    vx, vy = fsum(fx), fsum(fy)
+    v = hypot(vx, vy)
+    cx = fsum(p['x_mm'] for p in grupo)/len(grupo)
+    cy = fsum(p['y_mm'] for p in grupo)/len(grupo)
+    # Se falta uma componente, a coordenada ao longo da força é livre.
+    x = fsum(p['x_mm'] * (q/vy) for p,q in zip(grupo,fy)) if vy else cx
+    y = fsum(p['y_mm'] * (q/vx) for p,q in zip(grupo,fx)) if vx else cy
+    dx, dy = abs(x-cx), abs(y-cy)
+    raio = 1.5*nc['hef_calc_mm']
+    px, py = 1/(1+dx/raio), 1/(1+dy/raio)
+    fator = px*py/nc['psi_ec']
+    nom = nc['Ncb_kN']*fator
+    # T_kN é a carga equivalente do cone para pryout, não a tração da haste.
+    cone_v = dict(nc, T_kN=v, eNx_mm=dx, eNy_mm=dy, psi_ec_x=px, psi_ec_y=py,
+                  psi_ec=px*py, Ncb_kN=nom, phi_Ncb_kN=PHI*nom,
+                  fracao_isoladas=nc['fracao_isoladas']*fator, U=v/(PHI*nom))
+    return dict(metodo='vetorial', caso='grupo' if eixo is None else 'fileira_'+'XY'[eixo],
+                hastes=nc['hastes'], centroide_mm=[cx,cy],
+                xR_mm=x, yR_mm=y, Vx_kN=vx, Vy_kN=vy, Vsd_kN=v, kcp=kcp,
+                Ncp_kN=nom, Vcp_kN=kcp*nom, phi=PHI, Vrd_kN=PHI*kcp*nom,
+                U=v/(PHI*kcp*nom), cone=cone_v)
+
+
+def _pryout(anc, bx, by, hef, fck, vetor=False):
     if __package__:
         from .tracao import cone
     else:
         from tracao import cone
     kcp = 1. if hef < 2.5*IN else 2.
+    if vetor:
+        esforcos = {n:v for n,_,v in anc}
+        for cargas in zip(*esforcos.values()):
+            if min(cargas) < 0 < max(cargas):
+                raise ValueError('O pryout vetorial requer cortes sem sentidos opostos no mesmo eixo.')
     # Ações equivalentes para o centro de carga do cone. Ensaiar subconjuntos
     # impede que uma haste pouco solicitada amplie artificialmente a área útil.
     elegiveis = [dict(haste=n,x_mm=x,y_mm=y,T_kN=hypot(*v))
@@ -127,16 +166,32 @@ def _pryout(anc, bx, by, hef, fck):
             nc = cone(list(g),bx,by,hef,fck)
             nom = float(nc['Ncb_kN'])
             v = sum(p['T_kN'] for p in g)
-            yield dict(hastes=[p['haste'] for p in g], kcp=kcp, Ncp_kN=nom,
-                       Vcp_kN=kcp*nom, phi=PHI, Vrd_kN=PHI*kcp*nom,
-                       Vsd_kN=v, U=v/(PHI*kcp*nom), cone=nc)
+            controle = dict(hastes=[p['haste'] for p in g], kcp=kcp, Ncp_kN=nom,
+                            Vcp_kN=kcp*nom, phi=PHI, Vrd_kN=PHI*kcp*nom,
+                            Vsd_kN=v, U=v/(PHI*kcp*nom), cone=nc)
+            if vetor:
+                controle['metodo'] = 'modulos'
+                # Grupos físicos completos. Um subconjunto diagonal arbitrário
+                # não é um novo grupo de vetores quando a terceira haste atua.
+                vizinhos = [p for p in elegiveis if p not in g and _conexo((*g,p),hef)]
+                if not vizinhos:
+                    yield _pryout_vetorial(g, esforcos, nc, kcp)
+                # Corte oblíquo em duas fileiras. Conferir cada componente
+                # isolada também preserva o limite quando a outra tende a zero.
+                if len(elegiveis) == 3 and len(g) == 2:
+                    for eixo in (0,1):
+                        if (all(esforcos[p['haste']][eixo] for p in g)
+                                and not any(esforcos[p['haste']][eixo] for p in vizinhos)):
+                            yield _pryout_vetorial(g, esforcos, nc, kcp, eixo)
+            yield controle
 
 
-def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0):
+def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0, vetor=False):
     """Retorna índices de borda e pryout. T_kN e area_apoio não entram em V.
 
     Vx,Vy são as forças aplicadas ao concreto pelas hastes. Os deslocamentos
     ex,ey são somados às coordenadas dadas. Eixos do fuste paralelos à chapa.
+    vetor=True inclui a resultante no pryout das distribuições da R29.
     """
     bx,by,hef,fck,db,h,ex,ey = map(float,(bx,by,hef,fck,db,h,ex,ey))
     if not all(isfinite(z) for z in (bx,by,hef,fck,db,h,ex,ey)) or min(bx,by,hef,fck,db,h)<=0:
@@ -166,7 +221,7 @@ def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0):
     if db>4*IN:
         pendencias.append('Diâmetro acima de 4 pol., fora do domínio de 17.3.2.')
     bordas = list(_faces(anc,(bx,by),h,hef,fck,db))
-    pryout = list(_pryout(anc,bx,by,hef,fck))
+    pryout = list(_pryout(anc,bx,by,hef,fck,vetor))
     u = lambda r: r['U']
     modos = {m:max((u(r) for r in bordas if r['modo']==m),default=0.)
              for m in ('borda_normal','borda_paralela')}
@@ -176,4 +231,6 @@ def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0):
                bordas=bordas,pryout=pryout,fc_usado_MPa=min(fck,10000*PSI),
                fissurado=True,credito_armadura=False,phi=PHI,
                b_mm=bx,l_mm=by,h_mm=h,hef_mm=hef,db_mm=db,ex_mm=ex,ey_mm=ey)
+    if vetor:
+        det['pryout_vetorial'] = True
     return dict(U=max(modos.values()),pendencias=pendencias,modos=modos,detalhes=det)

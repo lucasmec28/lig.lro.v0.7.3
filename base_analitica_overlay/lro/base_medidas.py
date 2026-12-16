@@ -103,7 +103,7 @@ def a11(obj, anc):
             menores[parte] = min((c["compr_mm"] for c in obj["cordoes"]
                                   if c["cordao"].startswith("Alma") == (parte == "w")), default=None)
     return dict(
-        db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
+        detalhe29=obj.get("r29"), db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
         b=b, l=l, ex=b / 2 - x, ey=l / 2 - y, tp=r["t"],
         d=266, bf=148, tf=13, tw=7.6, weld=True, solda=modo,
         leg_f=r["d"] if modo == "filetes" else 0, leg_w=r.get("alma", 6) if modo != "total" else 0,
@@ -271,8 +271,12 @@ def linhas(v):
     item("Furo da placa · Ø", v.get("df"), ref=t.furo if t else None)
     item("Arruela · lado × t", _par(v.get("lado"), v.get("ta"), " × "),
          ref=_par(t.lado, t.esp, " × ") if t else None)
-    item("Furo da arruela · Ø", None if v.get("estudo") else furo,
+    item("Furo da arruela · Ø", None if v.get("estudo") and not v.get("detalhe29") else furo,
          ref=f"{_f(furo)} · db + 1,5" if furo else None)
+    if v.get("detalhe29") and v["detalhe29"]["soldada"]:
+        ar = v["detalhe29"]["arruelas"][0]
+        item("Filete da arruela", v["detalhe29"]["perna"], ar["perna_min_mm"], ar["perna_max_mm"],
+             "Perímetro contínuo · E70")
     item("Haste · h₁ / h₂", ref=_par(t.h1, t.h2) if t else None)
     item("Rosca · r₁ / r₂", ref=_par(t.r1, t.r2) if t else None)
     item("Embutimento hef", v.get("hef"), ref="Até o apoio da porca")
@@ -396,5 +400,9 @@ def notas(v):
                          "Reavaliar com a ancoragem real.")
         bloco, detalhes = _comparacao_estudo(v)
         concreto = " ".join([concreto, *bloco])
+        if v.get("detalhe29") and v["detalhe29"]["soldada"]:
+            corte = ("Arruelas especiais de fy = 345 MPa e porcas pesadas acima e abaixo da placa. "
+                     "Soldar as quatro arruelas superiores à placa e conferir a montagem. "
+                     "A resistência do dispositivo considera todo o corte, sem atrito.")
         corte = " ".join([corte, *detalhes])
     return [dominio, leitura, concreto, armadura, corte, escopo]

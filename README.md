@@ -1,5 +1,7 @@
 # Ligações LRO · revisão de 16/12/2026
 
+- [Base W biaxial • R29](docs/BASE_W250_R29.md). Corte por fileiras ou arruelas soldadas, verificação das arruelas e interação local do metal-base. Duas séries do exemplo Bt44_5. Em validação, com moldura laranja.
+
 - [Base W biaxial • R28](docs/BASE_W250_R28.md). Conferência de soldas, ancoragem e armadura nas quatro rigidezes, montagem da porca e leitura dos índices nas memórias. Estudo com moldura laranja.
 
 - [Base W biaxial • R27](docs/BASE_W250_R27.md). Apoio unilateral deformável, sensibilidade da rigidez e transição do grupo de hastes. Continua em estudo, com moldura laranja.

@@ -20,7 +20,7 @@ def tela():
     assert not app.exception
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
     metodo = app.radio(key="bb_metodo")
-    assert metodo.options[1].endswith("R28")
+    assert metodo.options[1].endswith("R29")
     metodo.set_value(metodo.options[1]).run()
     # Conferir os valores originais do acervo em apoio rígido.
     app.checkbox(key="w250_referencia").check().run()
@@ -49,13 +49,13 @@ def arquivos(monkeypatch):
 def _baixar(tela, arquivos, nome):
     assert not tela.exception
     assert len(tela.get("download_button")) == len(arquivos) == 4
-    assert all(arquivo.startswith(f"W250_R28_{nome}") for arquivo in arquivos)
+    assert all(arquivo.startswith(f"W250_R29_{nome}") for arquivo in arquivos)
     saida = json.loads(next(v for k, v in arquivos.items() if k.endswith(".json")))
     textos = [next(v for k, v in arquivos.items() if k.endswith(".md")).decode("utf-8")]
     for tipo in ("Completa", "Resumida"):
         dados = next(v for k, v in arquivos.items() if k.endswith(tipo + ".docx"))
         doc = Document(BytesIO(dados))
-        assert "R28" in doc.sections[0].header.paragraphs[0].text
+        assert "R29" in doc.sections[0].header.paragraphs[0].text
         assert len(doc.inline_shapes) >= 4
         textos.append(" ".join([p.text for p in doc.paragraphs] +
                                [c.text for t in doc.tables for row in t.rows for c in row.cells]))
@@ -73,8 +73,8 @@ LINHA = "Rever filetes • resistência por comprimento excedida"
     ("My15", PICO, .893480, 1.274010, .465267),
     ("C600_Mx15", LINHA, 1.162179, 1.731682, .005417),
     ("T160_Mx15", PICO, .776869, 1.071898, 1.005747),
-    ("Bt44_5", LINHA, 1.134665, 1.579654, .918812),
-    ("B170", LINHA, 2.537005, 3.485816, 1.596350),
+    ("Bt44_5", LINHA, 1.133206, 1.577750, .972964),
+    ("B170", LINHA, 2.537005, 3.485816, 1.688453),
     ("Mx30", LIVRE, .604358, .843486, .714836),
 ])
 def test_tela_e_arquivos_r19(tela, arquivos, nome, status, uq, uloc, uanc):
@@ -82,7 +82,8 @@ def test_tela_e_arquivos_r19(tela, arquivos, nome, status, uq, uloc, uanc):
     cenario.select("Estudo • 800 × 950 mm")
     tela.selectbox(key="w250_caso").select(nome).run()
     saida, textos = _baixar(tela, arquivos, nome)
-    v = incorporar(ler(nome))
+    from w250.dados import acervo29
+    v = incorporar(acervo29("solta") if nome=="Bt44_5" else ler(nome))
     ref = avaliar(v, 800, 950)
     assert "redistribuicao" not in saida
     soldas = saida["soldas"]
@@ -121,7 +122,7 @@ def test_descarregar_penetracao(tela, arquivos, nome, modo, upt, pico):
     tela.selectbox(key="w250_caso").select(nome).run()
     saida, textos = _baixar(tela, arquivos, nome)
     s, r, pt = saida["soldas"], saida["resumo"], saida["penetracao"]
-    assert saida["revisao"] == "R28" and r["id"] == nome
+    assert saida["revisao"] == "R29" and r["id"] == nome
     assert "redistribuicao" not in saida and saida["mapa_chapa"]
     assert s["modo"] == r["solda"] == pt["modo"] == modo
     assert not s["automatico"] and not r["automatico"] and not pt["automatico"]

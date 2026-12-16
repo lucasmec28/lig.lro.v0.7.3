@@ -4,6 +4,8 @@ from .soldas import incorporar
 
 def versao(obj):
     """Indica a revisão do critério de leitura, inclusive nos casos de arquivo."""
+    if "r29" in obj:
+        return "R29" if obj["resumo"].get("k_N_mm3") is not None else "R29 • apoio rígido"
     return "R28" if obj["resumo"].get("k_N_mm3") is not None else "R28 • apoio rígido"
 
 
@@ -113,7 +115,10 @@ def excessos_fora_do_nominal(estudo):
     linhas = [c for c in estudo["linhas"] if c["fator"] is not None]
     nominal = next(c for c in linhas if c["fator"] == 1)
     alertas = []
-    for chave, nome in (("VM", "chapa"), ("Umetal", "metal-base"), ("Uel", "haste")):
+    for chave, nome in (("VM", "chapa"), ("Umetal", "metal-base"), ("Uel", "haste"),
+                        ("Uarruela", "arruela"), ("Utransf", "transferência")):
+        if chave not in nominal:
+            continue
         pior = max(linhas, key=lambda c: c[chave])
         if nominal[chave] <= 1 < pior[chave]:
             alertas.append(f"{nome} {indice_solda(pior[chave])} em {_med(pior['fator'])} k₀")
@@ -160,7 +165,10 @@ def tabelas_apoio(estudo):
          ("media", "Média (MPa)"), ("pico", "Pico (MPa)")],
         [("fator", "Apoio"), ("Uq", "Uq"), ("Uloc", "Uloc"), ("UPT", "UPT"),
          ("VM", "Chapa"), ("Umetal", "Metal-base"), ("Uel", "Haste"), ("Uanc", "Ancoragem")],
+        [("fator", "Apoio"), ("Uarruela", "Arruela"), ("Utransf", "Transferência")],
     ):
+        if not any(k in linhas[0] for k, _ in colunas[1:]):
+            continue
         ativas = [(k, titulo) for k, titulo in colunas if k == "fator" or any(r.get(k) is not None for r in linhas)]
         yield [t for k, t in ativas], [[valor(r, k) for k, t in ativas] for r in linhas]
 
@@ -297,6 +305,12 @@ def premissas(obj,anc):
       'No cenário principal não há crédito de armadura. O cone considera superposição, bordas e excentricidade. A envoltória dos subconjuntos é uma triagem adicional. Armadura dedicada desenvolvida nos dois lados pode substituir o cone de tração mediante verificação específica, sem somar capacidades. Detalhar o concreto conforme NBR 6118.',
       'O estudo termina na introdução local de esforços. Não dimensiona o fuste globalmente, a fundação ou o solo. Não demonstra rigidez de engaste, resistência completa das arruelas, fadiga, montagem, sismo ou incêndio. Sem aprovação automática da ligação.'
     ]
+    if "r29" in obj:
+        from .leitura29 import hipotese
+        textos[4] = hipotese(obj)
+        textos[-1] = ("A análise termina na ancoragem local. Ficam fora a estabilidade do fuste, fundação, "
+                      "solo, rigidez global do engaste, montagem, fadiga, sismo e incêndio. A arruela inferior "
+                      "de nivelamento não recebe resistência no modelo. Sem aprovação automática.")
     textos.append(resumo_apoio(obj))
     textos.extend(criterios_soldas(r))
     return textos
@@ -332,11 +346,16 @@ def memoria(obj,anc,alternativa=None):
                       *filter(None, [excessos_fora_do_nominal(estudo)]), *leitura_apoio(obj),
                       *(_tabela(*t) for t in tabelas_apoio(estudo)), *estudo['alertas'],
                       '### Estimativa da rigidez nominal', hip[0], *calculo_rigidez(plano), *hip[1:]])
+    if "r29" in obj:
+        from .leitura29 import textos, tabelas
+        itens.extend(["## Corte, arruelas e metal-base", obj["r29"]["status"], *textos(obj)])
+        for titulo, cab, corpo in tabelas(obj):
+            itens.extend(["### "+titulo, _tabela(cab, corpo)])
     itens.extend(['## Soldas e aço',
         *bloco_soldas(obj), '### Chapa e hastes',
         f"{equacao_indice('Referência de von Mises linearizada na chapa', r['VM'])}. "
         f"{equacao_indice('Índice elástico da haste na raiz da rosca', r['Uel'])}.",
-        "Verificações parciais do metal-base junto às soldas. Os máximos locais são independentes.",
+        "Componentes do metal-base junto às soldas. Os máximos locais são independentes.",
         _tabela(("Metal-base", "Normal local", "Corte local"),
                 [[rotulo, indice_solda(r[k+'Usigma_local_ref']), indice_solda(r[k+'Utau_local_ref'])]
                  for rotulo, k in (("Alma e mesas do W", "W_"), ("Faixas da chapa", "faixa_"))]),

@@ -12,7 +12,7 @@ import sys
 from contextlib import redirect_stdout
 pasta=Path(__file__).resolve().parent
 acoes_ref={'B':[-100.,15/np.sqrt(2),15/np.sqrt(2),12.,-16.],'T1':[-160.,0.,0.,0.,0.],'C1':[600.,0.,0.,0.,0.]}
-def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,nome=None,log=False,alma=6,solda='filetes',apoio_elastico=None):
+def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,nome=None,log=False,alma=6,solda='filetes',apoio_elastico=None,caminho=None):
     if not __debug__:raise RuntimeError("Não use -O, mantenha as verificações ativas.")
     validar_detalhe(solda,d,alma,i,escala)
     if not isinstance(curta,bool) or ct not in (0,1) or (ct and solda!='filetes'):
@@ -21,8 +21,13 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
         raise ValueError('São necessários valores numéricos.')
     if not all(map(np.isfinite,[*acoes,escala,hef])) or not any(acoes) or len(acoes)!=5:raise ValueError("Ações não finitas ou nulas.")
     if not (100<=hef<=635 and .5<=escala<=2. and t in [19,22,25,32,38,44.5,50,63] and tipo in ['D32','D38','D44']):raise ValueError('Parâmetros fora do intervalo de estudo.')
+    if caminho is not None and (caminho not in ('solta','soldada') or ct):
+        raise ValueError('O caminho de corte exige solta ou soldada e transferência integral pelas soldas.')
     c='B' if any(acoes[1:]) else ('C1' if acoes[0]>0 else 'T1')
     q=montar(c,t,d,i,tipo,ct,acoes,hef,curta,alma=alma,solda=solda)
+    if caminho is not None:
+        from caminho29 import aplicar
+        aplicar(q,caminho)
     q.curta=curta
     if c=='B':
         if not acoes[2] and not acoes[3]:q.espelho=0
@@ -86,7 +91,7 @@ def serializar(v):
     return json.dumps(v,default=serial,ensure_ascii=False,indent=1,allow_nan=False)
 if __name__=='__main__':
     entrada=json.loads(sys.stdin.read())
-    if set(entrada)-{"acoes","t","d","tipo","hef","i","escala","curta","solda","alma","apoio_elastico"}:
+    if set(entrada)-{"acoes","t","d","tipo","hef","i","escala","curta","solda","alma","apoio_elastico","caminho"}:
         raise ValueError("Use o arquivo de entradas exportado pelo modelo 3D.")
     with redirect_stdout(sys.stderr):v=calcular(**entrada)
     print(serializar(v))

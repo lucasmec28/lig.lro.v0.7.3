@@ -75,7 +75,26 @@ def _indice():
     return {n: ler(n)["resumo"] for n in [*casos(), *adicionais(), *novos(), *novos_apoio()]}
 
 
+@lru_cache(maxsize=4)
+def acervo29(caminho, parte="rigido"):
+    """O ensaio biaxial R29 possui campo próprio para cada caminho de corte."""
+    from .modelo.campos import entrada, assinatura
+    if caminho not in ("solta", "soldada") or parte not in ("rigido","apoio"):
+        raise ValueError("Caminho ou arquivo inválido.")
+    arquivo=ARQUIVO.parent / "casos_r29" / (caminho+".zip")
+    with ZipFile(arquivo) as z:
+        v=json.loads(z.read(parte+".json"))
+    ref=entrada(ler("Bt44_5"))
+    ref.update(caminho=caminho)
+    for campo in (v["solucoes"] if parte=="apoio" else [v]):
+        if entrada(campo)!=ref or campo["campos"]["assinatura"]!=assinatura(campo):
+            raise ValueError("Caso R29 incompatível com o detalhe.")
+    return v
+
+
 def correspondente(p):
+    if p.get("caminho"):
+        return None  # A campanha histórica restringia os quatro furos em z=0.
     for n, r in _indice().items():
         if (r.get("solda", "filetes"), r.get("alma", 6)) != (p.get("solda", "filetes"), p.get("alma", 6)):
             continue

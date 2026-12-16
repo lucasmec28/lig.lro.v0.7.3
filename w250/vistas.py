@@ -82,7 +82,8 @@ def _planta(c,obj,centro,altura,numerar=True):
     for h in obj['hastes']:
         x,y=pt(h['x_mm'],h['y_mm'])
         a=r['arruela']*s/2
-        c.ret(x-a,y-a,x+a,y+a,BRANCO,"#92AEB8",2)
+        soldada=obj.get("r29",{}).get("soldada")
+        c.ret(x-a,y-a,x+a,y+a,BRANCO,COBRE if soldada else "#92AEB8",5 if soldada else 2)
         c.circ(x,y,r['furo']*s/2,"#CEE4E3",VERDE,2)
         c.circ(x,y,r['diametro']*s/2,VERDE)
         if numerar:c.texto(x,y,str(h['haste']),26,BRANCO,bold=True)
@@ -181,7 +182,8 @@ def geometria(obj,anc):
     c.texto(409,683,f"Bordas   X {fmt(w/2-hx)}   /   Y {fmt(h/2-hy)}    •    Furos Ø{fmt(r['furo'])}",29,COTA)
     _iso(c,obj)
     c.texto(1268,639,f"Chapa {fmt(r['t'])} mm    •    Graute {fmt(r['graute'])} mm",31,AZUL,bold=True)
-    c.texto(1268,683,f"Arruelas soltas {fmt(r['arruela'])} × {fmt(r['arruela'])} × {fmt(r['ta'])} mm",29,COTA)
+    junta="soldadas" if obj.get("r29",{}).get("soldada") else "soltas"
+    c.texto(1268,683,f"Arruelas {junta} {fmt(r['arruela'])} × {fmt(r['arruela'])} × {fmt(r['ta'])} mm",29,COTA)
     return c.png()
 
 
@@ -191,6 +193,15 @@ def reacoes(obj,anc):
     c.texto(740,44,'Esforços nos chumbadores',35,AZUL,'lm',True)
     c.linha([(690,30),(690,820)],CINZA)
     pt,_=_planta(c,obj,(335,365),522)
+    # Direção do corte entregue à fundação, sem confundir com a reação sobre a placa.
+    com_corte=obj.get("r29",{}).get("Vsd_kN",0)>0
+    if com_corte:
+        for h in obj["hastes"]:
+            if h["V_kN"] <= 0:
+                continue
+            x,y=pt(h["x_mm"],h["y_mm"])
+            u,vx=h["Vx_kN"]/h["V_kN"],-h["Vy_kN"]/h["V_kN"]
+            c.seta(x+25*u,y+25*vx,x+76*u,y+76*vx,"#194AA1",6)
     x,y=pt(v['x_mm'],v['y_mm'])
     c.circ(x,y,16,COBRE,BRANCO,3)
     centro=p['centro_mm']
@@ -205,7 +216,8 @@ def reacoes(obj,anc):
     c.pol([(23,781),(35,769),(47,781),(35,793)],VERDE)
     c.texto(64,781,'Centro da reação de apoio' if centro else 'Sem compressão no apoio',29,AZUL,'lm',True)
     if centro:c.texto(64,823,coord(centro),29,COTA,'lm')
-    c.texto(740,103,'Forças em kN    •    Barras proporcionais à tração',30,COTA,'lm')
+    legenda="kN   •   Setas azuis de corte   •   Barras de tração" if com_corte else "Forças em kN    •    Barras proporcionais à tração"
+    c.texto(740,103,legenda,30,COTA,'lm')
     cols=(750,1187,1342,1497,1675)
     for x,n in zip(cols,['Haste','Tração','Vx','Vy','U haste']):
         c.texto(x,180,n,29,COTA,'lm' if x==750 else 'rm',True)

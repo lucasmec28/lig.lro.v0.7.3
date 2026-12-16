@@ -25,7 +25,7 @@ def test_edicao_do_fuste_e_memoria():
     a.text_input(key="w250_titulo").set_value("Exemplo de cálculo")
     a.number_input(key="w250_fck").set_value(35.).run()
     assert not a.exception
-    assert a.metric[0].value=='1,135'
+    assert a.metric[0].value=='1,133'
     assert any("ACI f′c = 35 MPa" in x.value and "Graute = 70 MPa" in x.value for x in a.caption)
     a.checkbox(key='w250_igual').uncheck()
     a.checkbox(key='w250_duplo').uncheck().run()
