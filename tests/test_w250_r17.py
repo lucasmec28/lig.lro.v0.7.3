@@ -117,9 +117,8 @@ def test_estado_e_linearidade():
 def test_tela_e_memorias():
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),default_timeout=85).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
-    seletor = app.radio(key="bb_metodo")
-    assert seletor.options[1].endswith("R30")
-    seletor.set_value(seletor.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in app.radio)
+    app.radio(key="w250_origem").set_value("Campanha calculada").run()
     from w250.dados import acervo29
     from w250.modelo.detalhe29 import aplicar
     # O MEF da R29 resolve o corte do caso biaxial no plano de contato do furo.
@@ -141,6 +140,7 @@ def test_tela_e_memorias():
             assert "R30" in doc.sections[0].header.paragraphs[0].text
             assert "Usup" not in txt and "Uloc" in txt and status in txt
     app.radio(key="w250_origem").set_value("Nova combinação").run()
+    app.radio(key="w250_presets").set_value("B").run()
     app.selectbox(key="w250_tp").select(44.5).run()
     next(b for b in app.button if b.label=="Resolver pelo MEF").click().run()
     assert not app.exception and app.metric[0].value=="1,133"

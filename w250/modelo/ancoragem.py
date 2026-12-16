@@ -44,6 +44,11 @@ def conferir_fuste(obj, anc):
         if 'r29' not in obj or anc.get('r30', {}).get('identificacao') != identificacao(obj):
             raise ValueError('Detalhe ou ações incompatíveis com a ancoragem. Recalcule antes de exportar.')
 
+    if "r31" in obj:
+        e = obj["r31"]
+        if e["fuste"] != dados_fuste(anc) or e["referencia"] != anc.get("r30", {}).get("identificacao"):
+            raise ValueError("A leitura R31 não corresponde ao fuste ou detalhe atual.")
+
 
 def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=None):
     r=obj['resumo'];hastes=obj['hastes'];hef=r['hef'];db=r['diametro']

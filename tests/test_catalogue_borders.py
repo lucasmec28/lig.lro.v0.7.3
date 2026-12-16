@@ -9,7 +9,7 @@ class TestCatalogueBorders(unittest.TestCase):
         self.assertTrue(VALIDATED_LOCAL <= ids)
         self.assertEqual(ids - VALIDATED_LOCAL, {
             "single_plate", "column_web_double_cover", "beam_web_double_cover",
-            "base_plate_fixed", "base_w_biaxial", "base_plate_w_analytical",
+            "base_plate_fixed", "base_plate_w_analytical",
             "base_plate_channel", "beam_on_beam", "seated_variants",
             "welded_coverplate_splice",
         })
@@ -17,6 +17,16 @@ class TestCatalogueBorders(unittest.TestCase):
         for x in ids:
             status = "validada" if x in VALIDATED_LOCAL else "pendente"
             self.assertEqual(catalogue_card_key(x), f"lro_{status}_{x}")
+
+    def test_biaxial_scope_is_local(self):
+        from w_gusset_overlay.lro.catalogue_ui import BASE_NOTES
+        family = next(f for f in FAMILIES if f.id == "base_w_biaxial")
+        self.assertEqual(catalogue_card_key(family.id), "lro_validada_base_w_biaxial")
+        self.assertEqual(family.route_select_value, "Base W sem enrijecedores · flexão biaxial")
+        for trecho in ("W 250 × 44,8", "filetes", "arruelas soldadas", "triagem",
+                       "Penetração total", "Sem aprovação automática"):
+            self.assertIn(trecho, family.scope_caption)
+        self.assertIn("triagem", BASE_NOTES[family.id])
 
     def test_unknown_starts_pending(self):
         self.assertEqual(catalogue_card_key("nova"), "lro_pendente_nova")

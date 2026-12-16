@@ -1,21 +1,17 @@
-"""Da seleção da base biaxial aos arquivos exportados no aplicativo empacotado."""
+"""Importação e exportação do formulário legado da base biaxial."""
 
 import json
 from io import BytesIO
-from pathlib import Path
 from xml.etree.ElementTree import fromstring
 
 import pytest
 from docx import Document
-from streamlit.testing.v1 import AppTest
+from auxiliar_r03 import abrir_legado
 
 
 @pytest.fixture(scope="module")
 def package():
-    app = AppTest.from_file(
-        str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60
-    ).run()
-    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+    app = abrir_legado()
     assert not app.error and not app.exception
     from lro import base_biaxial_mc as mc
 
@@ -213,12 +209,9 @@ def test_no_mixing_of_nonconverged_flexible_anchors(package, monkeypatch):
     assert not shear["flex"] and len(shear["patterns"]) == 2
 
 
-def test_r02_json_and_flexible_export_from_catalogue(package):
+def test_r02_json_and_flexible_export_from_r03(package):
     _, mc = package
-    app = AppTest.from_file(
-        str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60
-    ).run()
-    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+    app = abrir_legado()
     old = dict(mc.DATA, n=-80.0)
     old.pop("flexible")
     data = {"type": "base_w_biaxial", "version": 1, "inputs": old}

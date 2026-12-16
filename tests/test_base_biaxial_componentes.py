@@ -5,14 +5,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from streamlit.testing.v1 import AppTest
+from auxiliar_r03 import abrir_legado
 
 
 @pytest.fixture(scope="module")
 def package():
-    path = Path(__file__).resolve().parents[1] / "app.py"
-    app = AppTest.from_file(str(path), default_timeout=60).run()
-    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+    app = abrir_legado()
     assert not app.exception and not app.error
     from lro import base_biaxial_componentes as comp
     from lro.base_biaxial import Base

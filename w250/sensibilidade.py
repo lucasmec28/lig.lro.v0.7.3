@@ -110,6 +110,7 @@ def integrar(rigido,pacote,p,detalhe=None):
     indices = dict(INDICES)
     if detalhe is not None:
         from .modelo.detalhe29 import aplicar
+        from .modelo.escopo31 import registrar
         indices.update(Utransf="transferência do corte", Uarruela="arruelas")
     plano=parametros(rigido,p)
     if pacote['plano'] != plano or len(pacote['solucoes'])!=len(FATORES):
@@ -119,6 +120,7 @@ def integrar(rigido,pacote,p,detalhe=None):
     linhas=[]
     grupos_filetes=set()
     cenarios_armadura=[]
+    controles31=[]
     nominal=None
     for fator,dados in [(None,rigido),*zip(FATORES,pacote['solucoes'])]:
         obj=incorporar(dados)
@@ -145,6 +147,8 @@ def integrar(rigido,pacote,p,detalhe=None):
         apoio=anc['apoio']
         tr=z['transicao']
         if fator is not None:
+            if detalhe is not None:
+                controles31.append(registrar(obj, anc, fator))
             # Preservar os quatro esforços individuais e os outros modos da mesma solução.
             # O concreto será reavaliado para a geometria atual caso se simule a armadura.
             cenarios_armadura.append(dict(fator=fator, k=k, modelo={
@@ -181,5 +185,7 @@ def integrar(rigido,pacote,p,detalhe=None):
     nominal['estudo_apoio']=dict(fuste=dados_fuste(anc),plano=plano,linhas=linhas,mudancas=mudancas,excessos=excessos,alertas=alertas,
         cenarios_armadura=cenarios_armadura,
         envoltoria=envoltoria,divergencias=divergencias,automatico=False)
+    if controles31:
+        nominal["estudo_apoio"]["controles31"]=sorted(controles31, key=lambda c:c["fator"])
     _avisar_soldas(nominal, grupos_filetes)
     return nominal

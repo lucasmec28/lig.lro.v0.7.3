@@ -1,5 +1,6 @@
 # Ligações LRO · revisão de 16/12/2026
 
+- [Base W biaxial • R31](docs/BASE_W250_R31.md). Entrada direta pelo modelo 3D do W 250 × 44,8, sem enrijecedores. Moldura verde no escopo local, com filetes e apoio deformável. Arruelas soltas com corte ficam em triagem. A prancha cotada e os alertas acompanham as duas memórias Word.
 - [Base W biaxial • R30](docs/BASE_W250_R30.md). Verificação por fileira, sensibilidade da raiz das hastes, controle do fuste e memórias Word atualizadas. Moldura laranja.
 
 - [Base W biaxial • R29](docs/BASE_W250_R29.md). Corte por fileiras ou arruelas soldadas, verificação das arruelas e interação local do metal-base. Duas séries do exemplo Bt44_5. Em validação, com moldura laranja.
@@ -180,6 +181,6 @@ REVISÃO EDITORIAL: relatório Word resumido por família e critério, com IDs r
 
 ### Base W sem enrijecedores sob flexão biaxial
 
-No repositório, execute `streamlit run app.py` na raiz. A entrada confere a integridade dos dois módulos em `base_analitica_overlay/lro` usados para o formulário biaxial e suas verificações de componentes.
+No repositório, execute `streamlit run app.py` na raiz. O cartão abre o [modelo 3D da R31](docs/BASE_W250_R31.md). Informe os cinco esforços no plano médio da placa. Os dados do fuste e os exemplos ficam no painel lateral. A rotina R03 por componentes permanece no histórico e nas regressões.
 
-Para montar a distribuição portátil, execute `python build_w_gusset_overlay.py` em uma cópia do checkout. Distribua juntos `app.py`, `codigo_lro.zip`, `dg39_candidate.zip` e `requirements.txt` dessa cópia. O ZIP gerado já contém os módulos da base biaxial e das duas talas.
+Para montar a distribuição portátil, execute `python build_w_gusset_overlay.py` em uma cópia do checkout. Para a R31, preserve também a pasta `w250`, incluindo os arquivos de resultados, e `docs/Comparacao_W250_R31.csv`. A maneira mais simples de rodar localmente é baixar e extrair todo o repositório.

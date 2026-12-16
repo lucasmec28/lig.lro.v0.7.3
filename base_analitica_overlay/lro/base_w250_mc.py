@@ -190,6 +190,12 @@ def _subtitulo(doc, titulo, compacto=False):
         cabecalho.paragraph_format.space_after = Pt(2)
 
 
+def _compactar(paragrafos):
+    for par in paragrafos:
+        par.paragraph_format.space_after = Pt(3)
+        par.paragraph_format.line_spacing = 1
+
+
 def _entrada(doc, obj, anc, projeto, alternativa, figs):
     r, p = obj["resumo"], anc["painel"]
     detalhe = obj.get("r29")
@@ -201,12 +207,18 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     doc.add_paragraph(f"W 250 × 44,8 A572 Gr. 50, placa A36 de {_med(r['t'])} mm e "
                       f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
                       f"Malha {r['malha']}. " + detalhe_soldas(r))
+    resumos = []
+    if obj.get("r31"):
+        from w250.modelo.leitura31 import resumo as escopo
+        resumos.append(escopo(obj["r31"]))
     if "r30" in anc:
-        from w250.modelo.leitura30 import resumo
+        from w250.modelo.leitura30 import resumo as corte
+        resumos.append(corte(anc))
+    for texto in resumos:
         alerta = doc.add_paragraph()
         alerta.paragraph_format.keep_together = True
         alerta.paragraph_format.keep_with_next = True
-        decisao = alerta.add_run(resumo(anc))
+        decisao = alerta.add_run(texto)
         decisao.bold = True
         decisao.font.color.rgb = RGBColor.from_string("183F4D")
     doc.add_heading("Ações de cálculo no plano médio da placa", 2)
@@ -215,6 +227,8 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     h = doc.add_paragraph("N positivo em compressão. X paralelo às mesas. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).")
     h.paragraph_format.space_before = Pt(5)
     largura = 116 if "r30" in anc else (126 if detalhe else 141)
+    if obj.get("r31"):
+        largura = 106
     _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.", largura)
     doc.add_heading("Resultados sem crédito de armadura", 2)
     nota = doc.add_paragraph(resumo_apoio(obj))
@@ -295,6 +309,53 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
             doc.add_paragraph(f"Índice local do metal-base de {indice_solda(metal)}. Conferir o perfil e a chapa.")
         doc.add_paragraph("ABNT NBR 8800:2024 para o aço. ACI 318-19 e DG1 para a ancoragem local. "
                           "As verificações do metal-base são parciais.")
+    if obj.get("r31"):
+        _compactar(doc.paragraphs)
+
+
+def _desenho_cotado(doc, obj, anc, imagem):
+    """Registra a mesma geometria e os mesmos avisos da tela, sem alterar os índices."""
+    v = a11(obj, anc)
+    _page(doc, "Detalhe cotado da placa de base")
+    _imagem(doc, imagem, "Cotas em mm. As vistas têm escalas distintas. Os deslocamentos ex e ey "
+            "localizam o centro da placa em relação ao centro do fuste.", 172)
+    _subtitulo(doc, "Margens entre a placa e as faces do fuste", compacto=True)
+    _table(doc, ("Eixo", "Placa (mm)", "Fuste (mm)", "Face negativa (mm)", "Face positiva (mm)"),
+           [("X", _med(v["b"]), _med(v["bx"]), _med(v["m_xm"]), _med(v["m_xp"])),
+            ("Y", _med(v["l"]), _med(v["by"]), _med(v["m_ym"]), _med(v["m_yp"]))],
+           [9, 17, 17, 29, 28], compact=True)
+    nota = doc.add_paragraph(f"Para acomodar a projeção do graute a 45°, reservar {_med(v['h_grout'])} mm "
+                             "em cada face. Margem negativa indica que a placa ultrapassa o fuste.")
+    nota.paragraph_format.space_before = Pt(5)
+    avisos = obj.get("interferencias", [])
+    _subtitulo(doc, "Interferências a conferir" if avisos else "Conferência de montagem", compacto=True)
+    for aviso in avisos:
+        p = doc.add_paragraph()
+        p.paragraph_format.keep_together = True
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.line_spacing = 1
+        marca = p.add_run("•  ")
+        marca.font.color.rgb = RGBColor.from_string("A34C17")
+        p.add_run(aviso).font.size = Pt(11)
+    doc.add_paragraph(("Os alertas não impedem o cálculo. " if avisos else "") +
+                      "Conferir tolerâncias, acesso para aperto e espaço para soldagem antes da fabricação. "
+                      "Recalcular se houver alteração das medidas.")
+
+
+def _escopo_local(doc, escopo, curta):
+    """Exibe os mesmos limites, grupos e pressões da tela, sem alterar os índices."""
+    from w250.modelo.leitura31 import tabelas, textos
+    if curta:
+        _subtitulo(doc, "Alcance da verificação local", compacto=True)
+    else:
+        _page(doc, "Escopo, contato e ancoragem")
+    for texto in textos(escopo, curta=curta):
+        p = doc.add_paragraph(texto)
+        p.paragraph_format.keep_together = True
+    pesos = {"Apoio": 14, "Regiões": 14, "p máx. (MPa)": 19, "Hastes em tração": 24, "Cone crítico": 22}
+    for titulo, cab, corpo in tabelas(escopo, curta=curta):
+        _subtitulo(doc, titulo, compacto=curta)
+        _table(doc, cab, corpo, [pesos.get(c, 14) for c in cab], (0, len(cab) - 1), compact=curta)
 
 
 def _nota_arruela(doc, detalhe):
@@ -445,6 +506,7 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
         _orientacao(doc, obj)
         for alerta in conferencia_solda(v)[1]:
             doc.add_paragraph(alerta)
+        inicio_concreto = len(doc.paragraphs)
         _page(doc, "Concreto e execução")
         doc.add_heading("Geometria e materiais", 2)
         doc.add_paragraph(f"Fuste {_med(painel['bx'])} × {_med(painel['by'])} × {_med(painel['h'])} mm. "
@@ -462,6 +524,8 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
         else:
             doc.add_paragraph("Arruelas soltas, sem atrito. A mobilização simultânea das hastes no corte depende da montagem. "
                               + corte)
+        if obj.get("r31"):
+            _escopo_local(doc, obj["r31"], curta=True)
         doc.add_heading("Limites da análise", 2)
         doc.add_paragraph(escopo)
         doc.add_paragraph("Conferir também arruelas, soldas, montagem e rigidez global do engaste.")
@@ -470,6 +534,8 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
             doc.add_heading("Pendências deste caso",2)
             for aviso in pendentes:
                 doc.add_paragraph(aviso)
+        if obj.get("r31"):
+            _compactar(doc.paragraphs[inicio_concreto:])
         if alternativa is not None:
             _alternativa(doc,alternativa)
         return
@@ -759,6 +825,11 @@ def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
         from w250.figuras import gerar
         figuras=gerar(obj,anc)
     _entrada(doc, obj, anc, projeto, alternativa, figuras)
+    cotado = figuras.get("cotado")
+    if obj.get("r31") and isinstance(cotado, bytes) and cotado.startswith(b"\x89PNG\r\n\x1a\n"):
+        _desenho_cotado(doc, obj, anc, cotado)
+    if obj.get("r31") and not curta:
+        _escopo_local(doc, obj["r31"], curta=False)
     if obj.get("r29"):
         _detalhe_local(doc, obj, anc, curta)
     _sensibilidade(doc, obj, anc, curta)

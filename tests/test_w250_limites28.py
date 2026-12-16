@@ -39,8 +39,8 @@ def test_limite_na_tela_nas_equacoes_e_nas_tabelas(monkeypatch):
     tela = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"),
                              default_timeout=120).run()
     tela.button(key="nav_guide_card_base_w_biaxial").click().run()
-    metodo = tela.radio(key="bb_metodo")
-    metodo.set_value(metodo.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in tela.radio)
+    tela.radio(key="w250_origem").set_value("Campanha calculada").run()
     tela.selectbox(key="w250_caso").select("T1_11_6")
     tela.number_input(key="w250_Basebx").set_value(760.)
     for largura, esperado, lado in ((775., 1.000440499, ">"), (775.4, .999677321, "<")):

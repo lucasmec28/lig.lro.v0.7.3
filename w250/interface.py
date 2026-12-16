@@ -1,9 +1,10 @@
-"""Estudo local MEF da placa sem enrijecedores. Não libera a ligação."""
+"""Verificação local pelo MEF da placa sem enrijecedores, com decisão por combinação."""
 
 from threading import Lock
 from lro.base_medidas import a11, linhas, notas
 from lro.base_w250_mc import word
-from . import painel, mapa_solda, sensibilidade as sa
+from . import desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
+from .modelo import arruela29
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
 from .modelo.detalhe29 import aplicar
@@ -79,7 +80,8 @@ def mef(p, forcar=False):
                 input=json.dumps(p).encode(),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                env={**os.environ, "PYTHONUTF8": "1"},
+                env={**os.environ, "PYTHONUTF8": "1", "OPENBLAS_NUM_THREADS": "1",
+                     "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"},
                 timeout=900,
             )
         except subprocess.TimeoutExpired as exc:
@@ -248,42 +250,57 @@ def _tabelar_corte(anc):
         st.dataframe(registros, hide_index=True, width="stretch")
 
 
-def render():
-    st.caption(
-        "W 250 × 44,8   /   A572 Gr. 50    •    A36    •    E70    •    F1554 Gr. 55    /    R30"
-    )
-    st.warning(
-        "**Em validação. Sem aprovação automática.** Transferência integral pelas soldas. Avaliar a pressão de apoio e o detalhe de fabricação. O corte é estático, sem atrito e sem torção."
-    )
-    p,projeto=painel.concreto()
-    st.caption(f"**Fuste**  {f(p['bx'],1)} × {f(p['by'],1)} × {f(p['h'],1)} mm  ·  "
-               f"fck {f(p['fck'],1)} MPa  ·  f′c {f(p['fc_aci'],1)} MPa  ·  Graute {f(p['graute'],1)} MPa. "
-               "Edite o projeto, o fuste e os materiais no painel lateral.")
-    st.caption("N positivo comprime e negativo traciona. Mx atua no eixo forte, paralelo às mesas. My atua no eixo fraco. "
-               "Forças em kN e momentos em kN·m. Momentos físicos (−Mx, −My, 0).")
+def _arruelas():
     soldada=st.checkbox("Arruelas superiores soldadas à placa",key="w250_arruela_soldada",
         help="Exige quatro arruelas especiais centradas e soldadas pelo perímetro. Não se solda a haste.")
     perna=None
     if soldada:
         perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,6.,.5,key="w250_arruela_perna")
-        st.caption("O MEF divide Vx e Vy por quatro. O controle adicional verifica a dupla de cada eixo conforme a borda. Furo da arruela Ødb + 1,5 mm. "
+        st.caption("Com corte, V/4 depende do ajuste e da centragem das quatro arruelas e da solda perimetral em obra. "
                    "A solda de cada arruela deve desenvolver a resistência integral da haste ao corte.")
     else:
-        st.caption("Cada componente de corte solicita a primeira fileira no sentido da força após a acomodação. "
+        st.caption("Arruelas soltas. "
                    "Com corte, use apenas para triagem até comprovar a transferência e as tolerâncias de montagem.")
     detalhe29=dict(soldada=soldada, perna=perna)
     caminho="soldada" if soldada else "solta"
-    so_rigido=st.checkbox("Consultar apenas o apoio rígido de referência",key="w250_referencia",
-                   help="Para comparar com o acervo anterior. Esta opção não verifica a sensibilidade do apoio.")
+    return detalhe29, caminho
+
+
+def _previa(r,p,detalhe,acoes):
+    soldada=detalhe["soldada"]
+    if soldada:
+        a=arruela29.calcular(r,0.,0.,**detalhe)
+        st.caption(f"Perna da arruela de {painel.fmt(a['perna_min_mm'])} a {painel.fmt(a['perna_max_mm'])} mm "
+                   "para a geometria nominal. Confirmar a resistência no cálculo.")
+    avisos=interferencias31.avisos(r,p,**detalhe)
+    if soldada:
+        avisos.extend(interferencias31.transicoes(r,p,acoes[3:]))
+    for texto in avisos:
+        st.warning(texto)
+    png=desenho31.desenhar(r,p,**detalhe)
+    st.image(png,width="stretch",caption="Planta e corte da geometria atual em mm. Amplie para conferir as cotas.")
+    return png,avisos
+
+
+def render():
+    st.caption("**W 250 × 44,8**  ·  Perfil A572 Gr. 50  ·  Chapa A36  ·  E70  ·  4 chumbadores F1554 Gr. 55  ·  R31")
+    st.caption("Verificação local para ações estáticas, sem torção ou atrito. Transferência integral pelas soldas. "
+               "Sem aprovação automática. Confira o resultado de cada combinação e as condições de montagem.")
+    p,projeto=painel.concreto()
+    if p["fck"] > 50:
+        st.warning("fck acima de 50 MPa. Apenas estudo fora da faixa da NBR 8800:2024 para o apoio.")
+    st.caption(f"**Fuste**  {painel.fmt(p['bx'])} × {painel.fmt(p['by'])} × {painel.fmt(p['h'])} mm  ·  "
+               f"fck {painel.fmt(p['fck'])} MPa  ·  f′c {painel.fmt(p['fc_aci'])} MPa  ·  Graute {painel.fmt(p['graute'])} MPa. "
+               "Edite o fuste e os materiais no painel lateral.")
     ids = casos_integral() + list(adicionais()) + list(novos()) + list(novos_apoio())
     prontos=sa.disponiveis()
     ids=sorted(ids,key=lambda n:(n not in prontos,n!="T1_11_6"))
-    op = st.radio(
-        "Origem dos esforços",
-        (["Campanha calculada"] if ids else []) + ["Nova combinação"],
-        horizontal=True,
-        key="w250_origem",
-    )
+    with st.sidebar.expander("Casos calculados e apoio de referência"):
+        op=st.radio("Origem dos esforços",["Nova combinação"]+(["Campanha calculada"] if ids else []),key="w250_origem")
+        so_rigido=st.checkbox("Consultar apenas o apoio rígido de referência",key="w250_referencia",
+                   help="Consulta parcial. Esta opção não verifica a sensibilidade do apoio.")
+    if so_rigido:
+        st.info("Consulta parcial com apoio rígido. Desmarque a opção no painel lateral para verificar as quatro rigidezes.")
     resolver_agora=False
     if op == "Campanha calculada":
         st.caption("A indicação de 4 rigidezes vale para fck de 25 MPa e altura de 900 mm. "
@@ -297,13 +314,20 @@ def render():
               index=painel.lembrar("w250_caso",lista),
               help="Pesquise pelo código, pela ação ou pela espessura da placa. H, I, J e M identificam as malhas.")
         painel.guardar("w250_caso","w250_com_mapa")
+        detalhe29,caminho=_arruelas()
         obj=acervo29(caminho) if n=="Bt44_5" else ler(n)
+        ri=obj["resumo"]
+        png,avisos=_previa(ri,p,detalhe29,[ri[k] for k in ("N","Mx","My","Vx","Vy")])
     else:
         nome,acoes=painel.acoes_livres()
         rotulos = {"filetes":"Filetes nas mesas e na alma",
                    "mista":"Penetração total nas mesas e filetes na alma",
                    "total":"Penetração total nas mesas e na alma"}
-        modo = st.radio("Solda do perfil à placa", MODOS, format_func=rotulos.get,
+        st.markdown("#### Placa, soldas e chumbadores")
+        st.caption("Partida do exemplo Mx15  ·  Chapa de 44,5 mm, filetes de 10 e 6 mm, hastes de 1½″ e "
+                   "embutimento de 400 mm. Ajuste às ações e ao detalhe do seu projeto.")
+        modo = st.sidebar.expander("Soldagem do perfil • opções de estudo").radio(
+                        "Solda do perfil à placa", MODOS, format_func=rotulos.get,
                         index=painel.lembrar("w250_solda",MODOS), key="w250_solda")
         if modo != "filetes":
             st.info("Penetração total (PT) em estudo. O modelo considera a continuidade das partes fundidas. "
@@ -311,7 +335,7 @@ def render():
         c = st.columns(3)
         op_t=[19,22,25,32,38,44.5,50,63]
         t = c[0].selectbox(
-            "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,3),
+            "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,5),
             key="w250_tp",help="As espessuras disponíveis correspondem às malhas do estudo."
         )
         d = alma = 0
@@ -329,11 +353,11 @@ def render():
         tipos = {"D38": "1½″", "D32": "1¼″", "D44": "1¾″ • placa ampliada"}
         tipo = c[0].selectbox("Chumbadores", list(tipos), format_func=tipos.get,key="w250_tipo",index=painel.lembrar("w250_tipo",list(tipos)))
         hef = c[1].number_input("Embutimento efetivo (mm)", 100.0, 635.0, st.session_state.get("ultimo_w250_hef",400.0), 10.0,key="w250_hef",help="Faixa numérica do estudo de 100 a 635 mm. Não é um intervalo normativo.")
-        with st.expander("Hipóteses do modelo"):
-            co = st.columns(3)
+        detalhe29,caminho=_arruelas()
+        with st.sidebar.expander("Malha e hipóteses do modelo"):
             lista_malhas = malhas(modo,d)
             chave = "w250_terminacaoPT" if modo!="filetes" else ("w250_terminacao10" if d>=10 else "w250_terminacao6")
-            i = co[0].selectbox(
+            i = st.selectbox(
                 "Malha e recuo",
                 lista_malhas,index=painel.lembrar(chave,lista_malhas),key=chave,
                 format_func={
@@ -345,11 +369,11 @@ def render():
             )
             escala = 1.
             if modo != "total":
-                escala = co[1].selectbox("Rigidez dos filetes × G/a", (1.0, 0.5, 2.0),key="w250_escala",index=painel.lembrar("w250_escala",[1.,.5,2.]))
+                escala = st.selectbox("Rigidez dos filetes × G/a", (1.0, 0.5, 2.0),key="w250_escala",index=painel.lembrar("w250_escala",[1.,.5,2.]))
                 painel.guardar("w250_escala")
             else:
-                co[1].caption("A continuidade da PT dispensa o fator de rigidez dos filetes.")
-            curta = co[2].checkbox("Limitar trecho axial no concreto a 180 mm",value=st.session_state.get("ultimo_w250_curta",False),key="w250_curta")
+                st.caption("A continuidade da PT dispensa o fator de rigidez dos filetes.")
+            curta = st.checkbox("Limitar trecho axial no concreto a 180 mm",value=st.session_state.get("ultimo_w250_curta",False),key="w250_curta")
             st.caption(
                 "O trecho axial altera a rigidez da haste. A profundidade física até a face superior da porca rege os cálculos de concreto. O contato do apoio é unilateral. A rigidez do concreto é estimada pela geometria e pelo fck."
             )
@@ -357,10 +381,13 @@ def render():
         args = dict(acoes=acoes,t=t,d=d,tipo=tipo,i=i,hef=hef,escala=escala,curta=curta,alma=alma,solda=modo)
         if any(acoes[3:]):
             args["caminho"]=caminho
-        detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.)
+        ri,detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.)
+        png,avisos=_previa(ri,p,detalhe29,acoes)
+        painel.quadro(linhas(detalhe),notas(detalhe),detalhe)
         impedimento=painel.validar(args,p,detalhe)
-        if impedimento:st.warning(impedimento)
-        st.download_button(
+        if impedimento:
+            (st.warning if any(acoes) else st.caption)(impedimento)
+        st.sidebar.download_button(
             "Salvar entradas do MEF",
             json.dumps(args if so_rigido else dict(args,apoio_elastico=dict(h=p["h"],fck=p["fck"])), indent=2),
             "entrada_W250.json",
@@ -378,7 +405,7 @@ def render():
                     st.session_state.w250_calculado = (args, mef(args))
             except ValueError as e:
                 st.error(str(e))
-        if "w250_calculado" not in st.session_state:
+        if impedimento or "w250_calculado" not in st.session_state:
             st.stop()
         ant, obj = st.session_state.w250_calculado
         if ant != args:
@@ -388,6 +415,7 @@ def render():
         if n=="Livre":
             n="Nova_"+nome
             obj=dict(obj,resumo=dict(obj["resumo"],id=n))
+    soldada=detalhe29["soldada"]
     try:
         referencia=incorporar(obj)
         avaliar(referencia,**p)
@@ -417,10 +445,12 @@ def render():
     )
     try:
         anc = avaliar(obj, **p)
+        obj = escopo_ui.preparar(obj, anc, projeto)
     except ValueError as e:
         st.error(str(e))
         st.stop()
-    obj=painel.campo_campanha(obj,mef)
+    obj=dict(painel.campo_campanha(obj,mef),interferencias=avisos)
+    escopo_ui.mostrar(obj["r31"])
     _mostrar_corte(anc)
     _mostrar_apoio(obj,anc)
     z = anc["painel"]
@@ -496,10 +526,11 @@ def render():
     v = a11(obj, anc)
     medidas = linhas(v)
     recomendacoes = notas(v)
-    figs=painel.imagens(obj,anc)
+    figs=dict(painel.imagens(obj,anc),cotado=png)
     st.subheader("Mapas e detalhes")
     painel.desenhos(figs,obj)
-    painel.quadro(medidas,recomendacoes,v)
+    if op == "Campanha calculada":
+        painel.quadro(medidas,recomendacoes,v)
     st.subheader("Verificações por componente")
     t1, t2, t3, t4, t5 = st.tabs(
         ["Concreto e ancoragem", "Armadura", "Hastes, arruelas e chapa", "Soldas", "Premissas"]
@@ -751,7 +782,7 @@ def render():
                "O nome do projeto é editável no painel lateral.")
     exp = dict(
         obj,
-        ancoragem=anc, projeto=projeto, revisao="R30", mapa_chapa=bool(figs["mef"]),
+        ancoragem=anc, projeto=projeto, revisao="R31", mapa_chapa=bool(figs["mef"]),
         armadura_alternativa=alt,
         premissas=premissas(obj, anc),
         medidas=medidas,
@@ -765,7 +796,7 @@ def render():
         col.download_button(
             "Word • " + tipo.lower(),
             word(obj, anc, alternativa=alt, curta=curta, projeto=projeto, figuras=figs),
-            "W250_R30_" + n + "_" + tipo + ".docx",
+            "W250_R31_" + n + "_" + tipo + ".docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
         )
@@ -774,15 +805,16 @@ def render():
         "Memória com premissas",
         (
             memoria(obj, anc, alt)
+            + ("\n\n## Alertas do detalhe\n\n" + "\n\n".join(avisos) if avisos else "")
             + "\n\n## Recomendações\n\n"
             + "\n\n".join(recomendacoes)
         ).encode("utf8"),
-        "W250_R30_" + n + ".md",
+        "W250_R31_" + n + ".md",
         "text/markdown",
     )
     c2.download_button(
         "Resultados completos",
         json.dumps(exp, allow_nan=False, ensure_ascii=False, indent=1).encode("utf8"),
-        "W250_R30_" + n + ".json",
+        "W250_R31_" + n + ".json",
         "application/json",
     )

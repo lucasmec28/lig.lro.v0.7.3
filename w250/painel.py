@@ -26,7 +26,7 @@ def concreto():
     opcoes = {**cenarios, "Estudo • 800 × 950 mm": (800,950,0,0),
               "Estudo • 850 × 1.000 mm": (850,1000,0,0),
               "Estudo • 750 × 900 mm": (750,900,0,0)}
-    ch=st.sidebar.selectbox("Cenário de partida", list(opcoes),key="w250_cenario",
+    ch=st.sidebar.expander("Exemplos de fuste").selectbox("Cenário de partida", list(opcoes),key="w250_cenario",
          help="Exemplos de geometria editáveis. Cada cenário mantém seus ajustes durante a sessão.")
     bx,by,ex,ey=opcoes[ch]
     p={}
@@ -92,17 +92,22 @@ def descrever(caso,disponiveis):
 def acoes_livres():
     presets={"B":(-100.,15/2**.5,15/2**.5,12.,-16.),"T1":(-160.,0.,0.,0.,0.),
              "C1":(600.,0.,0.,0.,0.),"Mx":(0.,15.,0.,0.,0.),"My":(0.,0.,15.,0.,0.),"Livre":(0.,)*5}
-    nome=st.radio("Valores de partida",list(presets),horizontal=True,key="w250_presets",index=lembrar("w250_presets",list(presets)),
+    exemplos=st.sidebar.expander("Exemplos de esforços")
+    nome=exemplos.radio("Valores de partida",list(presets),horizontal=True,key="w250_presets",index=lembrar("w250_presets",list(presets),5),
         help="B combina as cinco ações. T1 e C1 iniciam em tração e compressão. Mx e My iniciam em flexão pura. Livre começa zerado.")
-    st.caption("Edite as ações de cálculo no plano médio da placa. O app conserva as edições de cada opção na sessão.")
+    st.markdown("#### Esforços de cálculo no plano médio da placa")
+    st.caption("N positivo comprime e negativo traciona. Mx atua no eixo forte X, paralelo às mesas. My atua no eixo fraco Y. "
+               "Momentos físicos (−Mx, −My, 0).")
+    if nome!="Livre":
+        st.info(f"Exemplo {nome} em edição. Volte a Livre em Exemplos de esforços para recuperar a sua combinação.")
     memoria=st.session_state.setdefault("w250_acoes_editadas",{})
     def restaurar(op):
         st.session_state["w250_acoes_editadas"].pop(op,None)
         for k,x in zip(("N","Mx","My","Vx","Vy"),presets[op]):
             st.session_state["w250_"+op+k]=x
-    st.button("Restaurar ações de partida",key="w250_restaurar",on_click=restaurar,args=(nome,))
+    exemplos.button("Restaurar ações de partida",key="w250_restaurar",on_click=restaurar,args=(nome,))
     acoes=[col.number_input(k+(" (kN·m)" if k.startswith("M") else " (kN)"),
-                value=float(y),format="%.6f",key="w250_"+nome+k)
+                value=float(y),format="%.6f" if nome=="B" else "%.3f",key="w250_"+nome+k)
            for k,col,y in zip(("N","Mx","My","Vx","Vy"),st.columns(5),memoria.get(nome,presets[nome]))]
     memoria[nome]=acoes
     return nome,acoes
@@ -128,13 +133,16 @@ def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.):
     medidas,alertas=conferencia_solda(v)
     st.caption(medidas)
     for aviso in alertas:st.warning(aviso)
+    bx,by=v["b"]+2*(g+abs(p["ex"])),v["l"]+2*(g+abs(p["ey"]))
+    st.caption(f"**Sugestão geométrica**  ·  Para conter o graute a 45° com estes deslocamentos, reserve ao menos "
+               f"{fmt(bx)} × {fmt(by)} mm em planta. Verifique também as bordas e a ancoragem.")
     with st.expander("Comparar o detalhe antes do cálculo"):
         st.write(notas(v)[0])
         for tx in avisos_estudo(v):st.write(tx)
         limites=minimos_bloco(v)
         st.write("Referências A36 para X, Y e altura do fuste em mm  ·  "+" × ".join(fmt(x) for x in limites))
         st.caption(h["hef"]+" "+h["h_grout"])
-    return v
+    return r,v
 
 
 def validar(args,p,v):

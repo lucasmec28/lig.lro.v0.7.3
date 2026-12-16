@@ -1,4 +1,4 @@
-"""Regressões de contato, recálculo, variações do fuste e exportações R30."""
+"""Regressões de contato, recálculo, variações do fuste e exportações R31."""
 from copy import deepcopy
 from pathlib import Path
 from io import BytesIO
@@ -107,14 +107,14 @@ def test_fluxo_apoio_e_exportacoes(monkeypatch):
     monkeypatch.setattr(DeltaGenerator,'download_button',capturar)
     a=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'),default_timeout=120).run()
     a.button(key='nav_guide_card_base_w_biaxial').click().run()
-    m=a.radio(key='bb_metodo')
-    m.set_value(m.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in a.radio)
+    a.radio(key="w250_origem").set_value("Campanha calculada").run()
     assert not a.exception and not a.checkbox(key='w250_referencia').value
     a.selectbox(key='w250_cenario').select('Estudo • 750 × 900 mm')
     a.selectbox(key='w250_caso').select('Bt44_5').run()
     assert not a.exception and a.metric[-1].value=='1,136'
     assert any('tração próxima de zero' in m.value for m in a.warning)
-    prefixo='W250_R30_Bt44_5'
+    prefixo='W250_R31_Bt44_5'
     for modo in ('Resumida','Completa'):
         d=Document(BytesIO(saidas[prefixo+'_'+modo+'.docx']))
         texto=' '.join(p.text for p in d.paragraphs)
@@ -148,4 +148,4 @@ def test_fluxo_apoio_e_exportacoes(monkeypatch):
     a.button(key='w250_editar').click().run()
     next(b for b in a.button if b.label=='Resolver pelo MEF').click().run()
     assert not a.exception and a.session_state['w250_calculado'][1]['resumo']['id']=='C400_11_6'
-    assert 'estudo_apoio' in json.loads(saidas['W250_R30_C400_11_6.json'])
+    assert 'estudo_apoio' in json.loads(saidas['W250_R31_C400_11_6.json'])

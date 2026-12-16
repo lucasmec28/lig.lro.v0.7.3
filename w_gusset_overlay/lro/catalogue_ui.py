@@ -26,7 +26,7 @@ BASE_NOTES = {
     'base_plate_fixed': 'Para reabrir casos antigos com quatro hastes externas. Para novos casos uniaxiais, use o cartão Eixo forte.',
     'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
     'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
-    'base_w_biaxial': 'Quatro hastes externas. N, Mx e My. A placa flexível é opcional. Verificações parciais.',
+    'base_w_biaxial': 'Sem enrijecedores, com filetes e quatro chumbadores. Com corte, confirmar a montagem das arruelas soldadas. Arruelas soltas com corte servem apenas para triagem.',
     'base_plate_w_analytical': 'Duas chapas laterais contínuas. Modelo complementar com convenção de momentos própria.',
 }
 EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; as origens estão indicadas no manifesto. '
@@ -40,7 +40,7 @@ EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; 
 # Ver docs/VALIDACAO_CATALOGO.md.
 VALIDATED_LOCAL = frozenset({
     'w_brace_gusset', 'end_plate_pinned', 'end_plate_moment',
-    'base_w_uniaxial', 'base_plate_pinned',
+    'base_w_uniaxial', 'base_plate_pinned', 'base_w_biaxial',
     'w_splice_conventional', 'welded_w_splice',
     'double_angle_r016', 'welded_double_angle_r015', 'coped_double_angle_r017',
     'axial_double_angle_bolted', 'axial_single_angle_bolted',
@@ -86,13 +86,20 @@ def catalogue_assets():
         family_id = record['id']
         if family_id == "base_plate_fixed":
             record["title"] = "Base W · engastada · versão anterior"
+        if family_id == 'base_w_biaxial':
+            # A miniatura antiga representava o contato simplificado da R03.
+            record = dict(id=family_id, group='bases', file='base_w_biaxial.png',
+                          title='Base W 250 × 44,8 · flexão biaxial 3D',
+                          preset='Exemplo Mx15 com quatro chumbadores externos e arruelas soltas.',
+                          renderer='w250.vistas.geometria',
+                          alt='Planta cotada e perspectiva da base W 250 × 44,8 sem enrijecedores.')
         filename = record.get('file')
         if filename != family_id + '.png' or record.get('group') not in dict(GROUPS) or record['group'] == 'all':
             raise ValueError('Caminho ou grupo inválido de miniatura: ' + family_id)
         for field in ('title', 'preset', 'renderer', 'alt'):
             if not isinstance(record.get(field), str) or not record[field]:
                 raise ValueError('Descrição ausente de miniatura: ' + family_id)
-        if family_id in ('beam_web_double_cover', 'base_w_uniaxial'):
+        if family_id in ('beam_web_double_cover', 'base_w_uniaxial', 'base_w_biaxial'):
             result[family_id] = dict(record)
             continue
         data = (ROOT / 'data/catalogue_native' / filename).read_bytes()
@@ -231,6 +238,8 @@ def _filters_and_cards(st, state, show_cards=True, home=False):
     if not show_cards:
         return
     st.html(CARD_BORDER_CSS)
+    st.caption('Moldura verde indica rotina conferida no escopo descrito. Laranja indica validação pendente. '
+               'A cor não aprova o projeto.')
     for start in range(0, len(results), 3):
         columns = st.columns(3)
         for col, family in zip(columns, results[start:start + 3]):

@@ -5,6 +5,8 @@ from .ancoragem import conferir_fuste
 
 def versao(obj):
     """Indica a revisão do critério de leitura, inclusive nos casos de arquivo."""
+    if "r31" in obj:
+        return "R31 • apoio rígido" if obj["r31"]["rigido"] else "R31"
     if "r29" in obj:
         return "R30" if obj["resumo"].get("k_N_mm3") is not None else "R30 • apoio rígido"
     return "R28" if obj["resumo"].get("k_N_mm3") is not None else "R28 • apoio rígido"
@@ -343,6 +345,12 @@ def memoria(obj,anc,alternativa=None):
         f"Chapa {X} × {Y} × {_med(r['t'])} mm. Chumbadores Ø{_med(r['diametro'])} mm. Malha {r['malha']}.",
         ' | '.join(k+' = '+f(r[k])+(' kN·m' if k.startswith('M') else ' kN') for k in ['N','Mx','My','Vx','Vy']),
         '## Premissas e limites','\n'.join('- '+s for s in premissas(obj,anc))]
+    if "r31" in obj:
+        from . import leitura31
+        e = obj["r31"]
+        itens.extend(["## Escopo, contato e ancoragem", leitura31.resumo(e), *leitura31.textos(e), *e["pendencias"]])
+        for titulo, cab, linhas in leitura31.tabelas(e):
+            itens.extend(["### "+titulo, _tabela(cab, linhas)])
     estudo = obj.get('estudo_apoio')
     if estudo:
         plano = estudo['plano']

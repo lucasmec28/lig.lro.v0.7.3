@@ -2,11 +2,10 @@
 
 from dataclasses import replace
 from math import sqrt
-from pathlib import Path
 
 import numpy as np
 import pytest
-from streamlit.testing.v1 import AppTest
+from auxiliar_r03 import abrir_legado
 
 from base_analitica_overlay.lro.base_biaxial import Base, calculate, tension_strip
 
@@ -181,11 +180,8 @@ def test_invalid_geometry_and_nonfinite_actions():
         calculate(BASE, 0, np.nan, 0)
 
 
-def test_packaged_catalogue_and_both_axial_signs():
-    app = AppTest.from_file(
-        str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60
-    ).run()
-    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+def test_r03_both_axial_signs_and_session_persistence():
+    app = abrir_legado()
     assert not app.error and not app.exception
     assert any("Hassan" in s.value for s in app.subheader)
     assert any("4-69" in s.value for s in app.markdown)
@@ -196,8 +192,9 @@ def test_packaged_catalogue_and_both_axial_signs():
     app.number_input(key="bb_ey").set_value(180.0).run()
     assert app.error and not app.metric and not app.exception
     app.number_input(key="bb_ey").set_value(40.0).run()
-    app.selectbox(key="connection_family").select("Catálogo").run()
-    app.button(key="nav_guide_card_base_w_biaxial").click().run()
+    app.checkbox(key="teste_r03").uncheck().run()
+    assert not any(v.key == "bb_n" for v in app.number_input)
+    app.checkbox(key="teste_r03").check().run()
     assert (
         not app.error
         and not app.exception

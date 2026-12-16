@@ -1,5 +1,6 @@
-# Deployment revision: catalog validation borders, R03 + W250 R30.
+# Deployment revision: W250 R31, direct 3D plate design.
 streamlit==1.65.0
+Jinja2>=3.1.6,<4
 pandas==2.2.3
 matplotlib==3.10.8
 python-docx==1.2.0

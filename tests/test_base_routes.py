@@ -12,7 +12,7 @@ def test_base_cards_independent_inputs_and_navigation():
     cases = [
         ("base_plate_pinned", "p2a_axial", -35.0),
         ("base_w_uniaxial", "u1_axial", 250.0),
-        ("base_w_biaxial", "bb_n", 120.0),
+        ("base_w_biaxial", "w250_LivreN", 120.0),
         ("base_plate_w_analytical", "baw_N", 56.0),
     ]
     for edit in (True, False):

@@ -408,14 +408,15 @@ def show_result(case, encoded):
 
 
 def render():
+    """Único acesso do catálogo. A antiga rotina fica isolada para regressões."""
+    from w250.interface import render as render_3d
     st.title("Base W sem enrijecedores · flexão biaxial")
-    metodo = st.radio(
-        "Método de análise", ["Por componentes · R03", "Modelo 3D · W 250 × 44,8 · R30"],
-        horizontal=True, key="bb_metodo",
-    )
-    if metodo.endswith("R30"):
-        from w250.interface import render as render_3d
-        return render_3d()
+    return render_3d()
+
+
+def _render_legado():
+    """Somente leitura e testes de regressão dos projetos antigos por componentes."""
+    st.title("Base W sem enrijecedores · flexão biaxial")
     st.info(
         "Recalcule os projetos anteriores à R02 que usaram a interação biaxial do DG1. "
         "A revisão corrige a resistência em situações nas quais a placa atinge o limite de flexão antes de os chumbadores entrarem em tração."

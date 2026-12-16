@@ -23,6 +23,10 @@ def image_source(family_id):
         from .base_uniaxial import DEFAULTS, calculate
         from .base_uniaxial_desenho import png
         data = png(calculate(DEFAULTS))
+    elif family_id == 'base_w_biaxial':
+        from w250.dados import ler
+        from w250.vistas import geometria
+        data = geometria(ler('Mx15'), None)
     else:
         data = (ROOT / 'data/catalogue_native' / asset['file']).read_bytes()
     return 'data:image/png;base64,' + b64encode(data).decode('ascii')

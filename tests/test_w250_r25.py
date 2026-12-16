@@ -87,8 +87,8 @@ def test_editar_e_recalcular():
     from streamlit.testing.v1 import AppTest
     a = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"), default_timeout=90).run()
     a.button(key="nav_guide_card_base_w_biaxial").click().run()
-    m = a.radio(key="bb_metodo")
-    m.set_value(m.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in a.radio)
+    a.radio(key="w250_origem").set_value("Campanha calculada").run()
     # Conferir os valores originais do acervo em apoio rígido.
     a.checkbox(key="w250_referencia").check().run()
     a.selectbox(key="w250_caso").select("T1_11_6").run()

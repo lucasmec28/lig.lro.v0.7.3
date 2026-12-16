@@ -12,8 +12,8 @@ from w250.figuras import gerar
 def abrir():
     app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),default_timeout=85).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
-    m=app.radio(key="bb_metodo")
-    m.set_value(m.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in app.radio)
+    app.radio(key="w250_origem").set_value("Campanha calculada").run()
     assert not app.exception
     return app
 
@@ -43,6 +43,7 @@ def test_edicao_do_fuste_e_memoria():
         assert all(fig in [i.blob for i in doc.part.package.image_parts] for k,fig in figs.items()
                    if not resumo or k not in ("reacoes","subgrupo"))
     a.radio(key="w250_origem").set_value("Nova combinação").run()
+    a.radio(key="w250_presets").set_value("B").run()
     a.number_input(key="w250_BN").set_value(-110.)
     a.selectbox(key="w250_tp").select(44.5).run()
     a.radio(key='w250_presets').set_value('Livre').run()

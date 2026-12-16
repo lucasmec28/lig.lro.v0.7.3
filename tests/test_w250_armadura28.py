@@ -66,8 +66,8 @@ def test_armadura_tela_e_documentos(monkeypatch):
     monkeypatch.setattr(DeltaGenerator,"download_button",pegar)
     app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),default_timeout=120).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
-    m=app.radio(key="bb_metodo")
-    m.set_value(m.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in app.radio)
+    app.radio(key="w250_origem").set_value("Campanha calculada").run()
     app.selectbox(key="w250_cenario").select("Ampliado")
     app.selectbox(key="w250_caso").select("T1_11_6").run()
     for i in range(4):

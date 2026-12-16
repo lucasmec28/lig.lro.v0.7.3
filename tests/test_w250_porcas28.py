@@ -52,13 +52,14 @@ def test_fluxo_campanha_e_previa_sem_resolver():
     tela = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),
                             default_timeout=120).run()
     tela.button(key="nav_guide_card_base_w_biaxial").click().run()
-    metodo = tela.radio(key="bb_metodo")
-    metodo.set_value(metodo.options[1]).run()
+    assert all(r.key != "bb_metodo" for r in tela.radio)
+    tela.radio(key="w250_origem").set_value("Campanha calculada").run()
     tela.number_input(key="w250_Baseh").set_value(410.).run()
     assert not tela.exception
     assert any("porca e a ponta" in m.value for m in tela.error)
     assert not tela.metric
     tela.radio(key="w250_origem").set_value("Nova combinação").run()
+    tela.radio(key="w250_presets").set_value("B").run()
     assert not tela.exception
     assert any("porca e a ponta" in m.value for m in tela.warning)
     calcular = lambda: next(b for b in tela.button if b.label == "Resolver pelo MEF")
