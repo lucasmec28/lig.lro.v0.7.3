@@ -20,7 +20,7 @@ def tela():
     assert not app.exception
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
     metodo = app.radio(key="bb_metodo")
-    assert metodo.options[1].endswith("R29")
+    assert metodo.options[1].endswith("R30")
     metodo.set_value(metodo.options[1]).run()
     # Conferir os valores originais do acervo em apoio rígido.
     app.checkbox(key="w250_referencia").check().run()
@@ -49,13 +49,13 @@ def arquivos(monkeypatch):
 def _baixar(tela, arquivos, nome):
     assert not tela.exception
     assert len(tela.get("download_button")) == len(arquivos) == 4
-    assert all(arquivo.startswith(f"W250_R29_{nome}") for arquivo in arquivos)
+    assert all(arquivo.startswith(f"W250_R30_{nome}") for arquivo in arquivos)
     saida = json.loads(next(v for k, v in arquivos.items() if k.endswith(".json")))
     textos = [next(v for k, v in arquivos.items() if k.endswith(".md")).decode("utf-8")]
     for tipo in ("Completa", "Resumida"):
         dados = next(v for k, v in arquivos.items() if k.endswith(tipo + ".docx"))
         doc = Document(BytesIO(dados))
-        assert "R29" in doc.sections[0].header.paragraphs[0].text
+        assert "R30" in doc.sections[0].header.paragraphs[0].text
         assert len(doc.inline_shapes) >= 4
         textos.append(" ".join([p.text for p in doc.paragraphs] +
                                [c.text for t in doc.tables for row in t.rows for c in row.cells]))
@@ -122,7 +122,7 @@ def test_descarregar_penetracao(tela, arquivos, nome, modo, upt, pico):
     tela.selectbox(key="w250_caso").select(nome).run()
     saida, textos = _baixar(tela, arquivos, nome)
     s, r, pt = saida["soldas"], saida["resumo"], saida["penetracao"]
-    assert saida["revisao"] == "R29" and r["id"] == nome
+    assert saida["revisao"] == "R30" and r["id"] == nome
     assert "redistribuicao" not in saida and saida["mapa_chapa"]
     assert s["modo"] == r["solda"] == pt["modo"] == modo
     assert not s["automatico"] and not r["automatico"] and not pt["automatico"]

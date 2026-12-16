@@ -8,7 +8,7 @@ Atualização de 16/12/2026. A tabela registra as rotinas incluídas nesta vers�
 | 2 | [Duas talas na alma de viga](TALA_DUPLA_VIGA_VIGA.md) | R01 incluída nesta versão e testada | Chapa central, recortes, interferências, reforço oposto, JSON e Word. Conferir painel sob ações combinadas e recorte comprimido nos casos sinalizados. |
 | 3.1 | [Base W rotulada](BASE_ROTULADA.md) | Tipo 2 com quatro hastes | Painel local com N e V, conferência de malha e do comprimento enterrado. |
 | 3.2 | [Base W sem enrijecedores no eixo forte](BASE_UNIAXIAL.md) | Nova rotina Tipo 1 | Compressão ou tração, 4, 6 ou 8 hastes e três caminhos alternativos de corte. |
-| 3.3 | [Base W biaxial](BASE_BIAXIAL_PLACA.md) e [ancoragem](BASE_BIAXIAL_ANCORAGEM.md) | R03 por componentes e [estudo 3D R28](BASE_W250_R28.md) | Modelo principal e placa flexível opcional, com controle de convergência e grupos equilibrados por hipótese. |
+| 3.3 | [Base W biaxial](BASE_BIAXIAL_PLACA.md) e [ancoragem](BASE_BIAXIAL_ANCORAGEM.md) | R03 por componentes e [estudo 3D R30](BASE_W250_R30.md) | Modelo principal e placa flexível opcional, com controle de convergência e grupos equilibrados por hipótese. |
 | 3.4 | [Duas chapas laterais](BASE_ENRIJECIDA.md) | Verificações complementares | Placa, enrijecedores, alavanca, soldas e ancoragem. O exemplo exige revisão. |
 | 4 | [K da diagonal W](INVESTIGACAO_K_RECORTE.md) | Investigação paramétrica concluída | WWG-R04 mantida. O K local de 2,0 representa um balanço ideal. Um valor específico exigiria determinar as rigidezes e identificar o modo local. |
 

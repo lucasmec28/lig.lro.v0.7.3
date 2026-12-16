@@ -7,6 +7,7 @@ from . import painel, mapa_solda, sensibilidade as sa
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
 from .modelo.detalhe29 import aplicar
+from .modelo import leitura30
 from .modelo.leitura29 import tabelas as tabelas29, textos as textos29
 from .dados import acervo29, casos_integral, ler, correspondente, adicionais, novos, novos_apoio, comparaveis
 from .modelo.soldas import incorporar, MODOS, MESAS, ALMAS, malhas
@@ -47,7 +48,7 @@ def mef(p, forcar=False):
     if not forcar and p.get("caminho") and "apoio_elastico" not in p:
         orig={k:v for k,v in p.items() if k!="caminho"}
         if correspondente(orig)=="Bt44_5":
-            st.caption("Ações e geometria do ensaio biaxial R29. Usado o MEF do detalhe selecionado.")
+            st.caption("O caso biaxial coincide com a combinação arquivada. Usado o MEF do detalhe selecionado.")
             return acervo29(p["caminho"])
     pronto = None if forcar or "apoio_elastico" in p else correspondente(p)
     if pronto:
@@ -186,7 +187,7 @@ def _mostrar_apoio(obj,anc):
             st.error(aviso)
         for a in estudo['alertas']:st.warning(a)
         if not estudo['alertas']:
-            st.caption("Nenhum controle cruzou o limite nas hipóteses testadas. Confirme a rigidez e o detalhe para a obra.")
+            st.caption("Sem alertas de rigidez para a distribuição original. Confira também as hipóteses de corte.")
         with st.expander("Comparar esforços, contato e índices por rigidez",expanded=bool(estudo['alertas'])):
             for cab,corpo in tabelas_apoio(estudo):
                 st.dataframe([dict(zip(cab,row)) for row in corpo],hide_index=True,width="stretch")
@@ -208,9 +209,48 @@ def _mostrar_apoio(obj,anc):
                          hide_index=True,width="stretch")
 
 
+def _mostrar_corte(anc):
+    d = anc["r30"]
+    if d["condicao"] == "sem_corte":
+        st.caption(leitura30.resumo(anc))
+        return
+    if d["condicao"] == "historico":
+        st.warning(leitura30.resumo(anc))
+        return
+    mensagem = st.error if d["excessos"] else st.warning
+    mensagem(leitura30.resumo(anc))
+    if d["muda"]:
+        st.caption("A repartição do corte muda o atendimento ao limite de 1. O mapa e os índices originais "
+                   "preservam a solução do MEF. Veja a verificação por fileira nas hastes.")
+    st.caption(leitura30.textos(anc, curta=True)[0])
+    if d["condicao"] == "montagem":
+        st.caption(leitura30.TOLERANCIA)
+
+
+def _tabelar_corte(anc):
+    d = anc["r30"]
+    for titulo, cab, corpo in leitura30.tabelas(anc):
+        st.markdown("#### " + titulo)
+        st.dataframe([dict(zip(cab, linha)) for linha in corpo], hide_index=True, width="stretch")
+    for texto in leitura30.textos(anc)[1:]:
+        st.caption(texto)
+    with st.expander("Conferir cada distribuição e as quatro hastes"):
+        st.caption("Apoio, hipótese e haste pertencem ao mesmo cenário. As hipóteses são alternativas.")
+        registros = []
+        for c in d["cenarios"]:
+            for h, ar in zip(c["hastes"], c["arruelas"]):
+                registros.append({
+                    "Apoio": leitura30.rotulo_apoio(d,c), "Caso": leitura30.nome(c),
+                    "Haste": "H"+str(h["haste"]), "T (kN)": f(h["T_kN"],2), "Vx (kN)": f(h["Vx_kN"],2),
+                    "Vy (kN)": f(h["Vy_kN"],2), "V (kN)": f(h["V_kN"],2), "Uel": indice_solda(h["Uel"]),
+                    "Transf.": indice_solda(h["Utransf"]), "Arruela": indice_solda(ar["U"]),
+                })
+        st.dataframe(registros, hide_index=True, width="stretch")
+
+
 def render():
     st.caption(
-        "W 250 × 44,8   /   A572 Gr. 50    •    A36    •    E70    •    F1554 Gr. 55    /    R29"
+        "W 250 × 44,8   /   A572 Gr. 50    •    A36    •    E70    •    F1554 Gr. 55    /    R30"
     )
     st.warning(
         "**Em validação. Sem aprovação automática.** Transferência integral pelas soldas. Avaliar a pressão de apoio e o detalhe de fabricação. O corte é estático, sem atrito e sem torção."
@@ -226,11 +266,11 @@ def render():
     perna=None
     if soldada:
         perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,6.,.5,key="w250_arruela_perna")
-        st.caption("Vx e Vy divididos pelas quatro hastes. Furo da arruela Ødb + 1,5 mm. "
+        st.caption("O MEF divide Vx e Vy por quatro. O controle adicional verifica a dupla de cada eixo conforme a borda. Furo da arruela Ødb + 1,5 mm. "
                    "A solda de cada arruela deve desenvolver a resistência integral da haste ao corte.")
     else:
         st.caption("Cada componente de corte solicita a primeira fileira no sentido da força após a acomodação. "
-                   "A montagem e o deslizamento precisam de conferência.")
+                   "Com corte, use apenas para triagem até comprovar a transferência e as tolerâncias de montagem.")
     detalhe29=dict(soldada=soldada, perna=perna)
     caminho="soldada" if soldada else "solta"
     so_rigido=st.checkbox("Consultar apenas o apoio rígido de referência",key="w250_referencia",
@@ -246,13 +286,13 @@ def render():
     )
     resolver_agora=False
     if op == "Campanha calculada":
-        st.caption("Os casos marcados R27 já incluem as quatro rigidezes para fck de 25 MPa e altura de 900 mm. "
+        st.caption("A indicação de 4 rigidezes vale para fck de 25 MPa e altura de 900 mm. "
                    "Em outra altura ou resistência, recalcule o apoio. Alterar a planta do fuste atualiza a ancoragem.")
         lista=painel.casos_disponiveis(ids)
         campos_disponiveis=painel.mapa_mef.disponiveis()
         rotulos={k:painel.descrever(k,campos_disponiveis) for k in lista}
         if "Bt44_5" in rotulos:
-            rotulos["Bt44_5"] += "   ·   corte R29"
+            rotulos["Bt44_5"] += "   ·   2 opções de corte"
         n = st.selectbox("Caso calculado",lista,key="w250_caso",format_func=rotulos.get,
               index=painel.lembrar("w250_caso",lista),
               help="Pesquise pelo código, pela ação ou pela espessura da placa. H, I, J e M identificam as malhas.")
@@ -381,6 +421,7 @@ def render():
         st.error(str(e))
         st.stop()
     obj=painel.campo_campanha(obj,mef)
+    _mostrar_corte(anc)
     _mostrar_apoio(obj,anc)
     z = anc["painel"]
     g = z["grupo"]
@@ -391,7 +432,7 @@ def render():
         st.columns(5),
         [
             ("Solda • Uq elástico", r["Uq"]) if obj["cordoes"] else ("PT • seção", sol["UPT"]),
-            ("Haste • Uel", r["Uel"]),
+            ("Haste • Uel em k₀" if obj.get("estudo_apoio") else "Haste • Uel rígido", r["Uel"]),
             ("Chapa • VM", r["VM"]),
             ("Cone • grupo", g["U"] if g else None),
             ("Ancoragem • grupos em k₀" if obj.get("estudo_apoio") else "Ancoragem • grupos", z["U"]),
@@ -415,10 +456,13 @@ def render():
     local=obj["r29"]
     st.markdown("#### Corte, arruelas e metal-base")
     st.write(local["status"])
+    if not local["Vsd_kN"]:
+        st.caption("Sem corte, o índice de interação ainda considera a tração nas hastes.")
     if local["Vsd_kN"] and not local["acoplado"]:
         st.info("Use **Editar uma cópia deste caso** e **Resolver pelo MEF** para refazer o equilíbrio. "
-                "O caso Bt44_5 já contém os dois caminhos de corte calculados na R29.")
-    for col,(k,rotulo) in zip(st.columns(3),[("Utransf","Transferência"),("Uarruela","Arruela superior"),("Umetal","Metal-base")]):
+                "O caso Bt44_5 já contém os dois caminhos de corte calculados.")
+    rotulo_transf = "Transferência" if local["Vsd_kN"] else "Interação nas hastes"
+    for col,(k,rotulo) in zip(st.columns(3),[("Utransf",rotulo_transf),("Uarruela","Arruela superior"),("Umetal","Metal-base")]):
         col.markdown(f"**{rotulo}**  ·  {indice_solda(local[k])}")
         if local[k] > 1:
             col.error("Rever " + rotulo.lower() + ".")
@@ -596,7 +640,9 @@ def render():
             except ValueError as exc:
                 st.warning(str(exc))
     with t3:
-        st.markdown("#### Caminho do corte e resistências locais")
+        if anc["r30"]["cenarios"]:
+            _tabelar_corte(anc)
+        st.markdown("#### Distribuição original e resistências locais")
         for titulo,cab,corpo in tabelas29(obj):
             st.markdown("**"+titulo+"**")
             st.dataframe([dict(zip(cab,row)) for row in corpo],hide_index=True,width="stretch")
@@ -705,7 +751,7 @@ def render():
                "O nome do projeto é editável no painel lateral.")
     exp = dict(
         obj,
-        ancoragem=anc, projeto=projeto, revisao="R29", mapa_chapa=bool(figs["mef"]),
+        ancoragem=anc, projeto=projeto, revisao="R30", mapa_chapa=bool(figs["mef"]),
         armadura_alternativa=alt,
         premissas=premissas(obj, anc),
         medidas=medidas,
@@ -719,7 +765,7 @@ def render():
         col.download_button(
             "Word • " + tipo.lower(),
             word(obj, anc, alternativa=alt, curta=curta, projeto=projeto, figuras=figs),
-            "W250_R29_" + n + "_" + tipo + ".docx",
+            "W250_R30_" + n + "_" + tipo + ".docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
         )
@@ -731,12 +777,12 @@ def render():
             + "\n\n## Recomendações\n\n"
             + "\n\n".join(recomendacoes)
         ).encode("utf8"),
-        "W250_R29_" + n + ".md",
+        "W250_R30_" + n + ".md",
         "text/markdown",
     )
     c2.download_button(
         "Resultados completos",
         json.dumps(exp, allow_nan=False, ensure_ascii=False, indent=1).encode("utf8"),
-        "W250_R29_" + n + ".json",
+        "W250_R30_" + n + ".json",
         "application/json",
     )

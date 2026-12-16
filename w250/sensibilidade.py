@@ -6,7 +6,7 @@ from zipfile import ZipFile, BadZipFile
 import numpy as np
 from .modelo.campos import assinatura, entrada
 from .modelo.rigidez import estimar, FATORES
-from .modelo.ancoragem import avaliar
+from .modelo.ancoragem import avaliar, dados_fuste
 from .modelo.soldas import incorporar
 from .modelo.premissas import indice_solda
 from .mapa_mef import obter
@@ -178,7 +178,7 @@ def integrar(rigido,pacote,p,detalhe=None):
         alertas.append('Revisar. A tração próxima de zero muda a conclusão da ancoragem em pelo menos um apoio deformável.')
     if max(x['Upico'] for x in linhas[1:])>1:
         alertas.append('O pico de pressão supera a referência sem confinamento em pelo menos uma hipótese. Conferir a região comprimida.')
-    nominal['estudo_apoio']=dict(plano=plano,linhas=linhas,mudancas=mudancas,excessos=excessos,alertas=alertas,
+    nominal['estudo_apoio']=dict(fuste=dados_fuste(anc),plano=plano,linhas=linhas,mudancas=mudancas,excessos=excessos,alertas=alertas,
         cenarios_armadura=cenarios_armadura,
         envoltoria=envoltoria,divergencias=divergencias,automatico=False)
     _avisar_soldas(nominal, grupos_filetes)

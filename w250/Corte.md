@@ -25,7 +25,7 @@ Cada linha é avaliada com as forças recebidas do modelo. Também se fazem veri
 | fundo_total | Fundo | Soma integral, caso 2 |
 | frente_total | Frente se s < c₁ | Soma integral, caso 3 |
 
-O emprego do caso 2 também para s < c₁ é uma cautela adicional do estudo. O cenário de corte integral é uma verificação da **superfície de concreto**. O modelo global mantém quatro hastes mobilizadas e não resolve uma segunda distribuição no aço para esse cenário. Essa distinção importa se a folga ou a montagem concentrarem reações em duas hastes. O exemplo 4.7-4 do DG1 também verifica o aço do par mobilizado. A hipótese de contato imediato das quatro hastes da R11 exige exame do detalhe executivo. Os resultados de cenários diferentes não se somam.
+O emprego do caso 2 também para s < c₁ na superfície de concreto é uma cautela adicional. O MEF conserva a sua distribuição original. Na [R30](../docs/BASE_W250_R30.md), a ancoragem confere também o corte no aço do par mobilizado, conforme a hipótese de borda. Para a arruela soldada, a dupla dianteira recebe a componente integral quando s < c₁, como no exemplo 4.7-4 do DG1 para hastes sem solda direta. Nas demais situações confere-se a dupla posterior. A outra componente permanece dividida por quatro. Com arruelas soltas, o corte por dupla já está coberto na haste comum às duas fileiras. As reações paralelas adicionais servem à triagem local. Os resultados de cenários diferentes não se somam.
 
 ### Geometria e resistência
 

@@ -27,6 +27,24 @@ def _transicao(detalhes, modos, uv):
                 U_min=umin, U_max=umax, muda=bool(umin <= 1. < umax))
 
 
+def dados_fuste(anc):
+    """Parâmetros efetivos da ancoragem, incluindo os padrões resolvidos em avaliar."""
+    dados = {k: anc['painel'][k] for k in ('bx', 'by', 'h', 'ex', 'ey', 'fck', 'fc_aci')}
+    return dict(dados, graute=anc['graute_MPa'])
+
+
+def conferir_fuste(obj, anc):
+    """A série integrada já contém a envoltória da ancoragem para um fuste específico."""
+    estudo = obj.get('estudo_apoio')
+    if estudo is not None and estudo.get('fuste') != dados_fuste(anc):
+        raise ValueError('Fuste incompatível com a envoltória ou sem identificação na série. '
+                         'Use integrar com o fuste atual antes de avaliar ou exportar.')
+    if 'r29' in obj or 'r30' in anc:
+        from .revisao30 import identificacao
+        if 'r29' not in obj or anc.get('r30', {}).get('identificacao') != identificacao(obj):
+            raise ValueError('Detalhe ou ações incompatíveis com a ancoragem. Recalcule antes de exportar.')
+
+
 def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=None):
     r=obj['resumo'];hastes=obj['hastes'];hef=r['hef'];db=r['diametro']
     if fc_aci is None:fc_aci=fck
@@ -46,6 +64,10 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     fn=.65*r['area_efetiva']*fu/1000
     fv=.60*.80*.60*hastes[0]['raiz_mm2']*fu/1000
     modos=dict(**n['modos'],**v['modos'],aco_N=r['Tmax']/fn,aco_V=r['Vmax']/fv)
+    if "r29" in obj:
+        from .revisao30 import verificar
+        adicional = verificar(obj, dict(bx=bx, by=by, ex=ex, ey=ey), fv)
+        modos['aco_V'] = adicional["aco_V"]
     UN=max(n['U'],modos['aco_N']);UV=max(v['U'],modos['aco_V'])
     contato=apoio.verificar(obj,X,Y,.85*fck/1.4)
     pendencias=list(dict.fromkeys(n['pendencias']+v['pendencias']))
@@ -69,8 +91,14 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     painel=dict(transicao=tr,U_sem_subconjuntos_cone=sem_extra,bx=bx,by=by,h=h,ex=ex,ey=ey,fck=fck,fc_aci=fc_aci,hef=hef,UN=UN,UV=UV,U=interacao(UN,UV),
                 Uel=r['Uel'],As=area_req,modos=modos,grupo=g,critico=n['detalhes']['cone_critico'],
                 borda=v['detalhes']['borda_critica'],pendencias=pendencias,automatico=False)
-    return dict(painel=painel,aco_aci=dict(phi_Nsa_kN=fn,phi_Vsa_kN=fv,phi_N=.65,phi_V=.60,graute=.80),
+    resultado = dict(painel=painel,aco_aci=dict(phi_Nsa_kN=fn,phi_Vsa_kN=fv,phi_N=.65,phi_V=.60,graute=.80),
         tracao=n,corte=v,armadura=arm,Ttotal_kN=T,graute_MPa=graute,apoio=contato,automatico=False)
+    if "r29" in obj:
+        resultado["r30"] = adicional
+    conferir_fuste(obj, resultado)
+    return resultado
+
+
 def armadura_dedicada(obj,anc,areas,fy,desenvolvida=False):
     """Cenário paralelo sob responsabilidade do projetista do detalhe de concreto.
 
@@ -78,6 +106,7 @@ def armadura_dedicada(obj,anc,areas,fy,desenvolvida=False):
     da superfície e capazes de equilibrar cada haste, depois das demais solicitações.
     A força integral de cada haste deve chegar ao seu aço. Não descontar Ncbg.
     """
+    conferir_fuste(obj, anc)
     if not desenvolvida:raise ValueError('Falta comprovação do desenvolvimento e do caminho das forças.')
     if not isfinite(fy) or not 0<fy<=420.:raise ValueError('No estudo use fy efetivo de no máximo 420 MPa.')
     if len(areas)!=4 or not all(isfinite(x) and x>=0 for x in areas):raise ValueError('Forneça quatro áreas efetivas em mm².')

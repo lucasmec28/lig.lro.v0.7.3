@@ -85,7 +85,7 @@ def descrever(caso,disponiveis):
     detalhe="PT integral" if modo=="total" else f"mesas/alma {mesas}/{alma} mm"
     tag="   ·   mapa" if caso in disponiveis or caso in novos() or caso in novos_apoio() or caso in st.session_state.get('w250_mapas',{}) else ""
     from .sensibilidade import disponiveis as apoio_disponivel
-    if caso in apoio_disponivel():tag+="   ·   R27"
+    if caso in apoio_disponivel():tag+="   ·   4 rigidezes"
     return caso+'  ·  '+'  ·  '.join(valores)+f"  |  {fmt(r['t'])} mm  ·  {detalhe}  ·  {r['malha']}{tag}"
 
 

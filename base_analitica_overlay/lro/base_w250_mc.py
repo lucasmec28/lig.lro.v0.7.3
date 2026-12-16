@@ -131,9 +131,11 @@ def _doc(curta, codigo):
     return d
 
 
-def _table(doc, labels, data, widths, left=(0,), compact=False):
+def _table(doc, labels, data, widths, left=(0,), compact=False, padding_pt=None):
     t = doc.add_table(rows=0, cols=len(labels))
     t.autofit = False
+    if padding_pt is None:
+        padding_pt = 1.5 if compact else 3.
     widths = [Mm(172*w/sum(widths)) for w in widths]
     for col, width in zip(t.columns, widths):
         col.width = width
@@ -160,7 +162,7 @@ def _table(doc, labels, data, widths, left=(0,), compact=False):
             pf = p.paragraph_format
             if i == 0 and data:
                 pf.keep_with_next = True
-            pf.space_after = pf.space_before = Pt(1.5 if compact else 3)
+            pf.space_after = pf.space_before = Pt(padding_pt)
             pf.line_spacing = 1
             p.alignment = 0 if j in left else 2
             run = p.add_run(str(x))
@@ -181,6 +183,13 @@ def _page(doc, title):
     doc.add_heading(title, 1).paragraph_format.page_break_before = True
 
 
+def _subtitulo(doc, titulo, compacto=False):
+    cabecalho = doc.add_heading(titulo, 2)
+    if compacto:
+        cabecalho.paragraph_format.space_before = Pt(4)
+        cabecalho.paragraph_format.space_after = Pt(2)
+
+
 def _entrada(doc, obj, anc, projeto, alternativa, figs):
     r, p = obj["resumo"], anc["painel"]
     detalhe = obj.get("r29")
@@ -192,13 +201,21 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     doc.add_paragraph(f"W 250 × 44,8 A572 Gr. 50, placa A36 de {_med(r['t'])} mm e "
                       f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
                       f"Malha {r['malha']}. " + detalhe_soldas(r))
+    if "r30" in anc:
+        from w250.modelo.leitura30 import resumo
+        alerta = doc.add_paragraph()
+        alerta.paragraph_format.keep_together = True
+        alerta.paragraph_format.keep_with_next = True
+        decisao = alerta.add_run(resumo(anc))
+        decisao.bold = True
+        decisao.font.color.rgb = RGBColor.from_string("183F4D")
     doc.add_heading("Ações de cálculo no plano médio da placa", 2)
     _table(doc, ("N (kN)", "Mx (kN·m)", "My (kN·m)", "Vx (kN)", "Vy (kN)"),
-           [[_f(r[k]) for k in ("N", "Mx", "My", "Vx", "Vy")]], [1]*5, ())
+           [[_f(r[k]) for k in ("N", "Mx", "My", "Vx", "Vy")]], [1]*5, (), compact="r30" in anc)
     h = doc.add_paragraph("N positivo em compressão. X paralelo às mesas. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).")
     h.paragraph_format.space_before = Pt(5)
-    _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.",
-            126 if detalhe else 141)
+    largura = 116 if "r30" in anc else (126 if detalhe else 141)
+    _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.", largura)
     doc.add_heading("Resultados sem crédito de armadura", 2)
     nota = doc.add_paragraph(resumo_apoio(obj))
     nota.runs[0].font.size = Pt(10)
@@ -213,9 +230,12 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     if r.get("solda", "filetes") != "filetes":
         pt = obj["penetracao"]
         soldas.append(("Penetração total • UPT", pt["Umax"], f"Seção linearizada em {pt['critico']}"))
+    alternativo = anc.get("r30", {})
+    por_fileira = alternativo.get("condicao") == "montagem" and bool(alternativo["cenarios"])
     resultados = [
         ("Chapa", r["VM"], "Von Mises linearizada"),
-        ("Haste", r["Uel"], "Tração, flexão e corte na rosca"),
+        ("Haste", r["Uel"], "Raiz da rosca na distribuição original"
+         if alternativo.get("cenarios") else "Tração, flexão e corte na rosca"),
     ]
     if detalhe:
         soldada = detalhe["soldada"]
@@ -231,7 +251,8 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     resultados.extend([
         ("Cone do grupo principal", g["U"] if g else None, "Hastes tracionadas"),
         ("Tração na ancoragem", p["UN"], "Inclui a triagem dos grupos e da transição"),
-        ("Corte na ancoragem", p["UV"], "Aço e modos de ruptura do concreto"),
+        ("Corte na ancoragem", p["UV"], "Aço por fileira e ruptura do concreto" if por_fileira
+         else "Aço e modos de ruptura do concreto"),
         ("Ancoragem local", p["U"], "Envoltória com interação entre tração e corte"),
     ])
     _table(doc, ("Verificação", "Índice", "Referência"),
@@ -276,24 +297,7 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
                           "As verificações do metal-base são parciais.")
 
 
-def _detalhe_local(doc, obj, curta):
-    """Mesmo caminho das forças, hipóteses e índices da tela e da memória em texto."""
-    from w250.modelo.leitura29 import tabelas, textos
-    detalhe = obj["r29"]
-    _page(doc, "Corte, arruelas e metal-base")
-    for texto in textos(obj, curta=curta):
-        p = doc.add_paragraph(texto)
-        p.paragraph_format.keep_together = True
-    if not curta:
-        _page(doc, "Verificações por haste e por seção")
-    else:
-        doc.add_paragraph("Uel combina tração, flexão e corte na raiz da rosca. A coluna Transf. considera "
-                          "a interação de tração e corte e a pressão no furo" +
-                          (", além do limite de corte por haste." if detalhe["soldada"] else "."))
-    for titulo, cab, corpo in tabelas(obj, curta=curta):
-        doc.add_heading(titulo, 2)
-        alinhar = tuple(i for i, coluna in enumerate(cab) if coluna in ("Haste", "Parte", "Seção", "Controle"))
-        _table(doc, cab, corpo, [1]*len(cab), left=alinhar, compact=True)
+def _nota_arruela(doc, detalhe):
     nota = doc.add_paragraph()
     nota.paragraph_format.space_before = Pt(6)
     nota.add_run("Leitura do índice da arruela. ").bold = True
@@ -304,6 +308,52 @@ def _detalhe_local(doc, obj, curta):
     else:
         nota.add_run("A parcela geométrica compara o deslocamento possível nas folgas com o "
                      "espaço disponível até o perfil ou o filete da mesa.")
+
+
+def _distribuicao_corte(doc, anc, curta):
+    """Os máximos alternativos ficam separados das forças usadas nos mapas."""
+    from w250.modelo.leitura30 import tabelas, textos
+    for titulo, cab, corpo in tabelas(anc, curta=curta):
+        _subtitulo(doc, titulo, compacto=not curta)
+        _table(doc, cab, corpo, [11, 22, 10, 13, 12, 16, 16], left=(0, 1, 2), compact=True)
+    for i, texto in enumerate(textos(anc, curta=curta)):
+        p = doc.add_paragraph(texto)
+        p.paragraph_format.keep_together = True
+        p.paragraph_format.space_before = Pt(5 if i == 0 else 0)
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.line_spacing = 1
+
+
+def _detalhe_local(doc, obj, anc, curta):
+    """Mesmo caminho das forças, hipóteses e índices da tela e da memória em texto."""
+    from w250.modelo.leitura29 import tabelas, textos
+    detalhe = obj["r29"]
+    controle_corte = "r30" in anc
+    _page(doc, "Corte, arruelas e metal-base")
+    if controle_corte and anc["r30"]["cenarios"]:
+        doc.add_heading("Distribuição original", 2)
+    for texto in textos(obj, curta=curta):
+        p = doc.add_paragraph(texto)
+        p.paragraph_format.keep_together = True
+        if controle_corte:
+            p.paragraph_format.space_after = Pt(3)
+    if not curta:
+        if controle_corte:
+            _nota_arruela(doc, detalhe)
+        _page(doc, "Verificações por haste e por seção")
+    else:
+        doc.add_paragraph("Uel combina tração, flexão e corte na raiz da rosca. A coluna Transf. considera "
+                          "a interação de tração e corte e a pressão no furo" +
+                          (", além do limite de corte por haste." if detalhe["soldada"] else "."))
+    for titulo, cab, corpo in tabelas(obj, curta=curta):
+        _subtitulo(doc, titulo, compacto=controle_corte and not curta)
+        alinhar = tuple(i for i, coluna in enumerate(cab) if coluna in ("Haste", "Parte", "Seção", "Controle"))
+        _table(doc, cab, corpo, [1]*len(cab), left=alinhar, compact=True,
+               padding_pt=.9 if controle_corte and not curta else None)
+    if curta or not controle_corte:
+        _nota_arruela(doc, detalhe)
+    if controle_corte:
+        _distribuicao_corte(doc, anc, curta)
 
 
 def _orientacao(doc, obj):
@@ -320,15 +370,24 @@ def _sensibilidade(doc, obj, anc, curta):
     transicao = texto_transicao(obj, painel)
     if not estudo and not transicao:
         return
+    compacto = bool(curta and estudo and transicao)
     if estudo:
         _page(doc, "Sensibilidade à rigidez do apoio")
         introducao, limites = leitura_apoio(obj)
         doc.add_paragraph(introducao)
         for cab, linhas_ in tabelas_apoio(estudo):
             titulo = "Contato e tração nas hastes" if "C (kN)" in cab else "Índices por componente"
-            doc.add_heading("Arruelas e transferência do corte" if "Arruela" in cab else titulo, 2)
+            if "Arruela" in cab:
+                titulo = "Arruelas e transferência do corte"
+            if "r30" in anc and anc["r30"]["cenarios"]:
+                if "Arruela" in cab:
+                    titulo = "Arruelas e transferência na distribuição original"
+                elif "Haste" in cab:
+                    titulo = "Índices por componente com Uel da distribuição original"
+            _subtitulo(doc, titulo, compacto)
             pesos = {"Apoio": 14, "Metal-base": 15, "Ancoragem": 16}
-            _table(doc, cab, linhas_, [pesos.get(c, 11) for c in cab], compact=True)
+            _table(doc, cab, linhas_, [pesos.get(c, 11) for c in cab], compact=True,
+                   padding_pt=1. if compacto else None)
         par = doc.add_paragraph(limites)
         par.paragraph_format.space_before = Pt(5)
         for aviso in estudo["alertas"]:
@@ -337,7 +396,7 @@ def _sensibilidade(doc, obj, anc, curta):
         if not estudo or not curta:
             _page(doc, "Hastes com tração próxima de zero")
         else:
-            doc.add_heading("Hastes com tração próxima de zero", 2)
+            _subtitulo(doc, "Hastes com tração próxima de zero", compacto)
         for texto in transicao:
             doc.add_paragraph(texto)
         if not curta:
@@ -609,7 +668,8 @@ def _aco(doc, obj, anc, prem):
             + [indice_solda(r[local + suffix]) for suffix in ("Usigma_local_ref", "Utau_local_ref")]
             for key, local, lab in (("W_partes_", "W_", "Alma e mesas do W"), ("faixa_", "faixa_", "Faixas da chapa"))],
            [24, 11, 16, 10, 13, 13, 13], compact=True)
-    doc.add_heading("Esforços por haste na raiz da rosca", 2)
+    doc.add_heading("Esforços por haste na distribuição original" if anc.get("r30", {}).get("cenarios")
+                    else "Esforços por haste na raiz da rosca", 2)
     doc.add_paragraph(prem[4])
     _table(doc, ("Haste", "x / y (mm)", "T (kN)", "Vx (kN)", "Vy (kN)", "V (kN)", "Uel", "Utv"),
            [[x["haste"], f"{_med(x['x_mm'])} / {_med(x['y_mm'])}"] +
@@ -700,7 +760,7 @@ def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
         figuras=gerar(obj,anc)
     _entrada(doc, obj, anc, projeto, alternativa, figuras)
     if obj.get("r29"):
-        _detalhe_local(doc, obj, curta)
+        _detalhe_local(doc, obj, anc, curta)
     _sensibilidade(doc, obj, anc, curta)
     _mapas(doc, obj, anc, figuras, curta)
     _recomendacoes(doc, obj, anc, prem, alternativa, curta, figuras)

@@ -1,11 +1,12 @@
 """Conteúdo comum à tela e às memórias do estudo local W250."""
 from .soldas import incorporar
+from .ancoragem import conferir_fuste
 
 
 def versao(obj):
     """Indica a revisão do critério de leitura, inclusive nos casos de arquivo."""
     if "r29" in obj:
-        return "R29" if obj["resumo"].get("k_N_mm3") is not None else "R29 • apoio rígido"
+        return "R30" if obj["resumo"].get("k_N_mm3") is not None else "R30 • apoio rígido"
     return "R28" if obj["resumo"].get("k_N_mm3") is not None else "R28 • apoio rígido"
 
 
@@ -290,6 +291,7 @@ def bloco_soldas(obj):
 
 
 def premissas(obj,anc):
+    conferir_fuste(obj, anc)
     r=obj['resumo'];p=anc['painel']
     tipo = "Apoio deformável unilateral" if r.get("k_N_mm3") is not None else "Apoio rígido unilateral"
     textos = [
@@ -308,6 +310,9 @@ def premissas(obj,anc):
     if "r29" in obj:
         from .leitura29 import hipotese
         textos[4] = hipotese(obj)
+        if anc["r30"]["condicao"] == "montagem":
+            from .leitura30 import TOLERANCIA
+            textos[4] += " " + TOLERANCIA
         textos[-1] = ("A análise termina na ancoragem local. Ficam fora a estabilidade do fuste, fundação, "
                       "solo, rigidez global do engaste, montagem, fadiga, sismo e incêndio. A arruela inferior "
                       "de nivelamento não recebe resistência no modelo. Sem aprovação automática.")
@@ -351,6 +356,11 @@ def memoria(obj,anc,alternativa=None):
         itens.extend(["## Corte, arruelas e metal-base", obj["r29"]["status"], *textos(obj)])
         for titulo, cab, corpo in tabelas(obj):
             itens.extend(["### "+titulo, _tabela(cab, corpo)])
+    if "r30" in anc:
+        from . import leitura30
+        itens.extend(["## Distribuição do corte nas hastes", leitura30.resumo(anc), *leitura30.textos(anc)])
+        for titulo,cab,corpo in leitura30.tabelas(anc):
+            itens.extend(["### "+titulo, _tabela(cab,corpo)])
     itens.extend(['## Soldas e aço',
         *bloco_soldas(obj), '### Chapa e hastes',
         f"{equacao_indice('Referência de von Mises linearizada na chapa', r['VM'])}. "

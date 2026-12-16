@@ -1,5 +1,7 @@
 # Ligações LRO · revisão de 16/12/2026
 
+- [Base W biaxial • R30](docs/BASE_W250_R30.md). Verificação por fileira, sensibilidade da raiz das hastes, controle do fuste e memórias Word atualizadas. Moldura laranja.
+
 - [Base W biaxial • R29](docs/BASE_W250_R29.md). Corte por fileiras ou arruelas soldadas, verificação das arruelas e interação local do metal-base. Duas séries do exemplo Bt44_5. Em validação, com moldura laranja.
 
 - [Base W biaxial • R28](docs/BASE_W250_R28.md). Conferência de soldas, ancoragem e armadura nas quatro rigidezes, montagem da porca e leitura dos índices nas memórias. Estudo com moldura laranja.
