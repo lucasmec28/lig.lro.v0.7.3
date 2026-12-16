@@ -9,7 +9,7 @@ def gerar(obj,anc):
         'geometria':vistas.geometria(obj,anc),
         'reacoes':vistas.reacoes(obj,anc),
         'mef':mapa_mef.figura(obj,anc),
-        'solda':mapa_solda.figura(obj,anc) if obj.get('redistribuicao') else None,
+        'solda':mapa_solda.figura(obj,anc) if mapa_solda.selecoes(obj) else None,
         'cone':mapa_cone.figura(obj,anc),
         'subgrupo':mapa_cone.figura(obj,anc,subgrupo=True)
           if g and p['critico'] and g['hastes']!=p['critico']['hastes'] else None,

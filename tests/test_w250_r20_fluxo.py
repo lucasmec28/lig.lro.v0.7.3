@@ -5,7 +5,7 @@ from docx import Document
 from streamlit.testing.v1 import AppTest
 from w250.dados import ler
 from w250.modelo.ancoragem import avaliar
-from w250.modelo.redistribuicao import incorporar
+from w250.modelo.soldas import incorporar
 from w250.figuras import gerar
 
 

@@ -10,6 +10,23 @@ cenarios={'Base':(700,800,0,0),'Compacto':(560,680,0,0),'Deslocado':(700,800,60,
 def interacao(un,uv):
     if min(un,uv)<=.20:return max(un,uv)
     return max(un,uv,(un+uv)/1.2)
+
+
+def _transicao(detalhes, modos, uv):
+    """Isola a sensibilidade da seleção de hastes do teste de subconjuntos."""
+    tr = detalhes['transicao']
+    fixo = max(modos[k] for k in ('aco_N', 'arrancamento', 'lateral'))
+    cenarios = [dict(c,
+                     U=interacao(max(c['U_cone'], fixo), uv),
+                     U_sem_subconjuntos_cone=interacao(max(c['U_grupos'], fixo), uv))
+                for c in tr['cenarios']]
+    umin = min(c['U'] for c in cenarios)
+    umax = max(c['U'] for c in cenarios)
+    return dict(tr, cenarios=cenarios, U_ref=cenarios[0]['U'],
+                U_bruto=next(c['U'] for c in cenarios if c['bruto']),
+                U_min=umin, U_max=umax, muda=bool(umin <= 1. < umax))
+
+
 def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=None):
     r=obj['resumo'];hastes=obj['hastes'];hef=r['hef'];db=r['diametro']
     if fc_aci is None:fc_aci=fck
@@ -41,9 +58,12 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     arm=dict(fy_MPa=420.,phi=.75,As_total_mm2=area_req,
         As_por_haste_mm2=[max(0.,p['T_kN'])*1000/(.75*420.) for p in hastes],
         credito=False,nota='Somente referência para aço dedicado à tração integral. Conferir a posição, os braços, o desenvolvimento dos dois lados e a transferência das forças. Sem soma ao cone.')
-    # Referência complementar. Desativa somente o acréscimo dos subconjuntos do cone de tração.
-    sem_extra=max([c["U"] for c in grupos]+[modos[k] for k in ("aco_N","arrancamento","lateral")])
-    painel=dict(U_sem_subconjuntos_cone=interacao(sem_extra,UV),bx=bx,by=by,h=h,ex=ex,ey=ey,fck=fck,fc_aci=fc_aci,hef=hef,UN=UN,UV=UV,U=interacao(UN,UV),
+    tr = _transicao(n['detalhes'], modos, UV)
+    if tr['muda']:
+        pendencias.append('Revisar a ancoragem. A seleção das hastes com tração próxima de zero altera o atendimento ao limite de 1.')
+    # Mesmos cenários, excluindo apenas a triagem de subconjuntos do cone.
+    sem_extra = max(c['U_sem_subconjuntos_cone'] for c in tr['cenarios'])
+    painel=dict(transicao=tr,U_sem_subconjuntos_cone=sem_extra,bx=bx,by=by,h=h,ex=ex,ey=ey,fck=fck,fc_aci=fc_aci,hef=hef,UN=UN,UV=UV,U=interacao(UN,UV),
                 Uel=r['Uel'],As=area_req,modos=modos,grupo=g,critico=n['detalhes']['cone_critico'],
                 borda=v['detalhes']['borda_critica'],pendencias=pendencias,automatico=False)
     return dict(painel=painel,aco_aci=dict(phi_Nsa_kN=fn,phi_Vsa_kN=fv,phi_N=.65,phi_V=.60,graute=.80),
@@ -59,6 +79,39 @@ def armadura_dedicada(obj,anc,areas,fy,desenvolvida=False):
     if not isfinite(fy) or not 0<fy<=420.:raise ValueError('No estudo use fy efetivo de no máximo 420 MPa.')
     if len(areas)!=4 or not all(isfinite(x) and x>=0 for x in areas):raise ValueError('Forneça quatro áreas efetivas em mm².')
     if abs(anc['Ttotal_kN']-sum(max(0.,p['T_kN']) for p in obj['hastes']))>1.e-6:raise ValueError('Ações incompatíveis.')
+    estudo=obj.get('estudo_apoio')
+    if estudo is not None:
+        casos=estudo.get('cenarios_armadura',[])
+        if sorted(c['fator'] for c in casos)!=[.5,1.,2.,4.]:
+            raise ValueError('Recalcule a série de apoios antes de comparar a armadura dedicada.')
+        p=anc['painel']
+        fuste={ch:p[ch] for ch in ('bx','by','h','fck','ex','ey','fc_aci')}
+        fuste['graute']=anc['graute_MPa']
+        plano=estudo['plano']
+        if (p['h'],p['fck'])!=(plano['h'],plano['fck']):
+            raise ValueError('A rigidez do apoio mudou. Recalcule a série antes de usar a armadura.')
+        por_id={h['haste']:a for h,a in zip(obj['hastes'],areas)}
+        solucoes=[]
+        for c in sorted(casos,key=lambda linha:linha['fator']):
+            modelo=c['modelo']
+            if c['k']!=plano['k0']*c['fator'] or modelo['resumo']['k_N_mm3']!=c['k']:
+                raise ValueError('Rigidez divergente na comparação da armadura.')
+            acoes=avaliar(modelo,**fuste)
+            acoes_as=[por_id[h['haste']] for h in modelo['hastes']]
+            t=_armadura_unica(modelo,acoes,acoes_as,fy)
+            solucoes.append(dict(fator=c['fator'],k=c['k'],**t))
+        nominal=next(c for c in solucoes if c['fator']==1)
+        critica=max(solucoes,key=lambda c:c['U'])
+        maximos=[max(next(l['As_req_mm2'] for l in c['por_haste'] if l['haste']==h)
+                     for c in solucoes) for h in por_id]
+        return dict(critica,cenarios=solucoes,U_nominal=nominal['U'],
+                    As_max_por_haste_mm2=maximos,excede=critica['U']>1.,
+                    muda=min(c['U'] for c in solucoes)<=1.<critica['U'])
+    return _armadura_unica(obj,anc,areas,fy)
+
+
+def _armadura_unica(obj,anc,areas,fy):
+    """Avalia as quatro hastes e a interação apenas com as ações deste cenário."""
     linhas=[]
     for h,area in zip(obj['hastes'],areas):
         T=max(0.,h['T_kN']);rd=.75*area*fy/1000

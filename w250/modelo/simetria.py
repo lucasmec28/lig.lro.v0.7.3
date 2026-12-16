@@ -17,3 +17,17 @@ def simetria(q):
     row=np.where(val!=0)[0]
     _,ids=np.unique(col[row],return_inverse=True)
     return sp.csr_matrix((val[row],(row,ids)),shape=(len(val),ids.max()+1))
+
+def meia(q,ax):
+    """Simetria em uma direção X ou Y. Inclui os giros das quatro arruelas."""
+    sign=np.ones_like(q.xyz);sign[:,ax]=np.sign(q.xyz[:,ax])
+    xyz=q.xyz.round(7);xyz[:,ax]=np.abs(xyz[:,ax])
+    tag=np.zeros(len(xyz));tag[[j for i,j,h in q.interface]]=1
+    tag[-4:]=2;tag[q.up]=3
+    key,ix,n=np.unique(np.c_[xyz,tag],axis=0,return_inverse=True,return_counts=True)
+    assert np.all(n==1+(key[:,ax]>0))
+    col=np.r_[(ix[:,None]*3+np.arange(3)).ravel(),(3*len(key)+ix[-4:,None]*2+np.arange(2)).ravel()]
+    val=np.r_[sign.ravel(),sign[-4:,:2].ravel()]
+    row=np.where(val!=0)[0]
+    _,ids=np.unique(col[row],return_inverse=True)
+    return sp.csr_matrix((val[row],(row,ids)),shape=(len(val),ids.max()+1))

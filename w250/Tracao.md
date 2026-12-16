@@ -1,5 +1,7 @@
 # Concreto em tração na ancoragem • R11
 
+Na [R27](../docs/BASE_W250_R27.md), a rotina acrescenta uma triagem para as hastes com tração residual. O texto abaixo registra a referência da R11.
+
 ## O que o índice mede
 
 No modelo de quatro chumbadores, a placa pode continuar apoiada parcialmente no graute mesmo sob tração externa. A resultante nas hastes inclui essa reação. Para a ruptura do cone de concreto, a rotina usa a soma das trações positivas do grupo solicitado. Para a pressão sob a porca embutida, considera a maior tração individual. A verificação lateral depende da posição de cada haste e do espaçamento ao longo da face.

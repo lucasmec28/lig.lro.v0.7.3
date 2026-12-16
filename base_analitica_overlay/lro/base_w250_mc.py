@@ -1,6 +1,5 @@
 """Memória editável do estudo local MEF 3D W250. Sem nova solução do modelo."""
 from io import BytesIO
-import re
 
 from docx import Document
 from docx.enum.text import WD_TAB_ALIGNMENT
@@ -8,10 +7,13 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
-from .base_medidas import a11, linhas, notas
+from .base_medidas import a11, conferencia_solda, linhas, notas
+from w250.modelo.soldas import incorporar
+from w250.modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios, excessos_fora_do_nominal
 from w250.modelo.premissas import (
-    CRITERIO_SOLDAS, LEGENDA_SOLDAS, indice_solda, premissas,
-    quadro_soldas, redistribuicao_ativa, versao, texto_apoio,
+    avisos_detalhe, criterios_pt, criterios_soldas, detalhe_soldas, indice_solda, equacao_indice,
+    premissas, texto_apoio, versao, resumo_apoio, leitura_apoio, tabelas_apoio,
+    hipoteses_rigidez, calculo_rigidez, texto_transicao, cenarios_transicao, NOTA_TRANSICAO,
 )
 
 
@@ -25,8 +27,16 @@ def _med(x):
     return _f(x, 3).rstrip("0").rstrip(",")
 
 
-def _dim(r):
-    return (410, 550) if r["tipo"] == "D44" else (340, 470)
+def _legenda_soldas(r):
+    modo = r.get("solda", "filetes")
+    if modo == "total":
+        return ("O mapa mostra a interação linearizada de cada parte. UPT combina a "
+                "tensão normal e o corte no mesmo ponto. Os máximos de Un e Uv podem ocorrer em pontos distintos.")
+    if modo == "mista":
+        return ("Os filetes da alma usam Uq por comprimento e Uloc na garganta. Nas mesas, UPT combina "
+                "tensão normal e corte da seção linearizada. O gráfico detalha a parte crítica.")
+    return ("A planta mostra os máximos locais. No cordão destacado, Uq compara forças por comprimento "
+            "e Uloc compara tensões na garganta. As duas curvas podem atingir o pico em posições distintas.")
 
 
 def _imagem(doc, img, legenda, largura=168):
@@ -50,7 +60,7 @@ def _mapas(doc,obj,anc,figs,curta):
     _page(doc, "Chapa e ancoragem no concreto")
     if figs["mef"]:
         _imagem(doc,figs["mef"],"As cores mostram os máximos de cada célula na geometria original. "
-                "O índice de von Mises usa a tensão linearizada dividida por fy/1,10. A abertura mede o afastamento do apoio rígido.")
+                "O índice de von Mises usa a tensão linearizada dividida por fy/1,10. A abertura mede o afastamento da placa em relação ao apoio.")
     else:
         _imagem(doc,figs["reacoes"],"Este resultado não contém o campo completo da chapa. A planta localiza o ponto de maior índice e a resultante do apoio. "
                 "Nenhum valor entre os pontos foi estimado.")
@@ -60,11 +70,11 @@ def _mapas(doc,obj,anc,figs,curta):
     p=anc["painel"]
     if figs["subgrupo"]:
         k=p["critico"]
-        doc.add_paragraph(f"O subconjunto de hastes {', '.join(map(str,k['hastes']))} atinge índice "
+        doc.add_paragraph(f"O conjunto de hastes {', '.join(map(str,k['hastes']))} atinge índice "
                           f"{indice_solda(k['U'])} na triagem adicional. A figura mostra o grupo principal.")
     if curta:
         return
-    _page(doc,"Esforços nas hastes e nos filetes")
+    _page(doc,"Esforços nas hastes e nas soldas")
     if figs["mef"]:
         _imagem(doc,figs["reacoes"],"A planta localiza o ponto de controle da chapa e, se houver compressão, o centro da reação. "
                 "A distância entre eles não é o braço do momento aplicado.")
@@ -72,19 +82,18 @@ def _mapas(doc,obj,anc,figs,curta):
         doc.add_paragraph("As reações e os pontos de controle estão na página anterior. "
                           "O mapa por elemento pode ser obtido no aplicativo mediante novo processamento do MEF.")
     if figs["solda"]:
-        _imagem(doc,figs["solda"],"O perfil mostra os oito filetes em planta. O gráfico acompanha o cordão de maior Uq elástico. "
-                "As duas curvas descrevem forças por comprimento. O valor Usup inclui a distribuição na espessura da garganta.")
+        _imagem(doc, figs["solda"], _legenda_soldas(r))
     if figs["subgrupo"]:
-        _page(doc,"Cones do subconjunto crítico")
-        _imagem(doc,figs["subgrupo"],"A triagem testa combinações de hastes tracionadas. As projeções correspondem apenas ao subconjunto indicado.")
+        _page(doc,"Cones do conjunto crítico")
+        _imagem(doc,figs["subgrupo"],"A triagem testa combinações de hastes. As projeções correspondem apenas ao conjunto indicado.")
         g,c=p["grupo"],p["critico"]
         _table(doc,("Conjunto","Hastes","Tração (kN)","Resistência (kN)","Índice"),
             [[k,", ".join(map(str,v["hastes"])),_f(v["T_kN"]),_f(v["phi_Ncb_kN"]),indice_solda(v["U"])]
-             for k,v in [("Principal",g),("Subconjunto",c)]],[22,16,20,26,16],(0,1))
+             for k,v in [("Principal",g),("Crítico",c)]],[22,16,20,26,16],(0,1))
         doc.add_heading("Efeito na verificação local",2)
-        doc.add_paragraph(f"Com todas as demais verificações mantidas, a envoltória passa de "
-                f"{indice_solda(p['U_sem_subconjuntos_cone'])} sem o teste adicional para {indice_solda(p['U'])} "
-                "com o teste. O programa conserva o maior índice para a análise local.")
+        doc.add_paragraph(f"A envoltória da ancoragem é {indice_solda(p['U_sem_subconjuntos_cone'])} sem "
+                f"a triagem de subconjuntos e {indice_solda(p['U'])} com a triagem. "
+                "As duas leituras usam os mesmos cenários de seleção das hastes.")
         doc.add_paragraph("A triagem de subconjuntos é uma precaução do estudo. Ela não permite somar resistências de cones "
                           "que ocupam o mesmo volume de concreto. Verificar o detalhe de ancoragem e a transferência das forças.")
 
@@ -170,97 +179,179 @@ def _page(doc, title):
     doc.add_heading(title, 1).paragraph_format.page_break_before = True
 
 
-def _entrada(doc, obj, anc, projeto, alternativa, prem, figs):
+def _entrada(doc, obj, anc, projeto, alternativa, figs):
     r, p = obj["resumo"], anc["painel"]
     g = p["grupo"]
-    red = redistribuicao_ativa(obj)
+    solda = obj.get("soldas", {})
     doc.add_heading("Placa de base engastada sem enrijecedores", 1)
     if projeto:
         doc.add_paragraph(str(projeto))
     doc.add_paragraph(f"Perfil W 250 × 44,8 em A572 Gr. 50 sobre placa A36 de {_med(r['t'])} mm, "
                       f"com quatro chumbadores ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
-                      f"Análise estática por elementos finitos com a malha {r['malha']}.")
+                      f"Malha {r['malha']}. " + detalhe_soldas(r))
     doc.add_heading("Ações de cálculo no plano médio da placa", 2)
     _table(doc, ("N (kN)", "Mx (kN·m)", "My (kN·m)", "Vx (kN)", "Vy (kN)"),
            [[_f(r[k]) for k in ("N", "Mx", "My", "Vx", "Vy")]], [1]*5, ())
     h = doc.add_paragraph("N positivo em compressão. X paralelo às mesas. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).")
     h.paragraph_format.space_before = Pt(5)
     _imagem(doc,figs["geometria"],"Eixos pela vista superior. Perspectiva ilustrativa com perfil interrompido e porcas esquemáticas.",141)
-    doc.add_heading("Resultados do cenário sem crédito de armadura", 2)
-    soldas = [
-        ("Solda • Uq elástico", r["Uq"], f"Pico por comprimento em {r['cordao']}"),
-        ("Solda • Uloc elástico", r["Utr"], "Pico na garganta do filete"),
-        ("Solda • Ulinha", red["Ulinha"], "Resultante por comprimento redistribuída"),
-        ("Solda • Usup", red["Usup"], f"Triagem após redistribuição em {red['cordao']}"),
-    ] if red else [("Solda por comprimento", r["Uq"], f"Cordão {r['cordao']}")]
+    doc.add_heading("Resultados sem crédito de armadura", 2)
+    nota = doc.add_paragraph(resumo_apoio(obj))
+    nota.runs[0].font.size = Pt(10)
+    nota.paragraph_format.keep_with_next = True
+    soldas = []
+    if r.get("solda", "filetes") != "total":
+        local = solda.get("cordao_local")
+        soldas.extend([
+            ("Filete • Uq", r["Uq"], f"Força por comprimento em {r['cordao']}"),
+            ("Filete • Uloc", r["Utr"], "Pico na garganta" + (f" em {local}" if local else "")),
+        ])
+    if r.get("solda", "filetes") != "filetes":
+        pt = obj["penetracao"]
+        soldas.append(("Penetração total • UPT", pt["Umax"], f"Seção linearizada em {pt['critico']}"))
     resultados = [
         ("Chapa", r["VM"], "Von Mises linearizada"),
         ("Haste", r["Uel"], "Tração, flexão e corte na rosca"),
         ("Cone do grupo principal", g["U"] if g else None, "Hastes tracionadas"),
-        ("Tração na ancoragem", p["UN"], "Inclui a triagem de subconjuntos"),
+        ("Tração na ancoragem", p["UN"], "Inclui a triagem dos grupos e da transição"),
         ("Corte na ancoragem", p["UV"], "Aço e modos de ruptura do concreto"),
         ("Ancoragem local", p["U"], "Envoltória com interação entre tração e corte"),
     ]
     _table(doc, ("Verificação", "Índice", "Referência"),
-           [(a, indice_solda(b), c) for a, b, c in soldas] +
-           [(a, "—" if b is None else indice_solda(b), c) for a, b, c in resultados],
-           [37, 14, 49] if red else [39, 14, 47], (0, 2), compact=bool(red))
-    avaliar = resultados if red else soldas + resultados
-    excesso = [a.lower() for a, b, _ in avaliar if b is not None and b > 1]
-    if excesso:
-        itens = " e ".join(filter(None, [", ".join(excesso[:-1]), excesso[-1]]))
-        texto = f"O índice supera 1,00 em {itens}."
-    else:
-        texto = "" if red else "Os índices acima ficam dentro das referências da análise parcial."
+           [(a, "—" if b is None else indice_solda(b), c) for a, b, c in soldas + resultados],
+           [37, 14, 49], (0, 2), compact=True)
+    excesso = [a.lower() for a, b, _ in resultados if b is not None and b > 1]
     para = doc.add_paragraph()
     para.paragraph_format.space_before = Pt(6)
     para.add_run("Sem aprovação automática. ").bold = True
-    para.add_run(" ".join(filter(None, (red["mensagem"] if red else "", texto))))
-    if red and p["U"]>1 and p["U_sem_subconjuntos_cone"]<=1:
-        doc.add_paragraph("Só a triagem de subconjuntos do cone eleva a envoltória acima de 1. Sem esse acréscimo, U = "+indice_solda(p["U_sem_subconjuntos_cone"])+".")
-    if red and anc["apoio"]["estado"] not in ("indicativo", "sem_contato"):
+    if excesso:
+        itens = " e ".join(filter(None, [", ".join(excesso[:-1]), excesso[-1]]))
+        para.add_run(f"Índice acima de 1 em {itens}. ")
+    para.add_run(solda.get("status", "Estudo elástico sem redistribuição").rstrip(".") + ".")
+    estudo = obj.get("estudo_apoio", {})
+    if estudo.get("mudancas") or estudo.get("divergencias") or p.get("transicao", {}).get("muda"):
+        para.add_run(" Rever os controles que mudam de conclusão na análise de sensibilidade.").bold = True
+    elif estudo.get("alertas"):
+        para.add_run(" Conferir os alertas da análise de sensibilidade.").bold = True
+    if obj.get("penetracao"):
+        pt = obj["penetracao"]
+        doc.add_paragraph(f"{equacao_indice('Pico local na PT', pt['U_pico_pt'])}. "
+                          "O índice de seção UPT e o pico local exigem revisão independente.")
+    if p["U"] > 1 and p["U_sem_subconjuntos_cone"] <= 1:
+        doc.add_paragraph("Só a triagem de subconjuntos do cone eleva a envoltória acima de 1. "
+                          "Sem esse acréscimo, " + equacao_indice("U", p["U_sem_subconjuntos_cone"]) + ".")
+    if anc["apoio"]["estado"] not in ("indicativo", "sem_contato"):
         doc.add_paragraph(anc["apoio"]["mensagem"])
-    if red and max(r[k] for k in ("W_Usigma_local_ref","W_Utau_local_ref","faixa_Usigma_local_ref","faixa_Utau_local_ref"))>1:
-        doc.add_paragraph("A referência local do metal-base supera a unidade. Conferir as faixas do perfil e da chapa.")
+    metal = max(r[k] for k in ("W_Usigma_local_ref", "W_Utau_local_ref",
+                               "faixa_Usigma_local_ref", "faixa_Utau_local_ref"))
+    if metal > 1:
+        doc.add_paragraph(f"Índice local do metal-base de {indice_solda(metal)}. Conferir o perfil e a chapa.")
+    if aviso := excessos_fora_do_nominal(estudo):
+        para.add_run(" " + aviso).bold = True
+    if estudo:
+        doc.add_paragraph(resumo_ancoragem_apoios(estudo))
     if alternativa is not None:
-        doc.add_paragraph(f"Com armadura dedicada, a interação local passa a {_f(alternativa['U'])}, "
-                          "sujeita à comprovação externa do detalhe.")
-    if red:
-        doc.add_paragraph(
-            "Toda a carga passa pelas soldas. As verificações do metal-base são parciais. "
-            "Usup é o maior índice na garganta após redistribuição estática. Resistência dos "
-            "filetes pela ABNT NBR 8800:2024 e ancoragem local pelo ACI 318-19 e DG1."
-        )
-    else:
-        doc.add_heading("Critérios de cálculo", 2)
-        doc.add_paragraph(prem[8])
-    if r["ct"]:
-        doc.add_paragraph(prem[2])
+        doc.add_paragraph(resumo_armadura(alternativa))
+    doc.add_paragraph("ABNT NBR 8800:2024 para o aço. ACI 318-19 e DG1 para a ancoragem local. "
+                      "As verificações do metal-base são parciais.")
+
+
+def _orientacao(doc, obj):
+    solda = obj.get("soldas", {})
+    avisos = [solda.get("orientacao"), *avisos_detalhe(solda)]
+    if any(avisos):
+        doc.add_heading("Revisão do detalhe", 2)
+        for aviso in filter(None, avisos):
+            doc.add_paragraph(aviso)
+
+
+def _sensibilidade(doc, obj, anc, curta):
+    estudo, painel = obj.get("estudo_apoio"), anc["painel"]
+    transicao = texto_transicao(obj, painel)
+    if not estudo and not transicao:
+        return
+    if estudo:
+        _page(doc, "Sensibilidade à rigidez do apoio")
+        introducao, limites = leitura_apoio(obj)
+        doc.add_paragraph(introducao)
+        for cab, linhas_ in tabelas_apoio(estudo):
+            doc.add_heading("Contato e tração nas hastes" if "C (kN)" in cab else "Índices por componente", 2)
+            pesos = {"Apoio": 14, "Metal-base": 15, "Ancoragem": 16}
+            _table(doc, cab, linhas_, [pesos.get(c, 11) for c in cab], compact=True)
+        par = doc.add_paragraph(limites)
+        par.paragraph_format.space_before = Pt(5)
+        for aviso in estudo["alertas"]:
+            doc.add_paragraph(aviso)
+    if transicao:
+        if not estudo or not curta:
+            _page(doc, "Hastes com tração próxima de zero")
+        else:
+            doc.add_heading("Hastes com tração próxima de zero", 2)
+        for texto in transicao:
+            doc.add_paragraph(texto)
+        if not curta:
+            doc.add_paragraph(NOTA_TRANSICAO)
+            doc.add_heading("Grupos de hastes e interação local", 2)
+            cab, linhas_ = cenarios_transicao(painel)
+            _table(doc, cab, linhas_, [21, 17, 14, 24, 24], (0, 1), compact=True)
+            nota = doc.add_paragraph(
+                "Cada linha mantém as hastes com tração significativa e varia as demais na faixa numérica. "
+                "U do cone inclui a triagem de subconjuntos. As duas últimas colunas comparam a interação "
+                "de tração e corte sem e com essa triagem.")
+            nota.paragraph_format.space_before = Pt(5)
+    if estudo and not curta:
+        _page(doc, "Estimativa da rigidez nominal")
+        plano = estudo["plano"]
+        introducao, area, referencia = hipoteses_rigidez(plano)
+        doc.add_paragraph(introducao)
+        doc.add_heading("Módulo do concreto e área de referência", 2)
+        eq = calculo_rigidez(plano)
+        for expressao in eq[:4]:
+            _eq(doc, expressao)
+        doc.add_heading("Molas de compressão na face inferior", 2)
+        for expressao in eq[4:]:
+            _eq(doc, expressao)
+        doc.add_paragraph(area)
+        doc.add_heading("Alcance da representação", 2)
+        doc.add_paragraph("O apoio não resiste à tração. As molas independentes representam o concreto "
+                          "e o graute em conjunto. O cálculo não simula esmagamento, fissuração ou "
+                          "interação lateral das molas. Nenhum pico de pressão foi limitado artificialmente.")
+        doc.add_paragraph(referencia)
 
 
 def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
     v = a11(obj, anc)
     dominio, leitura, concreto, armadura, corte, escopo = notas(v)
     if curta:
-        _page(doc,"Soldas e premissas do detalhe")
+        r = obj["resumo"]
+        painel = anc["painel"]
+        _page(doc, "Soldas entre o pilar e a placa")
         if figs["solda"]:
-            _imagem(doc,figs["solda"],"Índices por comprimento no cordão com maior solicitação elástica relativa. "
-                    "O campo redistribuído depende de compatibilidade e ductilidade.",160)
-        r=obj["resumo"]
-        painel=anc["painel"]
-        doc.add_heading("Geometria e materiais",2)
+            _imagem(doc, figs["solda"], _legenda_soldas(r), 160)
+        doc.add_heading("Transferência das ações e limites", 2)
+        doc.add_paragraph(prem[2] + " " + prem[3])
+        for texto in criterios_soldas(r):
+            doc.add_paragraph(texto)
+        _orientacao(doc, obj)
+        for alerta in conferencia_solda(v)[1]:
+            doc.add_paragraph(alerta)
+        _page(doc, "Concreto e execução")
+        doc.add_heading("Geometria e materiais", 2)
         doc.add_paragraph(f"Fuste {_med(painel['bx'])} × {_med(painel['by'])} × {_med(painel['h'])} mm. "
             f"Deslocamentos X e Y de {_med(painel['ex'])} e {_med(painel['ey'])} mm. "
-            f"Embutimento efetivo de {_med(r['hef'])} mm. Filetes E70 de {_med(r['d'])} mm nas mesas e 6 mm na alma.")
-        doc.add_heading("Concreto e execução",2)
-        a=anc["apoio"]
-        doc.add_paragraph(f"Concreto fissurado com fck de {_med(painel['fck'])} MPa e f′c de {_med(painel['fc_aci'])} MPa. "
-            f"Graute expansivo de {_med(anc['graute_MPa'])} MPa. Mínimo recomendado de 2 fck = {_med(2*painel['fck'])} MPa. "
-            f"Média tributária de {_f(a['media_MPa'])} MPa. Conferir pressões locais.")
-        for texto in [armadura, "A Tabela 18 é referência para A36. O detalhe F1554 Gr. 55 requer verificação própria. "
-            "Arruelas soltas, sem atrito. A mobilização simultânea das hastes no corte depende da montagem. "
-            "Conferir filetes, arruelas e cobrimentos. Fuste global, fundação e rigidez do engaste fora do escopo."]:
-            doc.add_paragraph(texto)
+            f"Embutimento efetivo de {_med(r['hef'])} mm.")
+        a = anc["apoio"]
+        doc.add_paragraph(f"Concreto fissurado com fck de {_med(painel['fck'])} MPa. "
+            f"Graute expansivo de {_med(anc['graute_MPa'])} MPa. Pressão média de {_f(a['media_MPa'])} MPa.")
+        doc.add_paragraph(concreto)
+        doc.add_heading("Armadura e transferência do corte", 2)
+        doc.add_paragraph("A Tabela 18 é referência para A36. O detalhe F1554 Gr. 55 requer verificação própria. "
+                          + armadura)
+        doc.add_paragraph("Arruelas soltas, sem atrito. A mobilização simultânea das hastes no corte depende da montagem. "
+                          + corte)
+        doc.add_heading("Limites da análise", 2)
+        doc.add_paragraph(escopo)
+        doc.add_paragraph("Conferir também arruelas, soldas, montagem e rigidez global do engaste.")
         pendentes=[x for x in painel["pendencias"] if x!=a["mensagem"] and not x.startswith("O corte pressupõe")]
         if pendentes:
             doc.add_heading("Pendências deste caso",2)
@@ -287,6 +378,8 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
     doc.add_paragraph(f"Pressão média na área ativa de {_f(ap['media_MPa'])} MPa frente a "
                       f"{_f(ap['limite_MPa'])} MPa de referência, sem ganho por confinamento. "
                       "A média não verifica os picos locais.")
+    if ap["centro_mm"] is not None:
+        doc.add_paragraph(texto_apoio(ap))
     doc.add_heading("Armadura mínima de referência", 2)
     doc.add_paragraph(armadura)
     doc.add_heading("Arruelas e transferência do corte", 2)
@@ -314,77 +407,128 @@ def _recomendacoes(doc, obj, anc, prem, alternativa, curta, figs):
 def _alternativa(doc, alt):
     _page(doc, "Alternativa com armadura dedicada")
     doc.add_paragraph(alt["nota"])
+    doc.add_paragraph(resumo_armadura(alt))
+    if alt.get("cenarios"):
+        cab, linhas = tabela_armadura(alt)
+        _table(doc, cab, linhas, [17,25,18,18,22])
+        doc.add_paragraph("Áreas máximas por haste de 1 a 4 em mm² • " +
+                          " / ".join(_f(x, 2) for x in alt["As_max_por_haste_mm2"]) + ".")
+        doc.add_heading(f"Interação máxima em {_med(alt['fator'])} k₀", 2)
     doc.add_paragraph(f"Ramos independentes, desenvolvidos dos dois lados da superfície de ruptura. "
                       f"Aço com fy efetivo de {_med(alt['fy_MPa'])} MPa e φ = {_med(alt['phi'])}. "
                       "Confirmar a posição, o equilíbrio, os braços e a área disponível após outras solicitações.")
     _eq(doc, "As,req = 1000 T / (φ fy)")
     _table(doc, ("Haste", "T (kN)", "As,req (mm²)", "As,ef (mm²)", "φR (kN)", "Índice"),
-           [[x["haste"]] + [_f(x[k]) for k in ("T_kN", "As_req_mm2", "As_ef_mm2", "phi_R_kN", "U")]
+           [[x["haste"]] + [_f(x[k]) for k in ("T_kN", "As_req_mm2", "As_ef_mm2", "phi_R_kN")] + [indice_solda(x["U"])]
             for x in alt["por_haste"]], [10, 16, 20, 20, 17, 17])
     doc.add_heading("Interação com armadura dedicada", 2)
-    _eq(doc, f"UN = {_f(alt['UN'])}     UV = {_f(alt['UV'])}     U = {_f(alt['U'])}")
+    _eq(doc, "     ".join(equacao_indice(k, alt[k]) for k in ("UN", "UV", "U")))
     doc.add_paragraph("Esta alternativa conserva as verificações de aço, arrancamento sob a porca, "
                       "ruptura lateral e corte. A interação original continua indicada no cenário principal.")
 
 
 def _soldas(doc, obj, prem):
     r = obj["resumo"]
-    red = redistribuicao_ativa(obj)
-    _page(doc, "Soldas entre o pilar e a placa")
+    if r.get("solda", "filetes") != "total":
+        _filetes(doc, obj, prem)
+    if r.get("solda", "filetes") != "filetes":
+        _penetracao(doc, obj, prem)
+    _page(doc, "Esforços e controle da solução")
+    if obj["cordoes"]:
+        doc.add_heading("Resultantes em cada filete", 2)
+        doc.add_paragraph("Forças em kN e momentos em kN·mm nos eixos globais, referidos ao "
+                          "centro da garganta de cada cordão.")
+        _table(doc, ("Cordão", "Fx", "Fy", "Fz", "Mx", "My", "Mz"),
+               [[c["cordao"]] + [_f(c[k]) for k in (
+                   "Fx_kN", "Fy_kN", "Fz_kN", "Mx_kNmm", "My_kNmm", "Mz_kNmm")]
+                for c in obj["cordoes"]], [13, 12, 12, 12, 17, 17, 17], compact=True)
+    if obj.get("penetracao"):
+        pt = obj["penetracao"]
+        doc.add_heading("Resultantes nas áreas de penetração total", 2)
+        doc.add_paragraph("Forças em kN e momentos em kN·m nos eixos globais, referidos ao centro da "
+                          "espessura da placa. Transportar os momentos para o mesmo ponto e converter as "
+                          "unidades antes de somar resultantes.")
+        partes = [(c["nome"], c) for c in pt["partes"]] + [("Total PT", pt)]
+        _table(doc, ("Parte", "Fx", "Fy", "Fz", "Mx", "My", "Mz"),
+               [[nome] + [_f(v) for v in (*c["F_kN"], *c["M_kNm"])] for nome, c in partes],
+               [16, 14, 14, 14, 14, 14, 14], compact=True)
+    doc.add_heading("Equilíbrio numérico", 2)
+    if r.get("solda") == "total":
+        doc.add_paragraph(criterios_soldas(r)[0])
+    doc.add_paragraph(f"Após {r['iteracoes']} iterações, os resíduos de força e momento são "
+                      f"{_f(r['errF'], 6)} N e {_f(r['errM'], 6)} N·mm. A convergência do modelo "
+                      "não comprova a resistência ou a execução do detalhe.")
+    _orientacao(doc, obj)
+
+
+def _filetes(doc, obj, prem):
+    r = obj["resumo"]
+    solda = obj.get("soldas", {})
+    _page(doc, "Filetes entre o pilar e a placa")
     doc.add_paragraph(prem[2] + " " + prem[3])
     doc.add_heading("Junta elástica com eletrodo E70", 2)
-    doc.add_paragraph("Os sólidos tridimensionais têm E = 200.000 MPa e ν = 0,30. A junta relaciona "
-                      "o deslocamento relativo entre as faces à tensão na garganta. A rigidez por área "
-                      "depende da garganta efetiva a e do multiplicador α.")
+    doc.add_paragraph("Os sólidos têm E = 200.000 MPa e ν = 0,30. A rigidez por área da junta "
+                      "relaciona o deslocamento relativo das faces à tensão na garganta. "
+                      "O modelo usa a garganta efetiva a e o multiplicador α.")
     _eq(doc, "G = E / [2 (1 + ν)]     a = d / √2     k = α G / a")
-    doc.add_paragraph("Em cada estação, a soma vetorial das forças na garganta, dividida pelo "
-                      "comprimento tributário, fornece q. A resistência linear usa a perna d em mm.")
-    _eq(doc, "qRd = 0,60 × 485 × a / (1,35 × 1000)")
+    doc.add_paragraph("Em cada estação, qSd é o módulo da soma vetorial das forças na garganta "
+                      "dividido pelo comprimento tributário. Com a perna d em mm, obtém-se qRd em kN/mm.")
+    _eq(doc, "τRd = 0,60 × 485 / 1,35 = 215,556 MPa     qRd = τRd a / 1000")
     rows = []
     for c in obj["cordoes"]:
         rd = c["qrd_kN_mm"]
         rows.append((c["cordao"], _med(c["compr_mm"]), _med(c["perna"]),
                      _f(c["garganta"]), _f(c["Uq"]*rd), _f(rd), indice_solda(c["Uq"]), indice_solda(c["Utracao"])))
     _table(doc, ("Cordão", "L (mm)", "d (mm)", "a (mm)", "qSd\nkN/mm", "qRd\nkN/mm", "Uq", "Uloc"),
-           rows, [16, 12, 11, 12, 14, 13, 11, 11])
-    _eq(doc, f"Uq = qSd / qRd = {_f(r['qsd'])} / {_f(r['qrd'])} ≈ {_f(r['Uq'], 5)}")
-    doc.add_paragraph(f"Maior índice linear no cordão {r['cordao']}, a {_med(r['s_pico'])} mm do início. "
-                      "Ext e Int indicam as faces externa e interna da mesa. S e N indicam −Y e +Y. "
-                      "E e D indicam −X e +X.")
-    doc.add_heading("Picos locais e controle numérico", 2)
-    doc.add_paragraph(f"Em {r['n_est']} estações, {r['n_acima']} de {r['n_pts']} pontos ultrapassam "
-                      "a tensão de referência. Uloc é a razão entre a maior tensão pontual e essa "
-                      "referência. " + ("Esta tabela apresenta os picos elásticos antes da redistribuição."
-                      if red else "O controle de resistência usa Uq, sem impor um limite de deformação."))
-    doc.add_paragraph(f"Maior deslocamento relativo de {_f(r['max_salto'], 5)} mm. "
-                      f"Após {r['iteracoes']} iterações, os erros de equilíbrio foram "
-                      f"{_f(r['errF'], 6)} N e {_f(r['errM'], 6)} N·mm. A rigidez e o pico junto às "
-                      "extremidades ainda exigem validação independente.")
-    if red:
-        _redistribuicao(doc, obj, red)
+           rows, [16, 12, 11, 12, 14, 13, 11, 11], compact=True)
+    _eq(doc, "Uq = qSd / qRd     Uloc = máx ‖tᵢ‖ / τRd")
+    local = ""
+    if solda.get("cordao_local") and solda.get("s_local_mm") is not None:
+        local = f" em {solda['cordao_local']} a {_med(solda['s_local_mm'])} mm do início"
+    doc.add_paragraph(f"Maior {equacao_indice('Uq', r['Uq'])} em {r['cordao']}, a {_med(r['s_pico'])} mm do início. "
+                      f"Maior {equacao_indice('Uloc', r['Utr'])}{local}.")
+    if r.get("solda", "filetes") == "filetes":
+        doc.add_paragraph("Ext e Int indicam as faces externa e interna da mesa. S e N indicam −Y e +Y. "
+                          "E e D indicam −X e +X.")
+    doc.add_heading("Leitura dos picos", 2)
+    doc.add_paragraph("O vetor tᵢ representa a tensão em um ponto da garganta. "
+                      f"Em {r['n_est']} estações, {r['n_acima']} de {r['n_pts']} pontos ultrapassam τRd. "
+                      f"Deslocamento relativo máximo de {_f(r['max_salto'], 5)} mm.")
+    for texto in criterios_soldas(r)[:2]:
+        doc.add_paragraph(texto)
 
 
-def _redistribuicao(doc, obj, red):
-    _page(doc, "Redistribuição estática das soldas")
-    doc.add_paragraph(CRITERIO_SOLDAS)
-    doc.add_heading("Esforços conservados em cada cordão", 2)
-    doc.add_paragraph("Forças em kN e momentos em kN·mm nos eixos globais, referidos ao centro "
-                      "de cada garganta. As tensões das subáreas reproduzem essas resultantes.")
-    _table(doc, ("Cordão", "Fx", "Fy", "Fz", "Mx", "My", "Mz"),
-           [[c["cordao"]] + [_f(c[k], 3) for k in (
-               "Fx_kN", "Fy_kN", "Fz_kN", "Mx_kNmm", "My_kNmm", "Mz_kNmm")]
-            for c in obj["cordoes"]], [13, 12, 12, 12, 17, 17, 17], compact=True)
-    doc.add_heading("Resistência e distribuição de tensões", 2)
-    _eq(doc, "τRd = 0,60 × 485 / 1,35 = 215,556 MPa     Usup = máx ‖tᵢ‖ / τRd")
-    doc.add_paragraph("Cada subárea i transmite a tensão vetorial tᵢ. " + LEGENDA_SOLDAS)
-    titulos, linhas = quadro_soldas(red)
-    _table(doc, titulos, linhas, [16, 14, 14, 14, 14, 14, 14], compact=True)
-    doc.add_heading("Interpretação", 2)
-    doc.add_paragraph(f"O maior Usup ocorre em {red['cordao']}. Os limites globais são "
-                      f"Uinf = {indice_solda(red['Uinf'])} e Usup = {indice_solda(red['Usup'])}. "
-                      + red["mensagem"])
-    doc.add_paragraph("O equilíbrio não comprova a ductilidade da solda. Não se adota limite de "
-                      "deformação. Conferir também a execução das terminações.")
+def _penetracao(doc, obj, prem):
+    pt = obj["penetracao"]
+    _page(doc, "Penetração total entre o pilar e a placa")
+    doc.add_paragraph(prem[2] + " " + prem[3])
+    doc.add_heading("Tensões na seção efetiva", 2)
+    doc.add_paragraph("Admite-se continuidade plena na região fundida. O cálculo recupera as forças "
+                      "nodais na interface e ajusta uma tensão linear em cada parte, preservando a força "
+                      "e os primeiros momentos de cada componente. A origem local é o centro da parte.")
+    _eq(doc, "A = [1, x − xc, y − yc]     t = A c     (∫ Aᵀ A dS) c = Σ Aᵢᵀ Fᵢ")
+    doc.add_paragraph("Com o menor fy entre perfil e placa, a ABNT NBR 8800:2024, 6.2.5.1 e Tabela 9, orienta as "
+                      "referências de tensão normal e corte. A interação quadrática no mesmo ponto é "
+                      "uma triagem adicional do estudo.")
+    _eq(doc, "σRd = 250 / 1,10 MPa     τRd = 0,60 σRd     τ = √(τx² + τy²)")
+    _eq(doc, "UPT = máx √[(σ / σRd)² + (τ / τRd)²]")
+    _table(doc, ("Parte", "Área (mm²)", "Un", "Uv", "UPT", "Pico local"),
+           [[c["nome"], _med(c["area_mm2"])] + [indice_solda(c[k]) for k in ("Un", "Uv", "Umax", "U_pico_pt")]
+            for c in pt["partes"]], [19, 21, 14, 14, 14, 18])
+    doc.add_heading("Pontos de maior interação na seção linearizada", 2)
+    _table(doc, ("Parte", "x (mm)", "y (mm)", "σ (MPa)", "τ (MPa)", "UPT"),
+           [[c["nome"]] + [_f(c[k]) for k in ("x_mm", "y_mm", "sigma_MPa", "tau_MPa")]
+            + [indice_solda(c["Umax"])] for c in pt["partes"]], [18, 16, 16, 18, 18, 14])
+    p = doc.add_paragraph(f"Área total com PT de {_med(pt['area_mm2'])} mm². "
+                          f"{equacao_indice('UPT', pt['Umax'])} em {pt['critico']}. "
+                          "Un e Uv são máximos independentes e podem ocorrer em pontos distintos.")
+    p.paragraph_format.space_before = Pt(5)
+    doc.add_heading("Pico local e condições de execução", 2)
+    doc.add_paragraph(f"O pico local de {indice_solda(pt['U_pico_pt'])} na projeção nodal Q4 "
+                      "é sensível à malha e às terminações. A penetração total exige revisão "
+                      "independente mesmo com UPT abaixo da unidade.")
+    for texto in criterios_pt(pt["modo"])[1:]:
+        doc.add_paragraph(texto)
 
 
 def _aco(doc, obj, anc, prem):
@@ -395,21 +539,23 @@ def _aco(doc, obj, anc, prem):
                       "fornece a tensão equivalente no plano da placa, com fy = 250 MPa.")
     _eq(doc, "U = √(σx² + σy² − σx σy + 3 τxy²) / (250 / 1,10)")
     _table(doc, ("Controle da placa A36", "x (mm)", "y (mm)", "Índice"),
-           [(lab, _f(plac[k]["x_mm"], 1), _f(plac[k]["y_mm"], 1), _f(plac[k]["indice"]))
+           [(lab, _f(plac[k]["x_mm"], 1), _f(plac[k]["y_mm"], 1), indice_solda(plac[k]["indice"]))
             for k, lab in (("VM", "Von Mises nas faces"), ("VM_mem", "Von Mises de membrana"),
-                           ("V", "Cisalhamento transversal médio"))], [49, 17, 17, 17])
+                           ("V", "Cisalhamento transversal médio"))], [49, 17, 17, 17], compact=True)
     p = doc.add_paragraph("Os cortes junto às soldas fornecem os índices parciais do metal-base.")
     p.paragraph_format.space_before = Pt(5)
-    _table(doc, ("Metal-base junto às soldas", "Tração", "Compressão", "Corte", "Tensão linear"),
-           [[lab] + [_f(r[key + suffix]) for suffix in ("Ut_ref", "Uc_ref", "Uv", "Usigma_ref")]
-            for key, lab in (("W_partes_", "Alma e mesas do W"), ("faixa_", "Faixas da chapa"))],
-           [36, 14, 18, 13, 19], compact=True)
+    _table(doc, ("Metal-base", "Tração", "Compressão", "Corte", "Tensão\nlinear", "Normal\nlocal", "Corte\nlocal"),
+           [[lab] + [indice_solda(r[key + suffix]) for suffix in ("Ut_ref", "Uc_ref", "Uv", "Usigma_ref")]
+            + [indice_solda(r[local + suffix]) for suffix in ("Usigma_local_ref", "Utau_local_ref")]
+            for key, local, lab in (("W_partes_", "W_", "Alma e mesas do W"), ("faixa_", "faixa_", "Faixas da chapa"))],
+           [24, 11, 16, 10, 13, 13, 13], compact=True)
     doc.add_heading("Esforços por haste na raiz da rosca", 2)
     doc.add_paragraph(prem[4])
     _table(doc, ("Haste", "x / y (mm)", "T (kN)", "Vx (kN)", "Vy (kN)", "V (kN)", "Uel", "Utv"),
            [[x["haste"], f"{_med(x['x_mm'])} / {_med(x['y_mm'])}"] +
-            [_f(x[k]) for k in ("T_kN", "Vx_kN", "Vy_kN", "V_kN", "Uel", "interacao")]
-            for x in h], [10, 18, 13, 13, 13, 11, 11, 11])
+            [_f(x[k]) for k in ("T_kN", "Vx_kN", "Vy_kN", "V_kN")] +
+            [indice_solda(x[k]) for k in ("Uel", "interacao")]
+            for x in h], [10, 18, 13, 13, 13, 11, 11, 11], compact=True)
     _eq(doc, "σ = T / Ar + V e / Wr     τ = 4 V / (3 Ar)     Uel = √(σ² + 3 τ²) / (379 / 1,10)")
     doc.add_paragraph(f"Em N e mm, Ar = {_f(h[0]['raiz_mm2'], 2)} mm², Wr = {_f(h[0]['W_mm3'], 2)} mm³ "
                       f"e braço e = {_med(r['braco'])} mm. A combinação de máximos em pontos distintos "
@@ -417,15 +563,13 @@ def _aco(doc, obj, anc, prem):
     _eq(doc, "Utv = (T / Ft,Rd)² + (V / Fv,Rd)²")
     doc.add_paragraph(f"Com área bruta de {_f(h[0]['Ab_mm2'], 2)} mm², fu = 517 MPa e γ = 1,35, "
                       f"Ft,Rd = {_f(h[0]['FtRd_kN'])} kN e Fv,Rd = {_f(h[0]['FvRd_kN'])} kN. "
-                      f"Maior índice de contato na parede do furo de {_f(max(x['Ufuro'] for x in h))}.")
+                      f"Maior índice de contato na parede do furo de {indice_solda(max(x['Ufuro'] for x in h))}.")
     doc.add_heading("Apoio da placa", 2)
     doc.add_paragraph(prem[5])
     a = anc["apoio"]
     doc.add_paragraph(f"Reação de {_f(r['C'])} kN em {_f(obj['apoio']['area_ativa_mm2'], 1)} mm². "
                       f"Pressão média de {_f(a['media_MPa'])} MPa, com referência de "
                       f"0,85 fck / 1,40 = {_f(a['limite_MPa'])} MPa.")
-    if redistribuicao_ativa(obj):
-        doc.add_paragraph(" ".join(filter(None, (texto_apoio(a), a["mensagem"]))))
 
 
 def _ancoragem(doc, obj, anc, prem):
@@ -443,7 +587,7 @@ def _ancoragem(doc, obj, anc, prem):
         groups = [g, crit] if g["hastes"] != crit["hastes"] else [g]
         _table(doc, ("Hastes", "h′ (mm)", "ANc (mm²)", "ANco (mm²)", "T (kN)", "φNcb (kN)", "Índice"),
                [[", ".join(map(str, x["hastes"])), _f(x["hef_calc_mm"], 1), _f(x["ANc_mm2"], 0),
-                 _f(x["ANco_mm2"], 0), _f(x["T_kN"]), _f(x["phi_Ncb_kN"]), _f(x["U"])] for x in groups],
+                 _f(x["ANco_mm2"], 0), _f(x["T_kN"]), _f(x["phi_Ncb_kN"]), indice_solda(x["U"])] for x in groups],
                [15, 12, 16, 17, 13, 16, 11])
         par = doc.add_paragraph()
         par.paragraph_format.space_before = Pt(5)
@@ -453,7 +597,7 @@ def _ancoragem(doc, obj, anc, prem):
             f"{_f(100*g['red_bordas'], 1)}% da união. Nb = {_f(g['Nb_kN'])} kN, "
             f"ψec,x = {_f(g['psi_ec_x'])}, ψec,y = {_f(g['psi_ec_y'])} e ψed = {_f(g['psi_ed'])}.")
         if len(groups) > 1:
-            doc.add_paragraph("A segunda linha mostra o subconjunto crítico da triagem adicional, "
+            doc.add_paragraph("A segunda linha mostra o conjunto crítico da triagem adicional, "
                               "que entra na envoltória conservadora.")
     else:
         doc.add_paragraph("Sem tração positiva nas hastes. O modelo não mobiliza um cone de tração.")
@@ -467,10 +611,10 @@ def _ancoragem(doc, obj, anc, prem):
                       "Abr é a área líquida de apoio da porca.")
     m = p["modos"]
     _table(doc, ("Tração", "Índice", "Corte", "Índice"), [
-        ("Aço", _f(m["aco_N"]), "Aço", _f(m["aco_V"])),
-        ("Cone com subconjuntos", _f(m["cone"]), "Normal à borda", _f(m["borda_normal"])),
-        ("Arrancamento sob a porca", _f(m["arrancamento"]), "Paralelo à borda", _f(m["borda_paralela"])),
-        ("Ruptura lateral", _f(m["lateral"]), "Alavanca no concreto", _f(m["pryout"]))],
+        ("Aço", indice_solda(m["aco_N"]), "Aço", indice_solda(m["aco_V"])),
+        ("Cone com subconjuntos", indice_solda(m["cone"]), "Normal à borda", indice_solda(m["borda_normal"])),
+        ("Arrancamento sob a porca", indice_solda(m["arrancamento"]), "Paralelo à borda", indice_solda(m["borda_paralela"])),
+        ("Ruptura lateral", indice_solda(m["lateral"]), "Alavanca no concreto", indice_solda(m["pryout"]))],
         [37, 13, 37, 13], (0, 2))
     if b:
         par = doc.add_paragraph(f"Borda crítica {b['face']}, hastes {', '.join(map(str,b['hastes']))}. "
@@ -478,21 +622,23 @@ def _ancoragem(doc, obj, anc, prem):
                           f"{_f(b['Avc_mm2']/b['Avco_mm2'])}, o corte de {_f(b['Vsd_kN'])} kN "
                           f"tem resistência de {_f(b['Vrd_kN'])} kN.")
         par.paragraph_format.space_before = Pt(5)
-    _eq(doc, f"UN = {_f(p['UN'])}     UV = {_f(p['UV'])}     U = {_f(p['U'])}")
+    _eq(doc, "     ".join(equacao_indice(k, p[k]) for k in ("UN", "UV", "U")))
     doc.add_paragraph("A envoltória toma o maior índice por ação. Se ambos excederem 0,20, inclui "
                       "também (UN + UV) / 1,20. Cada índice deve ficar até 1,00.")
 
 
 def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
     """Gera o DOCX usando as ações, opções e resultados do cálculo exibido."""
-    prem = [re.sub(r"(?<=\d)\.(?=\d+(?: (?:mm|MPa|×)|, |\)))", ",", s)
-            for s in premissas(obj, anc)]
+    if "soldas" not in obj:
+        obj = incorporar(obj)
+    prem = premissas(obj, anc)
     codigo = obj["resumo"].get("id", "W 250")
     doc = _doc(curta, f"{versao(obj)}   /   {codigo}")
     if figuras is None:
         from w250.figuras import gerar
         figuras=gerar(obj,anc)
-    _entrada(doc, obj, anc, projeto, alternativa, prem, figuras)
+    _entrada(doc, obj, anc, projeto, alternativa, figuras)
+    _sensibilidade(doc, obj, anc, curta)
     _mapas(doc, obj, anc, figuras, curta)
     _recomendacoes(doc, obj, anc, prem, alternativa, curta, figuras)
     if not curta:

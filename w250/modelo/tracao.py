@@ -1,4 +1,4 @@
-"""R11 | Ruptura do concreto em tração, ACI 318-19 em unidades usuais dos EUA.
+"""R27 | Ruptura do concreto em tração, ACI 318-19 em unidades usuais dos EUA.
 
 A interface usa kN, mm, mm² e MPa. Concreto normal fissurado, haste moldada
 no local, porca pesada como cabeça, sem contribuição de armadura. Hipóteses,
@@ -25,6 +25,28 @@ def _numero(x, nome, positivo=False):
     if not isfinite(x) or (positivo and x <= 0):
         raise ValueError(f'Valor inválido de {nome}.')
     return x
+
+
+def _mm(x):
+    return f'{x:.4f}'.rstrip('0').rstrip('.').replace('.', ',')
+
+
+def conferir_altura(h, hef, db):
+    """Confere a montagem até a ponta. O cobrimento adicional é um aviso separado."""
+    h = _numero(h, 'altura disponível de concreto', True)
+    hef = _numero(hef, 'embutimento efetivo', True)
+    db = _numero(db, 'diâmetro da haste', True)
+    medidas = _PORCAS.get(round(db/IN, 8))
+    esp = medidas[1]*IN if medidas else db
+    limite = hef + esp + _PONTA
+    if h < limite - 1.e-9:
+        raise ValueError(
+            f'A porca e a ponta da haste não cabem na altura informada de {_mm(h)} mm. '
+            f'Faltam {_mm(limite-h)} mm. O modelo exige pelo menos {_mm(limite)} mm '
+            f'para o embutimento de {_mm(hef)} mm, a porca de {_mm(esp)} mm '
+            f'e a ponta de {_mm(_PONTA)} mm, ainda sem cobrimento inferior. '
+            'Confira a altura disponível e o embutimento.')
+    return medidas, esp, max(0., h-limite)
 
 
 def _dados(hastes, bx, by, ex, ey):
@@ -144,6 +166,60 @@ def _componentes(pts, hef):
         yield tuple(sorted(fila))
 
 
+def _cones(pts, hastes, bx, by, hef, fc):
+    """Triagem numérica do cone na mudança de sinal da reação.
+
+    A faixa é uma escolha do estudo, independente do ACI. Em N, usamos o
+    piso da tolerância de compressão residual do MEF e a escala relativa
+    do seu controle de equilíbrio. A tração remanescente é mantida quando
+    a haste entra na projeção. No limite T → 0+, muda apenas a geometria.
+    Nenhuma reação do MEF é ajustada. O corte usa cone() separadamente.
+    """
+    tol_N = max(.001, 1.e-7 * (1000. * max(p[3] for p in pts)))
+    brutas = tuple(sorted(p for p in pts if p[3] > 0.))
+    firmes = tuple(p for p in brutas if p[3] * 1000. > tol_N)
+    # _dados trunca compressões em zero. Não promover uma compressão
+    # significativa a uma haste de tração na faixa de incerteza.
+    incertas = tuple(sorted(p for p, h in zip(pts, hastes)
+                            if abs(float(h['T_kN'])) * 1000. <= tol_N)) if firmes else ()
+    base = firmes or brutas
+    cache = {}
+
+    def calcular(sub):
+        if sub not in cache:
+            cache[sub] = _calcular(sub, bx, by, hef, fc)
+        return cache[sub]
+
+    cenarios = []
+    critico = None
+    for i in range(len(incertas) + 1):
+        for incluir in combinations(incertas, i):
+            ativas = tuple(sorted(base + incluir))
+            grupos, extras = [], []
+            for bloco in _componentes(ativas, hef):
+                # Uma projeção sem demanda não define excentricidade.
+                if not any(p[3] > 0 for p in bloco):
+                    continue
+                grupos.append(calcular(bloco))
+                for n in range(1, len(bloco)):
+                    for sub in combinations(bloco, n):
+                        if any(p[3] > 0 for p in sub) and len(list(_componentes(sub, hef))) == 1:
+                            extras.append(calcular(sub))
+            if not incluir:
+                grupos_ref, extras_ref = grupos, extras
+            crit = max(grupos + extras, key=lambda c: c['U'], default=None)
+            if crit and (critico is None or crit['U'] > critico['U']):
+                critico = crit
+            cenarios.append(dict(incluidas=[p[0] for p in incluir],
+                                 ativas=[p[0] for p in ativas], bruto=ativas == brutas,
+                                 critico=crit['hastes'] if crit else [],
+                                 U_grupos=max((g['U'] for g in grupos), default=0.),
+                                 U_cone=crit['U'] if crit else 0.))
+    transicao = dict(tol_N=tol_N, significativas=[p[0] for p in firmes],
+                     incertas=[p[0] for p in incertas], cenarios=cenarios)
+    return grupos_ref, extras_ref, critico, transicao
+
+
 def _lateral(pts, bx, by, hef, fc, area):
     """ACI 17.6.4. Duas hastes na mesma linha e junto à mesma face."""
     checks, pend = [], []
@@ -192,11 +268,11 @@ def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0):
     bx, by, hef, fck, db, area, h = [
         _numero(v, k, True) for k, v in [('bx', bx), ('by', by), ('hef', hef),
         ('fck', fck), ('db', db), ('área de apoio', area_apoio), ('h', h)]]
+    hastes = tuple(hastes)
     pts = _dados(hastes, bx, by, ex, ey)
     if len(pts) != 4 or any(len({p[j] for p in pts}) != 2 for j in (1, 2)):
         raise ValueError('Use quatro hastes nos cantos de um retângulo paralelo ao fuste.')
-    if h <= hef:
-        raise ValueError('O embutimento deve ser menor que a altura disponível de concreto.')
+    medidas, esp, cobrimento = conferir_altura(h, hef, db)
     ca = min(_bordas(pts, bx, by))
     if ca <= db/2:
         raise ValueError('Haste intercepta a borda do concreto.')
@@ -214,44 +290,34 @@ def avaliar(hastes, bx, by, hef, fck, db, area_apoio, h, ex=0, ey=0):
     if fck < 2500*PSI:
         pend.append('Concreto abaixo da referência estrutural de 2 500 psi.')
     raio_min = sqrt(area/pi + (db/2)**2)
-    medidas = _PORCAS.get(round(db/IN, 8))
     if medidas:
         raio = max(raio_min, medidas[0]*IN/2)
-        esp = medidas[1]*IN
     else:
-        raio, esp = max(raio_min, db), db
+        raio = max(raio_min, db)
         pend.append('Dimensões da cabeça fora da série heavy hex estudada. Conferir a porca real.')
     if raio >= min(ca, s/2):
         pend.append('Verificar interferência geométrica da cabeça com o fuste ou a porca vizinha.')
     if ca - raio < _COB:
         pend.append('Recobrimento lateral insuficiente na triagem da porca inferior. '
                     'Conferir 50 mm de referência aos vértices.')
-    if h - hef - esp - _PONTA < _COB:
-        pend.append('Altura insuficiente na triagem da porca inferior. '
-                    'Conferir porca, ponta livre de 10 mm e cobrimento de 50 mm.')
+    if cobrimento < _COB - 1.e-9:
+        pend.append('Altura insuficiente para o cobrimento de referência. '
+                    f'Após a porca e a ponta, restam {_mm(cobrimento)} mm dos {_mm(_COB)} mm '
+                    'previstos na triagem. Conferir o cobrimento de projeto.')
 
-    ativas = tuple(p for p in pts if p[3] > 0.)
-    grupos, extras = [], []
-    for bloco in _componentes(ativas, hef):
-        grupos.append(_calcular(bloco, bx, by, hef, fc))
-        # Verificação suplementar da R11. A tabela 17.5.2 prescreve o grupo
-        # com tração. O máximo dos subconjuntos é uma triagem conservadora.
-        for n in range(1, len(bloco)):
-            for sub in combinations(bloco, n):
-                if len(list(_componentes(sub, hef))) == 1:
-                    extras.append(_calcular(sub, bx, by, hef, fc))
-    crit = max(grupos + extras, key=lambda c:c['U'], default=None)
+    grupos, extras, crit, transicao = _cones(pts, hastes, bx, by, hef, fc)
     T = max(p[3] for p in pts)
     Np = 8. * area * fc / 1000.
-    lateral, revisar = _lateral(ativas, bx, by, hef, fc, area)
+    brutas = tuple(p for p in pts if p[3] > 0.)
+    lateral, revisar = _lateral(brutas, bx, by, hef, fc, area)
     modos = dict(cone=crit['U'] if crit else 0., arrancamento=T/(PHI*Np),
                  lateral=max((b['U'] for b in lateral), default=0.))
     det = dict(phi=PHI, fc_MPa=fc, ca_min_mm=ca, espacamento_min_mm=s,
                raio_porca_mm=raio, esp_porca_mm=esp, ponta_mm=_PONTA,
-               cobrimento_lateral_mm=ca-raio, cobrimento_inferior_mm=h-hef-esp-_PONTA,
+               cobrimento_lateral_mm=ca-raio, cobrimento_inferior_mm=cobrimento,
                cobrimento_ref_mm=_COB, sobra_abaixo_apoio_mm=h-hef,
                area_apoio_mm2=area, Tmax_kN=T, Np_kN=Np, phi_Np_kN=PHI*Np,
                U_cone_grupos=max((b['U'] for b in grupos), default=0.),
                grupos=grupos, subconjuntos=extras, cone_critico=crit,
-               lateral=lateral, ativas=[p[0] for p in ativas])
+               lateral=lateral, ativas=transicao['cenarios'][0]['ativas'], transicao=transicao)
     return dict(U=max(modos.values()), modos=modos, pendencias=pend+revisar, detalhes=det)

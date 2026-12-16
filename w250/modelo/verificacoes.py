@@ -51,19 +51,19 @@ def cortessolda(q,r):
 
 def avaliar(q,r,escala=1.,fck=25.):
     c,x=cortessolda(q,r);h=hastes(q,r,fck)
-    def val(tag,lista):return max(v[tag] for v in lista)
-    e=max(c,key=lambda u:u['Uq'])
+    def val(tag,lista):return max((v[tag] for v in lista),default=None)
+    e=max(c,key=lambda u:u['Uq'],default=None)
     T=val('T_kN',h)
     r8=None
-    if q.caso=='T1' and not configs[q.level][2]:
+    if q.caso=='T1' and q.solda=='filetes' and not configs[q.level][2]:
         r8=T/(.9*50*q.leg/sqrt(2)/25.4*(q.t/25.4)**1.5*4.448221615)
     p=q.par
-    info=dict(caso=q.caso,t=q.t,d=q.leg,malha=label(q.level),recuo=configs[q.level][2],
+    info=dict(caso=q.caso,t=q.t,d=q.leg,alma=q.alma,solda=q.solda,malha=label(q.level),recuo=configs[q.level][2],
       tipo=q.tipo,diametro=p.db,area_efetiva=p.At,braco=p.arm,arruela=2*p.pad,ta=p.ta,furo=2*p.rad,Le=p.Le,ct=q.ct,
       escala=escala,N=-q.applied[2]/1e3,Mx=-q.applied[3]/1e6,My=-q.applied[4]/1e6,Vx=q.applied[0]/1e3,Vy=q.applied[1]/1e3,
       Tmax=T,Vmax=val('V_kN',h),Ufy=val('Ufy',h),Uel=val('Uel',h),Utv=val('interacao',h),area_apoio=p.Abr,hef=p.hef,graute=p.gr,
       C=r['P'].sum()/1e3,Cw=float(r['Cw']),fechamento=float(r['fechamento']),
-      max_salto=val('salto_mm',c),qsd=e['Uq']*e['qrd_kN_mm'],qrd=e['qrd_kN_mm'],s_pico=e['pos_mm'],cordao=e['cordao'],Utr=val('Utracao',c),Uq=val('Uq',c),
+      max_salto=val('salto_mm',c),qsd=e and e['Uq']*e['qrd_kN_mm'],qrd=e and e['qrd_kN_mm'],s_pico=e and e['pos_mm'],cordao=e and e['cordao'],Utr=val('Utracao',c),Uq=val('Uq',c),
       n_acima=sum(a['acima_ref'] for a in c),
       n_pts=len(q.areas),n_est=len(x),DG10=r8,errF=float(r['errF']),errM=float(r['errM']),
       residuo=float(r['res']),iteracoes=int(r['it']),automatico=False)
@@ -72,10 +72,14 @@ def avaliar(q,r,escala=1.,fck=25.):
     Gk=escala*G/q.aw
     Ft=jump*Gk[:,None]
     np.testing.assert_allclose(r['Fs'],q.areas[:,None]*Ft,atol=1.e-6,rtol=1.e-8)
-    assert norm(r['Fs'].sum(0)-[0,0,info['Cw']*1e3]-q.applied[:3])<.1
+    pt=r.get('penetracao')
+    Fsolda=r['Fs'].sum(0)
+    if pt:
+        Fsolda+=1.e3*np.asarray(pt['F_kN'])
+    assert norm(Fsolda-[0,0,info['Cw']*1e3]-q.applied[:3])<.1
     assert norm(r['R'].sum(0)-[0,0,info['C']*1e3]-q.applied[:3])<.1
     assert info['errM']<20 and info['residuo']<1.e-7 and info['errF']<.1
-    return dict(resumo=info,hastes=h,cordoes=c,estacoes=x)
+    return dict(resumo=info,hastes=h,cordoes=c,estacoes=x,penetracao=pt)
 def serial(x):
     if isinstance(x,np.generic):return x.item()
     if isinstance(x,np.ndarray):return x.tolist()

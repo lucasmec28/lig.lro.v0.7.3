@@ -1,6 +1,10 @@
-# Ligações LRO · revisão de 15/12/2026
+# Ligações LRO · revisão de 16/12/2026
 
-- [Base W biaxial com filetes • R20](docs/BASE_W250_R20.md). Oito cordões independentes, controles de equilíbrio e memórias. Em validação, com moldura laranja.
+- [Base W biaxial • R28](docs/BASE_W250_R28.md). Conferência de soldas, ancoragem e armadura nas quatro rigidezes, montagem da porca e leitura dos índices nas memórias. Estudo com moldura laranja.
+
+- [Base W biaxial • R27](docs/BASE_W250_R27.md). Apoio unilateral deformável, sensibilidade da rigidez e transição do grupo de hastes. Continua em estudo, com moldura laranja.
+
+- [Base W biaxial • R25](docs/BASE_W250_R25.md). Filetes independentes nas mesas e na alma, penetração total em estudo e comparação de 94 casos. Moldura laranja.
 
 - [Tala dupla de viga em viga](docs/TALA_DUPLA_VIGA_VIGA.md). Três exemplos com combinações e recortes diferentes.
 - [Qual rotina de placa de base usar](docs/BASES_W.md). Selecione o cartão conforme o caminho do corte, a posição das hastes e os momentos aplicados.

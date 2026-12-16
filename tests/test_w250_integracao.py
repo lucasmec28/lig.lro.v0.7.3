@@ -47,7 +47,13 @@ class Teste(unittest.TestCase):
                 json.dumps(a, allow_nan=False)
                 self.assertFalse(a["automatico"])
                 self.assertFalse(a["armadura"]["credito"])
-                self.assertIn("Premissas", memoria(v, a))
+                if nome == "C1ct":
+                    # O contato de faces é apenas sensibilidade no acervo.
+                    # A MC exige a transferência integral pelas soldas.
+                    with self.assertRaisesRegex(ValueError, "transferência integral"):
+                        memoria(v, a)
+                else:
+                    self.assertIn("Premissas", memoria(v, a))
 
     def test_solda_sem_teto(self):
         self.assertGreater(ler("Bt32")["resumo"]["Uq"], 1.45)

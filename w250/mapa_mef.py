@@ -2,7 +2,7 @@
 
 Os dados da campanha são reprocessados pelo mesmo solver das ações livres.
 Uma figura só é emitida se os parâmetros, o índice de controle e a geometria
-forem compatíveis. O fuste afeta o painel de ancoragem, não o MEF de placa.
+forem compatíveis. A assinatura inclui a rigidez quando o contato é deformável.
 """
 from functools import lru_cache
 from io import BytesIO
@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 from matplotlib import get_data_path
 
 from .modelo.campos import assinatura, entrada
+from .modelo.premissas import indice_solda
 
 ARQUIVO = Path(__file__).with_name("campos.zip")
 NAVY, TEAL, AMBER = "#132F41", "#006B67", "#B64D20"
@@ -175,7 +176,7 @@ def figura(obj, anc=None):
                          outline=cor, width=esp*esc)
         a += 515
         txt(a, 156, "PICO" if k == 0 else "MÁXIMO", 23, MUTED, True)
-        txt(a, 203, _fmt(vmax, 3 if not k or vmax >= .01 else 5) + (" mm" if k else ""),
+        txt(a, 203, indice_solda(vmax) if not k else _fmt(vmax, 3 if vmax >= .01 else 5) + " mm",
             36 if k == 0 else 32, AMBER if not k and vmax > 1 else NAVY, True)
         txt(a, 255, "X  " + _fmt(x, 1) + " mm", 25)
         txt(a, 292, "Y  " + _fmt(y, 1) + " mm", 25)

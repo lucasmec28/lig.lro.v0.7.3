@@ -21,7 +21,7 @@ def verificar(obj, B, L, referencia):
     dados = dict(media_MPa=media, limite_MPa=referencia, Umedia=media/referencia,
                  p_inferior_MPa=None, U_inferior=None, centro_mm=centro,
                  distancias_mm=None, automatico=False,
-                 nota="A média usa a área tributária ativa do apoio rígido. Não comprova a pressão local.")
+                 nota="A média usa a área tributária dos nós em contato. Não comprova a pressão local.")
     def resultado(estado, mensagem):
         return dict(dados, estado=estado, mensagem=mensagem)
     if C == 0:
@@ -36,7 +36,7 @@ def verificar(obj, B, L, referencia):
     dados["distancias_mm"] = [max(0., u), max(0., v)]
     if min(u, v) <= 1.e-7:
         return resultado("bordo", "Reação concentrada no bordo da chapa. A média depende da malha. "
-                         "Reavaliar o contato com apoio deformável antes de aceitar a pressão.")
+                         "Reavaliar o contato e refinar a borda antes de aceitar a pressão.")
     # P >= C / (2 L u) e P >= C / (2 B v) pela faixa mais próxima do bordo.
     # No quadrante de canto, integrar a parte positiva de 1 - x/(3u) - y/(3v).
     # Seu trabalho mínimo vale C/3. A integral geométrica vale 3uv/2.

@@ -4,6 +4,7 @@ from io import BytesIO
 from math import sin, cos, pi, hypot
 from PIL import Image, ImageDraw, ImageFont
 from matplotlib.font_manager import FontProperties, findfont
+from .modelo.premissas import indice_solda
 
 AZUL = "#132F41"
 COTA = "#3E6678"
@@ -124,12 +125,42 @@ def _iso(c,obj):
         if h['y_mm']<0:haste(h)
 
 
+def _soldas(c,obj,pt):
+    """Em planta, destaca a área em PT e a projeção das pernas dos filetes."""
+    r=obj['resumo']
+    modo=r.get('solda','filetes')
+    filete,ptotal="#098A86","#BA5E26"
+    if modo in ('mista','total'):
+        for y in (-133,120):
+            c.ret(*pt(-74,y),*pt(74,y+13),ptotal)
+    if modo=='total':
+        c.ret(*pt(-3.8,-109),*pt(3.8,109),ptotal)
+    for cordao in obj.get('cordoes',[]):
+        nome=cordao['cordao']
+        e=[v for v in obj['estacoes'] if v['cordao']==nome]
+        d=cordao['perna']
+        x,y=e[0]['x'],e[0]['y']
+        u,v=e[-1]['x'],e[-1]['y']
+        if nome.startswith('Alma'):
+            u+=d if x>0 else -d
+        else:
+            v+=d*(1 if y>0 else -1)*(1 if nome.startswith('Ext') else -1)
+        c.ret(*pt(x,y),*pt(u,v),filete)
+    c.linha([(26,716),(1674,716)],CINZA)
+    for x,nome,d in [(95,'Mesas',r['d']),(930,'Alma',r.get('alma',6))]:
+        total=modo=='total' or (modo=='mista' and nome=='Mesas')
+        valor='penetração total' if total else f'filetes de {fmt(d)} mm'
+        c.ret(x,738,x+25,763,ptotal if total else filete)
+        c.texto(x+44,751,f'{nome}  •  {valor}',30,AZUL,'lm',True)
+
+
 def geometria(obj,anc):
-    c=Tela(712);r=obj['resumo'];w,h=_dim(obj)
+    c=Tela(784);r=obj['resumo'];w,h=_dim(obj)
     c.linha([(839,25),(839,684)],CINZA)
     c.texto(26,32,'Planta da placa  •  mm',34,AZUL,'lm',True)
     c.texto(878,32,'Montagem sobre o graute',34,AZUL,'lm',True)
     p,s=_planta(c,obj,(409,366),452)
+    _soldas(c,obj,p)
     x,y=p(-w/2,h/2);u,v=p(w/2,-h/2)
     hx,hy=abs(obj["hastes"][0]["x_mm"]),abs(obj["hastes"][0]["y_mm"])
     def dim(a,b,ref,k,label,vert=False):
@@ -186,7 +217,7 @@ def reacoes(obj,anc):
         t=h['T_kN'];k=COBRE if maxi>1.e-6 and t>=maxi-1.e-6 else VERDE
         if maxi>1.e-6 and t>0:c.ret(845,y-10,845+172*t/maxi,y+10,k)
         for j,(x,vv) in enumerate(zip(cols[1:],[t,h['Vx_kN'],h['Vy_kN'],h['Uel']])):
-            c.texto(x,y,fmt(vv,3 if j==3 else 2),31,k if not j else AZUL,'rm',not j)
+            c.texto(x,y,indice_solda(vv) if j==3 else fmt(vv,2),31,k if not j else AZUL,'rm',not j)
     c.ret(736,572,1682,734,VERDECLARO)
     c.texto(764,616,'Equilíbrio vertical',32,VERDE,'lm',True)
     c.texto(764,669,'C − ΣT = N',34,AZUL,'lm',True)

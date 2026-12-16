@@ -1,1 +1,1 @@
-"""W 250 × 44,8 • MEF R11, distribuição estática R17 e controles R19 e mapas R20."""
+"""W 250 × 44,8 • MEF R28, filetes elásticos e penetração total em estudo."""

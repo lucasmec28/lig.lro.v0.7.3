@@ -410,10 +410,10 @@ def show_result(case, encoded):
 def render():
     st.title("Base W sem enrijecedores · flexão biaxial")
     metodo = st.radio(
-        "Método de análise", ["Por componentes · R03", "Modelo 3D · W 250 × 44,8 · R20"],
+        "Método de análise", ["Por componentes · R03", "Modelo 3D · W 250 × 44,8 · R28"],
         horizontal=True, key="bb_metodo",
     )
-    if metodo.endswith("R20"):
+    if metodo.endswith("R28"):
         from w250.interface import render as render_3d
         return render_3d()
     st.info(

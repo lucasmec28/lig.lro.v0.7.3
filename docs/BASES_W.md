@@ -6,7 +6,7 @@ No [catálogo de ligações](https://lig-lro-073.streamlit.app/), filtre por **P
 |---|---|---|
 | [Rotulada · analítica](BASE_ROTULADA.md) | Tipo 2, quatro chumbadores internos, N e V sem momento aplicado | Escolha atrito ou arruelas soldadas. Para V pelos chumbadores, consulte o painel local, o embutimento, as malhas e a ancoragem. |
 | [Eixo forte · NBR 8800](BASE_UNIAXIAL.md) | Tipo 1 sem enrijecedores, 4, 6 ou 8 chumbadores externos, M no eixo forte e V paralelo à alma | Selecione um caminho para V. A rotina aplica os casos C1 a C3 e T1 a T3. M com N nulo é uma extensão por equilíbrio. |
-| [Sem nervuras · biaxial](BASE_BIAXIAL_PLACA.md) | N, Mx e My com quatro hastes externas iguais | O equilíbrio em compressão utiliza Hassan dentro do domínio indicado. Na tração a distribuição é elástica. No mesmo cartão, o [estudo 3D R20](BASE_W250_R20.md) utiliza o plano médio como referência. Consulte os [limites de ancoragem e de corte](BASE_BIAXIAL_ANCORAGEM.md). |
+| [Sem nervuras · biaxial](BASE_BIAXIAL_PLACA.md) | N, Mx e My com quatro hastes externas iguais | O equilíbrio em compressão utiliza Hassan dentro do domínio indicado. Na tração a distribuição é elástica. No mesmo cartão, o [estudo 3D R28](BASE_W250_R28.md) utiliza o plano médio como referência. Consulte os [limites de ancoragem e de corte](BASE_BIAXIAL_ANCORAGEM.md). |
 | [Duas chapas laterais · analítica](BASE_ENRIJECIDA.md) | Duas chapas contínuas, 4, 6 ou 8 hastes | As verificações complementares têm hipóteses próprias. Examine também a alavanca, a solda e o resultado de ancoragem. |
 
 O cartão **Engastada · versão anterior** permite abrir o modelo anterior. Os projetos de famílias diferentes têm tipos de JSON próprios. O cartão da base U continua separado.

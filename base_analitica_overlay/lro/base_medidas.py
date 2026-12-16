@@ -3,7 +3,7 @@
 Unidades em mm e MPa. A comparação não modifica o modelo resistente.
 ABNT NBR 8800:2024 com Errata 1 de 25/02/2025, pp. 2 a 4.
 """
-from math import isfinite
+from math import hypot, isfinite
 from typing import NamedTuple
 
 
@@ -88,18 +88,31 @@ def a11(obj, anc):
     b, l = (410, 550) if r["tipo"] == "D44" else (340, 470)
     x, y = abs(obj["hastes"][0]["x_mm"]), abs(obj["hastes"][0]["y_mm"])
     mx, my = (p["bx"] - b) / 2, (p["by"] - l) / 2
-    # O comprimento vem da geometria da malha, inclusive o recuo de cada ponta.
-    # Não atesta o comprimento efetivo executado em obra.
-    menor = min((c["compr_mm"] for c in obj.get("cordoes", [])), default=None)
+    modo = r.get("solda", "filetes")
+    if modo not in ("filetes", "mista", "total"):
+        raise ValueError("Modo de soldagem desconhecido.")
+    # Na prévia, usar a geometria nominal. Com o resultado, ler a malha de cada
+    # família de filetes. A medida não atesta o comprimento efetivo executado.
+    menores = {}
+    if modo == "filetes":
+        menores["f"] = 74 - r.get("recuo", 0.) - 14.8
+    if modo != "total":
+        menores["w"] = 218.
+    if "cordoes" in obj:
+        for parte in menores:
+            menores[parte] = min((c["compr_mm"] for c in obj["cordoes"]
+                                  if c["cordao"].startswith("Alma") == (parte == "w")), default=None)
     return dict(
         db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
         b=b, l=l, ex=b / 2 - x, ey=l / 2 - y, tp=r["t"],
-        d=266, bf=148, tf=13, tw=7.6, weld=True, leg_f=r["d"], leg_w=6,
+        d=266, bf=148, tf=13, tw=7.6, weld=True, solda=modo,
+        leg_f=r["d"] if modo == "filetes" else 0, leg_w=r.get("alma", 6) if modo != "total" else 0,
         df=r["furo"], lado=r["arruela"], ta=r["ta"],
         bx=p["bx"], by=p["by"], h_bloco=p["h"], hef=r["hef"],
         m_xm=mx+p["ex"], m_xp=mx-p["ex"], m_ym=my+p["ey"], m_yp=my-p["ey"],
         fc=p["fck"], fc_aci=p["fc_aci"], grout=anc["graute_MPa"],
-        h_grout=r["graute"], estudo=True, menor_cordao=menor,
+        h_grout=r["graute"], estudo=True, menores=menores,
+        menor_cordao=min((x for x in menores.values() if x is not None), default=None),
     )
 
 
@@ -182,6 +195,54 @@ def _solda(v, parte):
     return limites_filete(v.get("tp"), v.get("t" + parte))
 
 
+def _pt(v, parte):
+    return v.get("estudo") and (v.get("solda") == "total" or (v.get("solda") == "mista" and parte == "f"))
+
+
+def _garganta_pt(v, parte):
+    return min(v["tp"], v["t" + parte])
+
+
+def conferencia_solda(v):
+    """Medidas para conferir na execução e alertas condicionais da base W."""
+    if not v.get("estudo"):
+        return "", []
+    alertas, bordas, comprimentos = [], [], []
+    for parte, nome in (("f", "mesa"), ("w", "alma")):
+        if _pt(v, parte):
+            continue
+        perna = v["leg_" + parte]
+        minimo, borda = _solda(v, parte)
+        if minimo and perna < minimo:
+            alertas.append(f"Filete da {nome} abaixo do mínimo de {_f(minimo)} mm da Tabela 11 para um passe.")
+        if borda and perna > borda:
+            bordas.append(f"{nome} ({_f(perna)} > {_f(borda)} mm)")
+        menor = v["menores"].get(parte)
+        alvo = max(40, 4*perna)
+        comprimentos.append(f"{nome} {_f(menor)} mm / {_f(alvo)} mm")
+        if menor is None or menor < alvo:
+            alertas.append(f"Rever o comprimento do filete da {nome} antes de contar a perna integral.")
+    if bordas:
+        alertas.append("Perna acima da referência de borda na " + " e na ".join(bordas) +
+                       ". Conferir a aplicação de 6.2.6.2.2 à junta em T. Onde se aplicar, "
+                       "indicar reforço no desenho para garantir a garganta ou rever a perna.")
+    medidas = ""
+    if comprimentos:
+        medidas = ("Menor comprimento modelado / efetivo mínimo para usar a perna integral "
+                   "(6.2.6.2.3) · " + " e ".join(comprimentos) + ". ")
+    if v["solda"] == "filetes":
+        # Em planta, a extremidade de cada filete fica a r + 1 = 11 mm
+        # do plano da face vizinha. Comparar projeções, sem estimar acesso real.
+        vao = hypot(max(0, 11-v["leg_w"]), max(0, 11-v["leg_f"]))
+        medidas += (f"Em planta, os filetes distam {_f(round(vao, 2))} mm entre si junto ao raio de 10 mm. "
+                    "Conferir passagem da tocha e sequência de passes.")
+    else:
+        medidas += ("O modelo considera penetração total (PT) em 148 mm por mesa" +
+                    (" e 218 mm de alma" if v["solda"] == "total" else "") +
+                    ". Conferir acesso ao chanfro e continuidade em toda a largura ligada, inclusive junto aos raios.")
+    return medidas, alertas
+
+
 def linhas(v):
     """Medida, adotado, mínimo, máximo, referência. Só limites identificados."""
     t = _T18.get(v.get("db"))
@@ -216,8 +277,12 @@ def linhas(v):
     item("Rosca · r₁ / r₂", ref=_par(t.r1, t.r2) if t else None)
     item("Embutimento hef", v.get("hef"), ref="Até o apoio da porca")
     for parte, nome in (("f", "mesa"), ("w", "alma")):
+        if _pt(v, parte):
+            item("Garganta PT · " + nome, _garganta_pt(v, parte), ref="6.2.2.1 · penetração total")
+            continue
         perna = v.get("leg_" + parte) if v.get("weld") else None
-        item("Filete · " + nome, perna, *_solda(v, parte), ref="Tab. 11 e 6.2.6.2.2")
+        ref = "Tab. 11 · máx. em borda" if v.get("estudo") else "Tab. 11 e 6.2.6.2.2"
+        item("Filete · " + nome, perna, *_solda(v, parte), ref=ref)
     item("Graute · eₙ", v.get("h_grout"), ref=t.en if t else None)
     item("Concreto · fck (MPa)", v.get("fc"), t.fck if t else None, ref="Sob a porca · nota b" if t else None)
     item("Graute (MPa)", v.get("grout"), _duplo(v), ref="2 fck · 6.7.1.5 d")
@@ -262,6 +327,9 @@ def ajudas(v):
                 if valor else sem_bloco
             )
     for parte in ("f", "w"):
+        if _pt(v, parte):
+            ajuda["leg_" + parte] = f"Penetração total com garganta de {_f(_garganta_pt(v, parte))} mm."
+            continue
         minimo, maximo = _solda(v, parte)
         ajuda["leg_" + parte] = (
             f"Mínimo {_f(minimo)} mm para um passe. Máximo {_f(maximo)} mm na borda sem reforço."
@@ -291,11 +359,12 @@ def notas(v):
             aviso += " Rever a largura adotada."
     if not t:
         aviso = " Bitola fora da Tabela 18. Não extrapolar os valores."
-    leitura = (
-        "Cotas em mm. L segue a alma e B, as mesas. Filetes com mínimo para um passe e máximo em borda "
-        "sem reforço. O furo da arruela usa a bitola convertida e dₐ usa db da tabela."
-        + aviso
-    )
+    filetes = "Filetes com mínimo para um passe e máximo em borda sem reforço. "
+    if estudo:
+        filetes = "" if _pt(v, "w") else (
+            "Filetes com mínimo para um passe e máximo apenas em borda sem reforço (6.2.6.2.2). ")
+    leitura = ("Cotas em mm. L segue a alma e B, as mesas. " + filetes +
+               "O furo da arruela usa a bitola convertida e dₐ usa db da tabela." + aviso)
     concreto = (
         (f"O ACI usa f′c = {_f(v.get('fc_aci'))} MPa. " if estudo else
          "Adotou-se o valor numérico de f′c para estimar fck. Confirmar a equivalência. ")
@@ -320,10 +389,8 @@ def notas(v):
         "ligação à fundação, fundação e solo. Confirmar o detalhamento no projeto de concreto."
     )
     if estudo:
-        if _positivo(v.get("menor_cordao")):
-            alvo = max(40, 4*v["leg_f"], 4*v["leg_w"])
-            leitura += (f" Menor cordão modelado de {_f(v['menor_cordao'])} mm. "
-                        f"Conferir comprimento efetivo ≥ {_f(alvo)} mm para usar a perna integral (6.2.6.2.3).")
+        medidas, alertas = conferencia_solda(v)
+        leitura = " ".join([leitura, medidas, *alertas])
         if t:
             armadura += (f" O valor de dₐ usa h₁ tabelado de {t.h1} mm. "
                          "Reavaliar com a ancoragem real.")

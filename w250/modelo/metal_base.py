@@ -272,7 +272,7 @@ def _locais_perfil(q, U, aco):
     z = q.xyz[h[:, :4], 2]-q.t/2
     x, y = q.xyz[h[:, :4], :2].mean(axis=1).T
     partes = [('ExtS', y < -120., 0, -126.5, 13., 148., q.leg, ['externa','interna']),
-              ('Alma', (abs(y) < 109.) & (abs(x) < 3.8), 1, 0., 7.6, 218., 6., ['E','D']),
+              ('Alma', (abs(y) < 109.) & (abs(x) < 3.8), 1, 0., 7.6, 218., q.alma, ['E','D']),
               ('ExtN', y > 120., 0, 126.5, 13., 148., q.leg, ['interna','externa'])]
     out = []
     for nome, mask, dir_, centro, esp, largura, perna, faces in partes:
@@ -298,6 +298,11 @@ def _faixa(q, U, aco, nome, d, ids):
     lo, hi = raiz[:, dir_].min(), raiz[:, dir_].max()
     _exigir(abs(lado)==1 and np.ptp(raiz[:, eixo]) < _TOL and
             np.max(abs(raiz[:, 2]-q.t/2)) < _TOL, "Raiz de solda incompatível.")
+    return _faixa_plana(q, U, aco, nome, dir_, eixo, lado, pe, lo, hi)
+
+
+def _faixa_plana(q, U, aco, nome, dir_, eixo, lado, pe, lo, hi):
+    # Primeira fileira livre a partir do pé do filete ou da borda fundida.
     x = q.xy[q.c]
     s = x[:, :, dir_]
     r = lado*(x[:, :, eixo]-pe)
@@ -336,12 +341,20 @@ def avaliar_metal_base(q, out, fk=None, *, perfil=PERFIL, chapa=CHAPA):
         fk = _forcas(q, U)
     _exigir(fk.shape == (*q.hexes.shape, 3) and np.isfinite(fk).all(),
             "Forças internas incompatíveis.")
-    _exigir(len(q.trechos)==len(q.gargantas)==8, "Esperados oito cordões.")
+    _exigir(len(q.trechos)==len(q.gargantas)=={"filetes": 8, "mista": 2, "total": 0}[q.solda], "Conferir a quantidade de filetes.")
     W, eq = _perfil(q, fk, perfil)
     LW = _locais_perfil(q, U, perfil)
     CH = _externos(q, out, fk, chapa)
     FA = [_faixa(q, U, chapa, nome, d, ids)
           for (nome, d), ids in zip(q.trechos, q.gargantas)]
+    if q.solda != "filetes":
+        for sig, ponta in ((-1, "S"), (1, "N")):
+            FA.append(_faixa_plana(q, U, chapa, "Ext"+ponta, 0, 1, sig, 133.*sig, -74., 74.))
+            for lado, lo, hi in (("E", -74., -14.8), ("D", 14.8, 74.)):
+                FA.append(_faixa_plana(q, U, chapa, "Int"+ponta+lado, 0, 1, -sig, 120.*sig, lo, hi))
+    if q.solda == "total":
+        for sig, lado in ((-1, "E"), (1, "D")):
+            FA.append(_faixa_plana(q, U, chapa, "Alma"+lado, 1, 0, sig, 3.8*sig, -109., 109.))
     alertas = [
         "Ações e resistências seccionais isoladas. Nenhuma aprovação automática.",
         "Ct = 1 para o W com mesas e alma conectadas. Nas demais seções é referência.",
@@ -351,13 +364,13 @@ def avaliar_metal_base(q, out, fk=None, *, perfil=PERFIL, chapa=CHAPA):
     ]
     ct = out['contato'] if 'contato' in out else getattr(q, 'ct', None)
     if ct is not None and not bool(ct):
-        alertas.append("Sem contato W–chapa. Sensibilidade com possível interpenetração.")
+        alertas.append("Sem contato direto nas faces livres entre W e chapa. Pode haver sobreposição numérica.")
     if any(a['residuo_nodal_F_N'] is None for a in CH):
         alertas.append("Sem matriz de contatos. O controle de momentos externos da chapa não foi realizado.")
     if any(a['residuo_externo_N'] is None for a in CH):
         alertas.append("Há corte na região da arruela. Controle externo independente parcial.")
     if any(s['U_sigma_local_ref'] > 1 for s in FA + LW):
-        alertas.append("Há tensão normal linearizada local acima de fy/γa1. Rever flexão e redistribuição.")
+        alertas.append("Há tensão normal linearizada local acima de fy/γa1. Rever a resistência local à flexão.")
     return dict(automatico=False, status='pesquisa', caso=str(q.caso),
                 contato=None if ct is None else int(ct), t_mm=float(q.t),
                 perna_mesas_mm=float(q.leg), perfil=asdict(perfil),

@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 from w250.dados import casos, casos_integral, ler
 from w250.modelo.ancoragem import avaliar as ancoragem
 from w250.modelo.premissas import memoria
+from w250.modelo.soldas import incorporar as leitura_elastica
 from w250.modelo.redistribuicao import TAU_MPA, avaliar, campo, incorporar
 
 
@@ -86,7 +87,13 @@ def test_preservar_metal_ancoragem_e_esforcos_da_campanha():
         assert all(original[k] == obj[k] for k in original)
         assert ancoragem(original) == ancoragem(obj)
         json.dumps(obj,allow_nan=False)
-        assert "Redistribuição estática" in memoria(obj,ancoragem(obj))
+        # O cálculo plástico permanece reprodutível, mas o relatório vigente
+        # deve descartar a leitura histórica mesmo se ela vier anexada.
+        atual = leitura_elastica(obj)
+        assert "redistribuicao" not in atual
+        texto = memoria(atual, ancoragem(atual))
+        assert atual["soldas"]["status"] in texto
+        assert "Redistribuição estática" not in texto and "Usup" not in texto
 
 
 def test_estado_e_linearidade():
@@ -111,24 +118,26 @@ def test_tela_e_memorias():
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py"),default_timeout=85).run()
     app.button(key="nav_guide_card_base_w_biaxial").click().run()
     seletor = app.radio(key="bb_metodo")
-    assert seletor.options[1].endswith("R20")
+    assert seletor.options[1].endswith("R28")
     seletor.set_value(seletor.options[1]).run()
+    # Conferir os valores originais do acervo em apoio rígido.
+    app.checkbox(key="w250_referencia").check().run()
     assert not app.exception and "C1ct" not in app.selectbox(key="w250_caso").options
     for nome in ("Bt44_5", "C1t44_5", "T1t44_5"):
         app.selectbox(key="w250_caso").select(nome).run()
         assert not app.exception
-        v = incorporar(ler(nome))
-        red=v["redistribuicao"]
+        v = leitura_elastica(ler(nome))
+        status = v["soldas"]["status"]
         assert app.metric[0].value == f'{v["resumo"]["Uq"]:.3f}'.replace(".",",")
         assert len(app.get("download_button"))==4
-        assert any(red["mensagem"] == x.value for x in [*app.info,*app.warning])
+        assert any(status in x.value for x in [*app.info, *app.warning, *app.error])
         from lro.base_w250_mc import word
         for curto in (False,True):
             doc = Document(BytesIO(word(v, ancoragem(v), curta=curto)))
             txt = " ".join(p.text for p in doc.paragraphs)
             assert "Sem aprovação automática" in txt and "ABNT NBR 8800:2024" in txt
-            assert "R20" in doc.sections[0].header.paragraphs[0].text
-            assert "Usup" in txt and red["mensagem"] in txt
+            assert "R28" in doc.sections[0].header.paragraphs[0].text
+            assert "Usup" not in txt and "Uloc" in txt and status in txt
     app.radio(key="w250_origem").set_value("Nova combinação").run()
     next(b for b in app.button if b.label=="Resolver pelo MEF").click().run()
     assert not app.exception and app.metric[0].value=="1,492"
