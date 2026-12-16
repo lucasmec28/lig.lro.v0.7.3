@@ -51,7 +51,7 @@ BIAXIAL_FILES = {
 CATALOGUE_FILES = {
     'app.py': '62a9c0c7f5b7f5452e84dd95481ddcafec50b3e00d8498bf1a06f80e3e80a4dc',
     'lro/catalogue_image.py': '63a004848be20a96d5d8ea5cf5d47433f31d653970a90dfebe0c7bf3869c6f8c',
-    'lro/catalogue_ui.py': '02eaafde26ae7fc7d0e4d5441f6e1cc5a542991ed783ff3d99584829a72d2719',
+    'lro/catalogue_ui.py': '7bea2876d36a440eb081c1ea3e494c271a85bf836c57e609a2bf58130548e466',
     'lro/guided_selection.py': 'd4866dd466f6a0f8578ecb8c93521beb2d8242fc8818661bb319e8261065de45',
 }
 

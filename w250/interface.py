@@ -3,7 +3,7 @@
 from threading import Lock
 from lro.base_medidas import a11, linhas, notas
 from lro.base_w250_mc import word
-from . import desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
+from . import recursos31, desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
 from .modelo import arruela29
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
@@ -31,20 +31,6 @@ def fila_w250():
     return Lock()
 
 
-def disponivel():
-    """Espaço remanescente no contêiner de produção quando o limite é conhecido."""
-    for a, b in [
-        ("memory.max", "memory.current"),
-        ("memory/memory.limit_in_bytes", "memory/memory.usage_in_bytes"),
-    ]:
-        try:
-            root = Path("/sys/fs/cgroup")
-            return int((root / a).read_text()) - int((root / b).read_text())
-        except (ValueError, OSError):
-            pass
-    return None
-
-
 def mef(p, forcar=False):
     if not forcar and p.get("caminho") and "apoio_elastico" not in p:
         orig={k:v for k,v in p.items() if k!="caminho"}
@@ -65,14 +51,7 @@ def mef(p, forcar=False):
             "O servidor já resolve outra combinação. Tente novamente quando ela terminar."
         )
     try:
-        livre = disponivel()
-        if (
-            livre is not None
-            and livre < (2600 if any(p["acoes"][1:]) else 1200) * 1024**2
-        ):
-            raise ValueError(
-                "Memória disponível insuficiente para uma nova malha 3D. Use os casos calculados ou rode o app localmente com o mesmo arquivo de ações."
-            )
+        recursos31.conferir(p)
         try:
             x = subprocess.run(
                 [sys.executable, str(m / "execucao.py")],

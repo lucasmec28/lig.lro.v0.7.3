@@ -275,8 +275,26 @@ def assemble(q,enh=True,escala=1.):
         K+=sp.coo_matrix((k1.ravel(),(np.repeat(I,24,axis=1).ravel(),np.tile(I,(1,24)).ravel())),shape=(sz,sz)).tocsr()
     q.K=(K+K.T)*.5
     return q
-def solveSPD(K,b):
-    co=sp.tril(K,format='coo'); A0=spmatrix(co.data,co.row.astype('int64'),co.col.astype('int64'),size=co.shape)
+def triangular_spd(K,idx):
+    # A matriz original e os índices COO temporários podem ser liberados antes
+    # da fatoração. Mesmo triângulo inferior e mesma ordem de graus de liberdade.
+    if not idx.all():
+        K=K[idx][:,idx]
+    co=sp.tril(K,format='coo')
+    return spmatrix(co.data,co.row.astype('int64'),co.col.astype('int64'),size=co.shape)
+
+
+def solveSPD(A0,b):
+    # Em Linux com glibc, devolver à máquina as páginas livres da montagem.
+    # A correção da solução não depende da disponibilidade de malloc_trim.
+    if os.name=='posix':
+        import ctypes
+        try:
+            liberar=ctypes.CDLL(None).malloc_trim
+        except (OSError,AttributeError):
+            pass
+        else:
+            liberar(0)
     v=matrix(np.ascontiguousarray(b));cholmod.linsolve(A0,v)
     return np.array(v).reshape(b.shape)
 def connect(q,kscale=1.,le=None,braco=None,head='livre',ops=False):

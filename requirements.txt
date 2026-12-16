@@ -1,4 +1,4 @@
-# Deployment revision: W250 R31, direct 3D plate design.
+# Deployment revision: W250 R31, direct 3D plate design and reduced peak memory.
 streamlit==1.65.0
 Jinja2>=3.1.6,<4
 pandas==2.2.3

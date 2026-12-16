@@ -57,6 +57,25 @@ CARD_BORDER_CSS = """
 </style>
 """
 
+# The packaged navy theme also styles secondary buttons inside cards. Keep
+# their dark text off the primary action, including Streamlit's Markdown label.
+NAVY_CARD_CSS = """
+<style>
+[class*="st-key-nav_guide_card_"] button[data-testid="stBaseButton-primary"] {
+    color: #fff;
+    background: var(--lro-navy);
+    border-color: var(--lro-navy);
+}
+[class*="st-key-nav_guide_card_"] button[data-testid="stBaseButton-primary"]:is(:hover, :focus) {
+    background: var(--lro-accent);
+    border-color: var(--lro-accent);
+}
+[class*="st-key-nav_guide_card_"] button[data-testid="stBaseButton-primary"] p {
+    color: inherit;
+}
+</style>
+"""
+
 
 def catalogue_card_key(family_id):
     status = 'validada' if family_id in VALIDATED_LOCAL else 'pendente'
@@ -237,7 +256,7 @@ def _filters_and_cards(st, state, show_cards=True, home=False):
     actions[2].caption(str(len(results)) + ' famílias · clique na foto ou em “Abrir ligação” para acessar o formulário abaixo. A lista acima apenas prepara uma escolha.')
     if not show_cards:
         return
-    st.html(CARD_BORDER_CSS)
+    st.html(CARD_BORDER_CSS + (NAVY_CARD_CSS if state.get('nav_guide_navy') else ''))
     st.caption('Moldura verde indica rotina conferida no escopo descrito. Laranja indica validação pendente. '
                'A cor não aprova o projeto.')
     for start in range(0, len(results), 3):

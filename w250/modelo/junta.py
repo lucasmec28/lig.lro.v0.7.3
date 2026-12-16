@@ -96,6 +96,7 @@ def resolver(q,escala=1.,inicio=None,log=False,k=None):
         _,ind=np.unique(T[base].indices,return_inverse=True)
         a=np.bincount(ind,weights=a)[ind]>0
     Kel=K+D.T@sp.diags(np.repeat(area*g,3))@D if len(area) else K
+    del K
     if k is not None:
         assert np.all(q.area0>0.)
         Gbase=q.C[:n]@T
@@ -111,7 +112,10 @@ def resolver(q,escala=1.,inicio=None,log=False,k=None):
         else:
             Ht=Ht+Gbase.T@sp.diags(ks*a)@Gbase
         v=np.zeros_like(F)
-        v[idx]=solveSPD(Ht[idx][:,idx],f[idx])
+        inferior=triangular_spd(Ht,idx)
+        del Ht
+        v[idx]=solveSPD(inferior,f[idx])
+        del inferior
         # Apoio deformável. Em iterações prolongadas, limitar o passo se a
         # tentativa ultrapassa o mínimo de energia ao abrir/fechar contatos.
         # O apoio rígido usa restrições exatas e segue o algoritmo original.
