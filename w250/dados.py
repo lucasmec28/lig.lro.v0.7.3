@@ -1,4 +1,4 @@
-"""Acesso somente de leitura à campanha resolvida da R11."""
+"""Acesso somente de leitura à campanha R11 e aos casos adicionais da R19."""
 
 from functools import lru_cache
 from math import isclose
@@ -7,6 +7,18 @@ from zipfile import ZipFile
 import json
 
 ARQUIVO = Path(__file__).with_name("resultados.zip")
+
+
+ADICIONAIS = ARQUIVO.with_name("adicionais.zip")
+
+
+@lru_cache(maxsize=1)
+def adicionais():
+    if not ADICIONAIS.is_file():
+        return ()
+    with ZipFile(ADICIONAIS) as z:
+        return tuple(Path(p).stem for p in z.namelist()
+                     if p.startswith("dados/") and p.endswith(".json"))
 
 
 def casos():
@@ -25,13 +37,13 @@ def casos():
 def ler(nome):
     if Path(nome).name != nome:
         raise ValueError("Identificação de caso inválida.")
-    with ZipFile(ARQUIVO) as z:
+    with ZipFile(ADICIONAIS if nome in adicionais() else ARQUIVO) as z:
         return json.loads(z.read("dados/" + nome + ".json"))
 
 
 @lru_cache(maxsize=1)
 def _indice():
-    return {n: ler(n)["resumo"] for n in casos()}
+    return {n: ler(n)["resumo"] for n in [*casos(), *adicionais()]}
 
 
 def correspondente(p):
@@ -46,3 +58,8 @@ def correspondente(p):
         ):
             return n
     return None
+
+
+def casos_integral():
+    """Preserva o arquivo histórico com 52 resultados e separa o teste de contato."""
+    return [n for n, r in _indice().items() if n not in adicionais() and not r["ct"] and abs(r["Cw"]) <= 1.e-9]

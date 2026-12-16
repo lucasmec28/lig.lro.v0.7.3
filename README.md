@@ -1,4 +1,6 @@
-# Ligações LRO · revisão de 13/12/2026
+# Ligações LRO · revisão de 15/12/2026
+
+- [Base W biaxial com filetes • R20](docs/BASE_W250_R20.md). Oito cordões independentes, controles de equilíbrio e memórias. Em validação, com moldura laranja.
 
 - [Tala dupla de viga em viga](docs/TALA_DUPLA_VIGA_VIGA.md). Três exemplos com combinações e recortes diferentes.
 - [Qual rotina de placa de base usar](docs/BASES_W.md). Selecione o cartão conforme o caminho do corte, a posição das hastes e os momentos aplicados.

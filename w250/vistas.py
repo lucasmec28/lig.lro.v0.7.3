@@ -1,0 +1,196 @@
+"""Vistas da geometria e das resultantes. Coordenadas locais em milímetros."""
+from functools import lru_cache
+from io import BytesIO
+from math import sin, cos, pi, hypot
+from PIL import Image, ImageDraw, ImageFont
+from matplotlib.font_manager import FontProperties, findfont
+
+AZUL = "#132F41"
+COTA = "#3E6678"
+VERDE = "#006B67"
+COBRE = "#B64D20"
+CINZA = "#CEDCE1"
+VERDECLARO = "#E4F3F1"
+CLARO = "#F2F7F9"
+BRANCO = "#FFFFFF"
+
+
+def fmt(n, casas=2):
+    return f"{n:.{casas}f}".rstrip("0").rstrip(",.").replace(".", ",") if casas else str(round(n))
+
+
+@lru_cache(maxsize=2)
+def _fonte(bold):
+    return findfont(FontProperties(family="DejaVu Sans", weight="bold" if bold else "normal"))
+
+
+class Tela:
+    def __init__(self, altura):
+        self.im = Image.new('RGB', (3400, 2*altura), BRANCO)
+        self.d = ImageDraw.Draw(self.im)
+        self.fontes = {}
+
+    def texto(self,x,y,s,t=31,cor=AZUL,a="mm",bold=False):
+        if (t,bold) not in self.fontes:
+            self.fontes[t,bold]=ImageFont.truetype(_fonte(bold), 2*t)
+        self.d.text((2*x,2*y), s, font=self.fontes[t,bold], fill=cor, anchor=a)
+
+    def linha(self,pts,cor=COTA,w=2):
+        self.d.line([(2*x,2*y) for x,y in pts],cor,2*w,joint='curve')
+
+    def pol(self,p,fill,cor=None,w=2):
+        self.d.polygon([(2*x,2*y) for x,y in p],fill)
+        if cor:self.linha([*p,p[0]],cor,w)
+
+    def ret(self,x,y,a,b,fill,cor=None,w=2):
+        self.pol([(x,y),(a,y),(a,b),(x,b)],fill,cor,w)
+
+    def circ(self,x,y,raio,fill,cor=None,w=2):
+        self.d.ellipse(((x-raio)*2,(y-raio)*2,(x+raio)*2,(y+raio)*2),fill,cor,w*2)
+
+    def seta(self,x,y,u,v,cor=VERDE,w=4):
+        a,b=u-x,v-y
+        l=hypot(a,b)
+        if l<1.e-6:return
+        a,b=a/l,b/l
+        self.linha([(x,y),(u-8*a,v-8*b)],cor,w)
+        self.pol([(u,v),(u-18*a+8*b,v-18*b-8*a),(u-18*a-8*b,v-18*b+8*a)],cor)
+
+    def png(self):
+        out=BytesIO()
+        self.im.resize((1700,self.im.height//2), Image.Resampling.LANCZOS).save(out,'PNG')
+        return out.getvalue()
+
+
+def _dim(obj):
+    return (410.,550.) if obj["resumo"]["tipo"]=="D44" else (340.,470.)
+
+
+def _perfil():
+    return [(-74,-133),(74,-133),(74,-120),(3.8,-120),(3.8,120),(74,120),
+            (74,133),(-74,133),(-74,120),(-3.8,120),(-3.8,-120),(-74,-120)]
+
+
+def _planta(c,obj,centro,altura,numerar=True):
+    b,l=_dim(obj)
+    s=altura/l
+    def pt(x,y):return (centro[0]+x*s,centro[1]-y*s)
+    c.ret(*pt(-b/2,l/2),*pt(b/2,-l/2),CLARO,AZUL,3)
+    c.pol([pt(x,y) for x,y in _perfil()],AZUL)
+    r=obj['resumo']
+    for h in obj['hastes']:
+        x,y=pt(h['x_mm'],h['y_mm'])
+        a=r['arruela']*s/2
+        c.ret(x-a,y-a,x+a,y+a,BRANCO,"#92AEB8",2)
+        c.circ(x,y,r['furo']*s/2,"#CEE4E3",VERDE,2)
+        c.circ(x,y,r['diametro']*s/2,VERDE)
+        if numerar:c.texto(x,y,str(h['haste']),26,BRANCO,bold=True)
+    return pt,s
+
+
+def _iso(c,obj):
+    """Projeção ortográfica. Porcas e altura visível da coluna são ilustrativas."""
+    r=obj['resumo']; b,l=_dim(obj);t=r['t']; g=r['graute']
+    s=min(770/(.84*b+.55*l),558/(.27*b+.41*l+.87*(t+g+206)))
+    def pr(x,y,z):
+        return 1270+s*(.84*x+.55*y),352+s*(.27*x-.41*y-.87*(z-50))
+    def bloco(p,z0,z1,top,esq,dir,cor=AZUL):
+        def face(z):return [pr(x,y,z) for x,y in p]
+        lo=face(z0);hi=face(z1)
+        for i in range(len(p)):
+            x,y=p[i-1];u,v=p[i]
+            if (u-x)*.84+(v-y)*.55>1e-8:
+                c.pol([lo[i-1],lo[i],hi[i],hi[i-1]],esq if abs(u-x)>abs(v-y) else dir,cor,1)
+        c.pol(hi,top,cor,2)
+    def rect(x,y,a,b):
+        return [(x-a,y-b),(x+a,y-b),(x+a,y+b),(x-a,y+b)]
+    def disco(x,y,raio,n):
+        return [(x+raio*cos(2*pi*i/n),y+raio*sin(2*pi*i/n)) for i in range(n)]
+    bloco(rect(0,0,b/2,l/2),-g,0,'#E2E9EB','#DFE9EB','#C1D0D4','#78929B')
+    bloco(rect(0,0,b/2,l/2),0,t,'#D5E2E9','#84A2B4','#587D92')
+    def haste(h):
+        x,y=h['x_mm'],h['y_mm'];a=r['arruela']/2;d=r["diametro"];z=t+r['ta']
+        bloco(rect(x,y,a,a),t,z,'#F1F6F9','#BACDD6','#8EABB8')
+        bloco(disco(x,y,d*.83,6),z,z+.8*d,'#63B6AC','#087671','#005C5B')
+        bloco(disco(x,y,d*.50,32),z+.8*d,z+1.13*d,'#D0E6E4','#8CB7B8','#568687')
+    for h in obj["hastes"]:
+        if h['y_mm']>0:haste(h)
+    # Peças da seção W apresentadas por ordem de profundidade.
+    for y in [126.5,0,-126.5]:
+        plano=rect(0,y,74,6.5) if y else rect(0,0,3.8,120)
+        bloco(plano,t,t+218,'#ABC5D2','#7097AA','#416879')
+    c.pol([pr(x,y,t+218) for x,y in _perfil()],'#BDD5E0',AZUL,2)
+    for h in obj["hastes"]:
+        if h['y_mm']<0:haste(h)
+
+
+def geometria(obj,anc):
+    c=Tela(712);r=obj['resumo'];w,h=_dim(obj)
+    c.linha([(839,25),(839,684)],CINZA)
+    c.texto(26,32,'Planta da placa  •  mm',34,AZUL,'lm',True)
+    c.texto(878,32,'Montagem sobre o graute',34,AZUL,'lm',True)
+    p,s=_planta(c,obj,(409,366),452)
+    x,y=p(-w/2,h/2);u,v=p(w/2,-h/2)
+    hx,hy=abs(obj["hastes"][0]["x_mm"]),abs(obj["hastes"][0]["y_mm"])
+    def dim(a,b,ref,k,label,vert=False):
+        pt=lambda q,z:(z,q) if vert else (q,z)
+        for q in (a,b):
+            c.linha([pt(q,ref),pt(q,k+9*(1 if k>ref else -1))],"#8FAAB5")
+            c.linha([pt(q-7,k-7),pt(q+7,k+7)],COTA,3)
+        c.linha([pt(a,k),pt(b,k)])
+        pos=(a+b)/2
+        c.pol([pt(pos+t,k+m) for t,m in [(-42,-18),(42,-18),(42,18),(-42,18)]],BRANCO)
+        c.texto(*pt(pos,k),fmt(label),30,COTA,bold=True)
+    dim(x,u,y-4,y-49,w)
+    dim(y,v,x-4,x-74,h,True)
+    dim(p(-hx,0)[0],p(hx,0)[0],v+4,v+50,2*hx)
+    dim(p(0,hy)[1],p(0,-hy)[1],u+4,u+79,2*hy,True)
+    c.seta(82,408,144,408);c.seta(82,408,82,327)
+    c.texto(119,442,'+X',26,VERDE,bold=True);c.texto(82,300,'+Y',26,VERDE,bold=True)
+    c.texto(409,683,f"Bordas   X {fmt(w/2-hx)}   /   Y {fmt(h/2-hy)}    •    Furos Ø{fmt(r['furo'])}",29,COTA)
+    _iso(c,obj)
+    c.texto(1268,639,f"Chapa {fmt(r['t'])} mm    •    Graute {fmt(r['graute'])} mm",31,AZUL,bold=True)
+    c.texto(1268,683,f"Arruelas soltas {fmt(r['arruela'])} × {fmt(r['arruela'])} × {fmt(r['ta'])} mm",29,COTA)
+    return c.png()
+
+
+def reacoes(obj,anc):
+    c=Tela(860);r=obj["resumo"];v=obj['placa']['VM'];p=anc['apoio']
+    c.texto(24,44,'Pontos de controle do MEF',35,AZUL,'lm',True)
+    c.texto(740,44,'Esforços nos chumbadores',35,AZUL,'lm',True)
+    c.linha([(690,30),(690,820)],CINZA)
+    pt,_=_planta(c,obj,(335,365),522)
+    x,y=pt(v['x_mm'],v['y_mm'])
+    c.circ(x,y,16,COBRE,BRANCO,3)
+    centro=p['centro_mm']
+    if centro is not None:
+        a,b=pt(*centro)
+        c.pol([(a-17,b),(a,b+17),(a+17,b),(a,b-17)],VERDE,BRANCO,3)
+    c.circ(35,691,11,COBRE)
+    c.texto(64,691,'Pico de von Mises linearizada',29,AZUL,'lm',True)
+    def coord(xy):
+        return "X "+fmt(xy[0])+" mm   •   Y "+fmt(xy[1])+" mm"
+    c.texto(64,733,coord((v['x_mm'],v['y_mm'])),29,COTA,'lm')
+    c.pol([(23,781),(35,769),(47,781),(35,793)],VERDE)
+    c.texto(64,781,'Centro da reação de apoio' if centro else 'Sem compressão no apoio',29,AZUL,'lm',True)
+    if centro:c.texto(64,823,coord(centro),29,COTA,'lm')
+    c.texto(740,103,'Forças em kN    •    Barras proporcionais à tração',30,COTA,'lm')
+    cols=(750,1187,1342,1497,1675)
+    for x,n in zip(cols,['Haste','Tração','Vx','Vy','U haste']):
+        c.texto(x,180,n,29,COTA,'lm' if x==750 else 'rm',True)
+    maxi=max((h['T_kN'] for h in obj['hastes']),default=0)
+    for i,h in enumerate(obj['hastes']):
+        y=246+i*86;c.linha([(742,y-42),(1676,y-42)],CINZA)
+        c.texto(758,y,'H'+str(h['haste']),33,AZUL,'lm',True)
+        c.ret(845,y-10,1017,y+10,CLARO)
+        t=h['T_kN'];k=COBRE if maxi>1.e-6 and t>=maxi-1.e-6 else VERDE
+        if maxi>1.e-6 and t>0:c.ret(845,y-10,845+172*t/maxi,y+10,k)
+        for j,(x,vv) in enumerate(zip(cols[1:],[t,h['Vx_kN'],h['Vy_kN'],h['Uel']])):
+            c.texto(x,y,fmt(vv,3 if j==3 else 2),31,k if not j else AZUL,'rm',not j)
+    c.ret(736,572,1682,734,VERDECLARO)
+    c.texto(764,616,'Equilíbrio vertical',32,VERDE,'lm',True)
+    c.texto(764,669,'C − ΣT = N',34,AZUL,'lm',True)
+    c.texto(764,710,f"{fmt(r['C'],3)} − {fmt(anc['Ttotal_kN'],3)} = {fmt(r['N'],3)} kN",31,AZUL,'lm')
+    c.texto(740,779,'C é a compressão no apoio. N positivo comprime.',30,COTA,'lm')
+    c.texto(740,821,'U haste inclui tração, corte e flexão na raiz da rosca.',29,COTA,'lm')
+    return c.png()

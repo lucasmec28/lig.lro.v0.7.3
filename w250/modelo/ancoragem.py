@@ -1,9 +1,9 @@
 """Avaliação separada do aço, concreto e alternativa de armadura. Entradas em kN, mm e MPa."""
 from math import isfinite
 if __package__:
-    from . import tracao, corte
+    from . import tracao, corte, apoio
 else:
-    import tracao, corte
+    import tracao, corte, apoio
 cenarios={'Base':(700,800,0,0),'Compacto':(560,680,0,0),'Deslocado':(700,800,60,-50),
     'Ampliado':(900,1050,0,0),'Longo':(1000,1300,0,0),'Livre':(2000,2200,0,0),
     'Uma borda':(2000,2200,650,0)}
@@ -27,14 +27,11 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     fv=.60*.80*.60*hastes[0]['raiz_mm2']*fu/1000
     modos=dict(**n['modos'],**v['modos'],aco_N=r['Tmax']/fn,aco_V=r['Vmax']/fv)
     UN=max(n['U'],modos['aco_N']);UV=max(v['U'],modos['aco_V'])
-    pressao=obj['apoio'];area=pressao['area_ativa_mm2'];C=pressao['C_kN']
-    media=1000*C/area if area>0 else 0.
-    if C>.01 and area<=0: raise ValueError('Área ativa insuficiente para a reação.')
-    limite=.85*fck/1.4
+    contato=apoio.verificar(obj,X,Y,.85*fck/1.4)
     pendencias=list(dict.fromkeys(n['pendencias']+v['pendencias']))
     if graute<2*fck:pendencias.append('Graute com resistência característica inferior ao dobro do fck.')
     if margem<r['graute']:pendencias.append('Projeção a 45° do graute ultrapassa o fuste.')
-    if media>limite:pendencias.append('Pressão média na área ativa supera a referência sem confinamento. Revisar o apoio.')
+    if contato['estado'] not in ('sem_contato','indicativo'):pendencias.append(contato['mensagem'])
     if max(abs(r['Vx']),abs(r['Vy']))>1.e-6:pendencias.append('O corte pressupõe quatro hastes em contato imediato. Com folga real, a transferência precisa de comprovação própria.')
     grupos=n['detalhes']['grupos']
     g=max(grupos,key=lambda x:x['U'],default=None)
@@ -44,13 +41,13 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     arm=dict(fy_MPa=420.,phi=.75,As_total_mm2=area_req,
         As_por_haste_mm2=[max(0.,p['T_kN'])*1000/(.75*420.) for p in hastes],
         credito=False,nota='Somente referência para aço dedicado à tração integral. Conferir a posição, os braços, o desenvolvimento dos dois lados e a transferência das forças. Sem soma ao cone.')
-    painel=dict(bx=bx,by=by,h=h,ex=ex,ey=ey,fck=fck,fc_aci=fc_aci,hef=hef,UN=UN,UV=UV,U=interacao(UN,UV),
+    # Referência complementar. Desativa somente o acréscimo dos subconjuntos do cone de tração.
+    sem_extra=max([c["U"] for c in grupos]+[modos[k] for k in ("aco_N","arrancamento","lateral")])
+    painel=dict(U_sem_subconjuntos_cone=interacao(sem_extra,UV),bx=bx,by=by,h=h,ex=ex,ey=ey,fck=fck,fc_aci=fc_aci,hef=hef,UN=UN,UV=UV,U=interacao(UN,UV),
                 Uel=r['Uel'],As=area_req,modos=modos,grupo=g,critico=n['detalhes']['cone_critico'],
                 borda=v['detalhes']['borda_critica'],pendencias=pendencias,automatico=False)
     return dict(painel=painel,aco_aci=dict(phi_Nsa_kN=fn,phi_Vsa_kN=fv,phi_N=.65,phi_V=.60,graute=.80),
-        tracao=n,corte=v,armadura=arm,Ttotal_kN=T,graute_MPa=graute,apoio=dict(media_MPa=media,limite_MPa=limite,
-        Umedia=media/limite,nota='Indicador de pressão média apenas. Área tributária dos nós com reação no apoio rígido unilateral. Não certifica a pressão local.'),
-        automatico=False)
+        tracao=n,corte=v,armadura=arm,Ttotal_kN=T,graute_MPa=graute,apoio=contato,automatico=False)
 def armadura_dedicada(obj,anc,areas,fy,desenvolvida=False):
     """Cenário paralelo sob responsabilidade do projetista do detalhe de concreto.
 

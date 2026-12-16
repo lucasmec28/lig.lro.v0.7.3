@@ -1,0 +1,201 @@
+"""Entradas e leitura gráfica da base W. Nenhuma medida altera o MEF já resolvido."""
+import math
+import streamlit as st
+from lro.base_medidas import ajudas, a11, avisos_estudo, linhas, notas, minimos_bloco
+from .modelo.ancoragem import cenarios
+from .dados import ler, _indice
+from . import mapa_mef, mapa_solda
+from .vistas import fmt
+from .figuras import gerar
+
+
+def lembrar(chave,opcoes,padrao=0):
+    valor=st.session_state.get("ultimo_"+chave)
+    return opcoes.index(valor) if valor in opcoes else padrao
+
+
+def guardar(*chaves):
+    for chave in chaves:
+        st.session_state["ultimo_"+chave]=st.session_state[chave]
+
+
+def concreto():
+    st.sidebar.markdown("#### Projeto e fuste")
+    projeto=st.sidebar.text_input("Identificação do projeto",max_chars=120,key="w250_titulo")
+    opcoes = {**cenarios, "Estudo • 800 × 950 mm": (800,950,0,0),
+              "Estudo • 850 × 1.000 mm": (850,1000,0,0)}
+    ch=st.sidebar.selectbox("Cenário de partida", list(opcoes),key="w250_cenario",
+         help="Exemplos de geometria editáveis. Cada cenário mantém seus ajustes durante a sessão.")
+    bx,by,ex,ey=opcoes[ch]
+    p={}
+    guardados=st.session_state.setdefault("w250_fustes",{})
+    def campo(c,label,padrao,step=10.,prefixo=""):
+        k=prefixo+c
+        x=st.sidebar.number_input(label,value=float(guardados.get(k,padrao)),step=step,key="w250_"+k)
+        guardados[k]=p[c]=x
+    for key,label,x in [("bx","Dimensão X (mm)",bx),("by","Dimensão Y (mm)",by),
+                        ("h","Altura disponível (mm)",900)]:
+        campo(key,label,x,prefixo=ch)
+    central=st.sidebar.checkbox("Placa centrada no fuste", value=guardados.get(ch+"central",not (ex or ey)),
+        key="w250_centrada_"+ch,help="Desmarque para indicar a posição do centro da placa em relação ao centro do fuste.")
+    guardados[ch+"central"]=central
+    if central:p.update(ex=0.,ey=0.)
+    else:
+        campo("ex","Deslocamento em X (mm)",ex,prefixo=ch)
+        campo("ey","Deslocamento em Y (mm)",ey,prefixo=ch)
+        st.sidebar.caption("Valores positivos deslocam a placa para +X ou +Y em relação ao centro do fuste.")
+    st.sidebar.markdown("#### Concreto e graute")
+    campo("fck","fck (MPa)",25,5.)
+    if st.sidebar.checkbox("Adotar f′c = fck para o estudo",True,key="w250_igual",
+        help="Hipótese numérica editável. Confira a especificação do material para o ACI."):
+        p["fc_aci"]=p["fck"]
+    else:campo("fc_aci","f′c para ACI (MPa)",p["fck"],5.)
+    if st.sidebar.checkbox("Adotar graute com resistência de 2 fck",True,key="w250_duplo",
+        help="Substitua pelo valor especificado para o graute expansivo se for diferente."):
+        p["graute"]=2*p["fck"]
+    else:campo("graute","Resistência do graute (MPa)",2*p["fck"],5.)
+    st.sidebar.caption(f"ACI f′c = {fmt(p['fc_aci'])} MPa  ·  Graute = {fmt(p['graute'])} MPa. "
+                       f"Mínimo recomendado de {fmt(2*p['fck'])} MPa. Confirmar os materiais.")
+    return p,projeto
+
+
+def casos_disponiveis(ids):
+    campos=mapa_mef.disponiveis()
+
+    so=st.checkbox("Apenas casos com mapa da chapa já calculado", value=st.session_state.get("ultimo_w250_com_mapa",False),key="w250_com_mapa",
+                   help="Os demais têm reações, filetes e pontos de controle. A malha completa pode ser recalculada.")
+    op=[k for k in ids if not so or k in campos or k in st.session_state.get('w250_mapas',{})]
+    if not op:
+        st.info("Nenhum campo disponível. Desmarque o filtro para ver os casos.")
+        st.stop()
+    return op
+
+
+def descrever(caso,disponiveis):
+    r=_indice()[caso]
+    valores=[]
+    for k in ('N','Mx','My','Vx','Vy'):
+        x=r[k]
+        if abs(x)<1e-7:continue
+        valores.append((('Compressão ' if x>0 else 'Tração ')+fmt(abs(x))) if k=='N' else k+' '+fmt(x))
+    tag="   ·   mapa" if caso in disponiveis else ""
+    return caso+'  ·  '+'  ·  '.join(valores)+f"  |  {fmt(r['t'])} mm  ·  {r['malha']}{tag}"
+
+
+def acoes_livres():
+    presets={"B":(-100.,15/2**.5,15/2**.5,12.,-16.),"T1":(-160.,0.,0.,0.,0.),
+             "C1":(600.,0.,0.,0.,0.),"Mx":(0.,15.,0.,0.,0.),"My":(0.,0.,15.,0.,0.),"Livre":(0.,)*5}
+    nome=st.radio("Valores de partida",list(presets),horizontal=True,key="w250_presets",index=lembrar("w250_presets",list(presets)),
+        help="B combina as cinco ações. T1 e C1 iniciam em tração e compressão. Mx e My iniciam em flexão pura. Livre começa zerado.")
+    st.caption("Edite as ações de cálculo no plano médio da placa. O app conserva as edições de cada opção na sessão.")
+    memoria=st.session_state.setdefault("w250_acoes_editadas",{})
+    def restaurar(op):
+        st.session_state["w250_acoes_editadas"].pop(op,None)
+        for k,x in zip(("N","Mx","My","Vx","Vy"),presets[op]):
+            st.session_state["w250_"+op+k]=x
+    st.button("Restaurar ações de partida",key="w250_restaurar",on_click=restaurar,args=(nome,))
+    acoes=[col.number_input(k+(" (kN·m)" if k.startswith("M") else " (kN)"),
+                value=float(y),format="%.6f",key="w250_"+nome+k)
+           for k,col,y in zip(("N","Mx","My","Vx","Vy"),st.columns(5),memoria.get(nome,presets[nome]))]
+    memoria[nome]=acoes
+    return nome,acoes
+
+
+def medidas_previas(tipo,t,d,hef,curta,p):
+    # Parâmetros geométricos iguais aos de junta.detalhes e solidos.coordenadas.
+    db,df,lado,ta,g={"D32":(31.75,50.,75.,9.5,60.),"D38":(38.1,50.,75.,12.5,60.),
+                     "D44":(44.45,60.,100.,12.5,70.)}[tipo]
+    x,y=(140,210) if tipo=="D44" else (120,185)
+    r=dict(tipo=tipo,t=t,d=d,diametro=db,furo=df,arruela=lado,ta=ta,graute=g,hef=hef)
+    v=a11(dict(resumo=r,hastes=[dict(x_mm=x,y_mm=y)]),dict(painel=p,graute_MPa=p['graute']))
+    le=t+ta+g+(min(180,hef) if curta else hef)
+    st.markdown(f"**Placa {v['b']} × {v['l']} × {fmt(t)} mm**  ·  Hastes Ø{fmt(db)} mm a {2*x} × {2*y} mm  ·  "
+        f"Furo Ø{fmt(df)} mm  ·  Arruela {fmt(lado)} × {fmt(lado)} × {fmt(ta)} mm")
+    st.caption(f"O modelo define a planta pela bitola. Graute de {fmt(g)} mm, comprimento elástico da haste de {fmt(le)} mm. "
+               "O embutimento vai do topo do concreto ao apoio da porca enterrada. Exclui graute e placa.")
+    h=ajudas(v)
+    st.caption("**Mesa**  "+h["leg_f"]+"  **Alma fixa de 6 mm**  "+h["leg_w"])
+    with st.expander("Comparar o detalhe antes do cálculo"):
+        st.write(notas(v)[0])
+        for tx in avisos_estudo(v):st.write(tx)
+        limites=minimos_bloco(v)
+        st.write("Referências A36 para X, Y e altura do fuste em mm  ·  "+" × ".join(fmt(x) for x in limites))
+        st.caption(h["hef"]+" "+h["h_grout"])
+    return v
+
+
+def validar(args,p,v):
+    if not all(math.isfinite(x) for x in args['acoes']) or not any(args['acoes']):
+        return "Informe pelo menos uma ação diferente de zero. Use valores finitos."
+    if p["h"]<=args["hef"]:
+        return "A altura disponível no fuste deve superar o embutimento efetivo. Confira também o cobrimento."
+    if min(v[k] for k in ["m_xm","m_xp","m_ym","m_yp"])<0:
+        return "A placa ultrapassa o fuste. Confira dimensões e deslocamentos antes de calcular."
+    if not all(20<=p[k]<=60 for k in ("fck","fc_aci")) or p["graute"]<=0:
+        return "Use valores de fck e f′c de 20 a 60 MPa e resistência positiva para o graute."
+    return None
+
+
+def campo_campanha(obj,mef):
+    r=obj['resumo']
+    k=r['id']
+    salvos=st.session_state.setdefault('w250_mapas',{})
+    if k in salvos:
+        candidato=dict(obj,campos=salvos[k])
+        if mapa_mef.obter(candidato) is not None:return candidato
+    if mapa_mef.obter(obj) is None:
+        st.caption("Este resultado conserva as reações e os máximos da chapa. Para incluir o mapa por elemento na tela e no Word, recalcule o campo.")
+        if st.button("Calcular mapa completo do MEF",key="w250_novo_mapa"):
+            try:
+                with st.spinner("Resolvendo novamente e conferindo o campo com o caso salvo…"):
+                    novo=mef(mapa_mef.entrada(obj),forcar=True)
+                candidato=dict(obj,campos=novo['campos'])
+                if mapa_mef.obter(candidato) is None:
+                    raise ValueError("O campo não reproduziu a malha ou o pico salvo. Mantidos somente os dados originais.")
+                salvos[k]=novo['campos']
+                return candidato
+            except (KeyError,ValueError,ArithmeticError) as exc:
+                st.error(f"Campo indisponível. {exc}")
+    return obj
+
+
+def imagens(obj,anc):
+    # Cache limitado ao último caso da sessão, sem dados de outros usuários.
+    k=(tuple(mapa_mef.assinatura(obj)), obj['resumo']['id'], obj['resumo']['VM'],
+       tuple(anc['painel'][s] for s in ('bx','by','h','ex','ey','fc_aci','fck')),
+       bool(obj.get('campos')), tuple((p.name, p.stat().st_mtime_ns) for p in mapa_mef.arquivos() if p.is_file()))
+    salva=st.session_state.get('w250_figuras')
+    if salva is None or salva[0]!=k:
+        salva=(k,gerar(obj,anc))
+        st.session_state['w250_figuras']=salva
+    return salva[1]
+
+
+def desenhos(figs,obj):
+    grupos=[("Chapa · MEF","mef","O mapa de von Mises indica utilização. A abertura é o afastamento da face inferior em mm. Cada escala varia com o caso. A cor mais quente marca o maior valor e pode corresponder a índice inferior a 1."),
+            ("Reações","reacoes","Vista superior. O círculo laranja indica um ponto de máximo da chapa. O losango indica o centro da compressão, quando há contato."),
+            ("Cones","cone","As cores indicam quantas projeções cobrem cada ponto. O cálculo conta a área comum uma vez e exclui a hachura externa ao fuste. A projeção quadrada representa a área de cálculo."),
+            ("Subconjunto","subgrupo","Hastes da triagem adicional. A área desta figura não se soma à do grupo principal."),
+            ("Soldas","solda","A planta mostra os índices elásticos dos oito cordões. A curva destaca o maior índice elástico por comprimento. Para trocar de cordão, abra a verificação de soldas."),
+            ("Geometria","geometria","Planta em milímetros. Perspectiva ilustrativa com o perfil interrompido. Porcas esquemáticas.")]
+    grupos=[(a,k,s) for a,k,s in grupos if figs[k]]
+    tabs=st.tabs([a for a,k,s in grupos])
+    for tab,(a,k,s) in zip(tabs,grupos):
+        with tab:
+            st.image(figs[k],width="stretch")
+            st.caption(s)
+
+
+def quadro(medidas,recomendacoes,v):
+    with st.expander("Medidas adotadas, limites e recomendações • Tabela 18"):
+        st.write(recomendacoes[0])
+        for s in avisos_estudo(v):st.write(s)
+        st.caption(recomendacoes[1]+" O traço indica dado ausente ou limite sem indicação no quadro.")
+        # A lista de leitura ocupa uma coluna em telas estreitas.
+        if st.toggle("Ler em lista",key="w250_lista",help="Exibe as cinco informações em cada item, inclusive no celular."):
+            for nome,valor,mi,ma,ref in medidas:
+                st.markdown(f"**{nome}**  ·  Adotado {valor}  \nMín. {mi}  ·  Máx. {ma}  ·  Ref. {ref}")
+        else:
+            st.dataframe([dict(zip(("Medida","Adotado","Mínimo","Máximo","Referência"),row)) for row in medidas],
+                         hide_index=True,width="stretch",height=400)
+        for tx in recomendacoes[2:]:st.write(tx)

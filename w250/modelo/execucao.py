@@ -1,9 +1,11 @@
-"""MEF elástico da R11. Usar com as assertivas ativas."""
+"""MEF elástico R11 com pós-processamento de soldas R17. Usar com as assertivas ativas."""
 from junta import *
 from verificacoes import avaliar,serial
 from metal_base import avaliar_metal_base
 from analisar_mb import resumo
+from redistribuicao import incorporar
 from placa import leitura_placa
+from campos import extrair, assinatura
 from pathlib import Path
 import sys
 from contextlib import redirect_stdout
@@ -35,14 +37,18 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
         r=resolver(q,escala,log=log)
     if nome and (not f.exists() or (t==32 and hef==400 and not ct and escala==1 and not curta)):np.savez_compressed(f,active=r['active'])
     v=avaliar(q,r,escala);m=avaliar_metal_base(q,r);m.update(id=nome or 'Livre',serie='R11',malha=label(i),tipo=tipo)
-    v.update(metal=m,placa=leitura_placa(q,r))
+    vm_por_elemento=[]
+    v.update(metal=m,placa=leitura_placa(q,r,vm_por_elemento))
+    v['campos']=extrair(q,r,vm_por_elemento)
+    assert max(v['campos']['vm'])==v['placa']['VM']['indice']
     # Distribuição nodal do apoio rígido. Somente controle médio e posição da resultante.
     P=r['P'];area=q.area0
     z=P.sum()
     v['apoio']=dict(C_kN=z/1e3,centro_mm=(P@q.xy/z).tolist() if z>.01 else None,area_ativa_mm2=area[P>1e-4].sum(),
         area_bruta_menos_furos_mm2=(410*550 if tipo=='D44' else 340*470)-4*np.pi*q.par.rad**2)
     v['resumo'].update(resumo(m),curta=curta,VM=v['placa']['VM']['indice'])
-    return v
+    v['campos']['assinatura']=assinatura(v)
+    return v if ct else incorporar(v)
 def serializar(v):
     return json.dumps(v,default=serial,ensure_ascii=False,indent=1,allow_nan=False)
 if __name__=='__main__':

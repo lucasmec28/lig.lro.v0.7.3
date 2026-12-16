@@ -1,7 +1,7 @@
 """R11. Integração de tensões reais ao longo da espessura da placa e traçado de índices.
 Não substitui a avaliação de mecanismos plásticos, de esmagamento ou do concreto."""
 from junta import *
-def leitura_placa(q,out):
+def leitura_placa(q,out,vm_por_elemento=None):
     all_=[]
     for i in range(0,q.nc,100):
         ids=np.arange(i,min(i+100,q.nc))
@@ -23,6 +23,8 @@ def leitura_placa(q,out):
             x,y,_,a,*b=np.moveaxis(s,-1,0)
             return np.sqrt(x*x+y*y-x*y+3*a*a)
         U=v(sig)/(250/1.1);Um=v(mem)/(250/1.1)
+        if vm_por_elemento is not None:
+            vm_por_elemento.append(U.max(axis=(1,2)))
         shear=norm(mem[:,:,[4,5]],axis=2)/(.6*250/1.1)
         def dado(u):
             ii,jj=np.unravel_index(u.argmax(),u.shape)

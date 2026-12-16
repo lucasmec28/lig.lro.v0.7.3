@@ -88,6 +88,9 @@ def a11(obj, anc):
     b, l = (410, 550) if r["tipo"] == "D44" else (340, 470)
     x, y = abs(obj["hastes"][0]["x_mm"]), abs(obj["hastes"][0]["y_mm"])
     mx, my = (p["bx"] - b) / 2, (p["by"] - l) / 2
+    # O comprimento vem da geometria da malha, inclusive o recuo de cada ponta.
+    # Não atesta o comprimento efetivo executado em obra.
+    menor = min((c["compr_mm"] for c in obj.get("cordoes", [])), default=None)
     return dict(
         db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
         b=b, l=l, ex=b / 2 - x, ey=l / 2 - y, tp=r["t"],
@@ -96,7 +99,7 @@ def a11(obj, anc):
         bx=p["bx"], by=p["by"], h_bloco=p["h"], hef=r["hef"],
         m_xm=mx+p["ex"], m_xp=mx-p["ex"], m_ym=my+p["ey"], m_yp=my-p["ey"],
         fc=p["fck"], fc_aci=p["fc_aci"], grout=anc["graute_MPa"],
-        h_grout=r["graute"], estudo=True,
+        h_grout=r["graute"], estudo=True, menor_cordao=menor,
     )
 
 
@@ -120,6 +123,50 @@ def _bloco(v, t):
     # Para uma dimensão Nb adotada maior que a mínima, Ab acompanha Nb.
     ab = max(t.h1 + 100, nb, _positivo(v.get("by")) or 0) if nb else None
     return nb, bb, ab
+
+
+def minimos_bloco(v):
+    """Bb (X), Nb (Y) e Ab da nota e, para comparação com o detalhe A36.
+
+    Considera a placa informada e a altura correspondente ao Nb adotado.
+    Não verifica margens com placa excêntrica, embutimento ou cobrimento.
+    """
+    nb, bb, ab = _bloco(v, _T18.get(v.get("db")))
+    return bb, nb, ab
+
+
+def _comparacao_estudo(v):
+    t = _T18.get(v.get("db"))
+    if not t or not v.get("estudo"):
+        return [], []
+    avisos = []
+    faltam = [
+        nome for nome, adotado, ref in zip(
+            ("Bb", "Nb", "Ab"), (v["bx"], v["by"], v["h_bloco"]), minimos_bloco(v)
+        ) if _n(adotado) is not None and ref is not None and adotado < ref
+    ]
+    if faltam:
+        avisos.append("Dimensões do bloco abaixo da referência para hastes A36 (nota e) em " +
+                      ", ".join(faltam) + ".")
+    if _positivo(v["fc"]) and v["fc"] < t.fck:
+        avisos.append(f"O fck está abaixo dos {t.fck} MPa de referência junto à porca.")
+    diferentes = []
+    if v["df"] != t.furo:
+        diferentes.append("furo da placa " + _par(v["df"], t.furo))
+    if (v["lado"], v["ta"]) != (t.lado, t.esp):
+        diferentes.append("arruela " + _par(v["lado"], v["ta"], " × ") +
+                          " / " + _par(t.lado, t.esp, " × "))
+    if v["h_grout"] != t.en:
+        diferentes.append("espessura do graute " + _par(v["h_grout"], t.en))
+    detalhes = (["Diferenças em mm (modelo / Tabela 18) para " + ", ".join(diferentes) + "."]
+                if diferentes else [])
+    return avisos, detalhes
+
+
+def avisos_estudo(v):
+    """Divergências de detalhe sem confundir a referência A36 com o MEF Gr. 55."""
+    bloco, detalhes = _comparacao_estudo(v)
+    return bloco + detalhes
 
 
 def _duplo(v):
@@ -151,7 +198,7 @@ def linhas(v):
         saida.append(tuple(map(_f, (nome, valor, minimo, maximo, ref))))
 
     item("Chumbadores · qtd.", 4, 4, 8, "Tipo 1 · nota a")
-    item("Bitola · db", v.get("db"), ref=f"{_f(t.db)} mm · nota h" if t else "Sem linha na tabela")
+    item("Bitola · db", v.get("db"), ref=f"{_f(t.db)} mm · nota a" if t else "Sem linha na tabela")
     item("Haste · fy / fu (MPa)", _par(v.get("fy_rod"), v.get("fu_rod")), ref="250 / 400 · A36")
     item("Placa L · y", l, ref=f"{_f(v['d'] + 4*t.a1)} = d + 4a₁" if t else None)
     item("Placa B · x", b, v["bf"] + 25, ref=f"{_f(t.a2 + 2*t.a1)} = a₂ + 2a₁" if t else "bf + 25")
@@ -217,7 +264,7 @@ def ajudas(v):
     for parte in ("f", "w"):
         minimo, maximo = _solda(v, parte)
         ajuda["leg_" + parte] = (
-            f"Perna mínima {_f(minimo)} mm e máxima {_f(maximo)} mm na borda sem reforço."
+            f"Mínimo {_f(minimo)} mm para um passe. Máximo {_f(maximo)} mm na borda sem reforço."
             if minimo else "Informe espessuras positivas para conferir os filetes."
         )
     return ajuda
@@ -245,8 +292,8 @@ def notas(v):
     if not t:
         aviso = " Bitola fora da Tabela 18. Não extrapolar os valores."
     leitura = (
-        "Cotas em mm. L segue a alma e B, as mesas. Filetes em bordas sem reforço. "
-        "O furo da arruela usa a bitola convertida em mm e a distância dₐ usa db arredondado da tabela."
+        "Cotas em mm. L segue a alma e B, as mesas. Filetes com mínimo para um passe e máximo em borda "
+        "sem reforço. O furo da arruela usa a bitola convertida e dₐ usa db da tabela."
         + aviso
     )
     concreto = (
@@ -258,13 +305,13 @@ def notas(v):
     if _duplo(v) and _n(v.get("grout")) is not None and v["grout"] < _duplo(v):
         concreto += " O graute informado está abaixo do mínimo."
     armadura = (
-        f"Para {v['db']}, a nota h indica Ø{_f(t.barra)} mm a cada {t.passo} mm. "
+        f"Para {v['db']} em A36, a nota h indica Ø{_f(t.barra)} mm a cada {t.passo} mm. "
         f"Se a distância dₐ entre eixos da haste e da barra vertical exceder {_f(_da(t))} mm, "
         "recalcular o mínimo. " if t else ""
     ) + "Dimensionar pela NBR 6118. A armadura mínima não aumenta a resistência calculada do cone."
     corte = (
         "Prever porcas hexagonais pesadas e arruelas especiais de fy = 345 MPa acima e abaixo da placa. "
-        "A arruela solta não garante o corte. Verificar dispositivo específico em T1 e T2 com corte "
+        "A arruela solta não garante o corte. Prever dispositivo específico em T1 e T2 com corte "
         "e nos demais casos com Vsd > Vrd, conforme 6.7.2.3."
     )
     escopo = (
@@ -272,4 +319,15 @@ def notas(v):
         "fendilhamento, ancoragem das barras, flexão, corte e estabilidade global do fuste, "
         "ligação à fundação, fundação e solo. Confirmar o detalhamento no projeto de concreto."
     )
+    if estudo:
+        if _positivo(v.get("menor_cordao")):
+            alvo = max(40, 4*v["leg_f"], 4*v["leg_w"])
+            leitura += (f" Menor cordão modelado de {_f(v['menor_cordao'])} mm. "
+                        f"Conferir comprimento efetivo ≥ {_f(alvo)} mm para usar a perna integral (6.2.6.2.3).")
+        if t:
+            armadura += (f" O valor de dₐ usa h₁ tabelado de {t.h1} mm. "
+                         "Reavaliar com a ancoragem real.")
+        bloco, detalhes = _comparacao_estudo(v)
+        concreto = " ".join([concreto, *bloco])
+        corte = " ".join([corte, *detalhes])
     return [dominio, leitura, concreto, armadura, corte, escopo]

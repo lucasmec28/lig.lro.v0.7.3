@@ -109,7 +109,8 @@ def test_ui_save_load_edit_and_invalidate_export(package):
     app, mc = package
     app.button(key="biaxial_generate").click().run()
     assert not app.error and not app.exception
-    (encoded, full), doc, pdf = app.session_state["biaxial_report"]
+    (origem, encoded, full), doc, pdf = app.session_state["biaxial_report"]
+    assert origem == "medidas"
     assert not full and doc.startswith(b"PK") and pdf.startswith(b"%PDF-")
     data = json.loads(encoded)
     assert set(data["inputs"]) == set(mc.DATA)
@@ -230,7 +231,8 @@ def test_r02_json_and_flexible_export_from_catalogue(package):
     app.checkbox(key="bb_flexible").check().run()
     app.button(key="biaxial_generate").click().run()
     assert not app.exception and not app.error
-    (encoded, _), doc, pdf = app.session_state["biaxial_report"]
+    (origem, encoded, _), doc, pdf = app.session_state["biaxial_report"]
+    assert origem == "medidas"
     assert json.loads(encoded)["inputs"]["flexible"]
     assert b"%PDF" in pdf[:10] and doc.startswith(b"PK")
     app.checkbox(key="bb_flexible").uncheck().run()

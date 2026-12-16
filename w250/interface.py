@@ -3,12 +3,14 @@
 from threading import Lock
 from lro.base_medidas import a11, linhas, notas
 from lro.base_w250_mc import word
-from .dados import casos, ler, correspondente
+from . import painel, mapa_solda
+from .dados import casos_integral, ler, correspondente, adicionais
+from .modelo.redistribuicao import incorporar
 import streamlit as st
 import os, json, subprocess, sys
 from pathlib import Path
 from .modelo.ancoragem import avaliar, armadura_dedicada, cenarios
-from .modelo.premissas import memoria, premissas
+from .modelo.premissas import memoria, premissas, indice_solda, texto_apoio
 
 m = Path(__file__).resolve().parent / "modelo"
 
@@ -36,8 +38,8 @@ def disponivel():
     return None
 
 
-def mef(p):
-    pronto = correspondente(p)
+def mef(p, forcar=False):
+    pronto = None if forcar else correspondente(p)
     if pronto:
         st.caption(
             "Combinação idêntica ao caso "
@@ -85,62 +87,50 @@ def mef(p):
 
 def render():
     st.caption(
-        "W 250 × 44,8   /   A572 Gr. 50    •    A36    •    E70    •    F1554 Gr. 55    /    R11"
+        "W 250 × 44,8   /   A572 Gr. 50    •    A36    •    E70    •    F1554 Gr. 55    /    R20"
     )
     st.warning(
-        "Estudo local sem aprovação automática. Arruelas soltas, quatro hastes com contato simultâneo idealizado e atrito nulo. A transmissão real do corte depende da montagem. A rigidez da junta e a pressão de contato ainda exigem verificação."
+        "**Em validação. Sem aprovação automática.** Conferir redistribuição nos filetes e pressão de apoio. O corte supõe contato simultâneo das quatro hastes, arruelas soltas e atrito nulo."
     )
-    ids = casos()
+    p,projeto=painel.concreto()
+    st.caption(f"**Fuste**  {f(p['bx'],1)} × {f(p['by'],1)} × {f(p['h'],1)} mm  ·  "
+               f"fck {f(p['fck'],1)} MPa  ·  f′c {f(p['fc_aci'],1)} MPa  ·  Graute {f(p['graute'],1)} MPa. "
+               "Edite o projeto, o fuste e os materiais no painel lateral.")
+    st.caption("N positivo comprime e negativo traciona. Mx atua no eixo forte, paralelo às mesas. My atua no eixo fraco. "
+               "Forças em kN e momentos em kN·m. Momentos físicos (−Mx, −My, 0).")
+    ids = casos_integral() + list(adicionais())
     op = st.radio(
         "Origem dos esforços",
         (["Campanha calculada"] if ids else []) + ["Nova combinação"],
         horizontal=True,
         key="w250_origem",
     )
-    st.sidebar.markdown("#### Convenção de sinais")
-    st.sidebar.write(
-        "Ações de cálculo no plano médio da placa. X paralelo às mesas. N positivo comprime. Momentos físicos (−Mx, −My, 0)."
-    )
     if op == "Campanha calculada":
-        n = st.selectbox(
-            "Caso calculado",
-            ids,
-            key="w250_caso",
-            help="B inclui flexão biaxial, tração e corte. T1 aplica tração centrada. C1 aplica compressão centrada. Os sufixos identificam a espessura ou a variação de detalhe.",
-        )
-        obj = ler(n)
+        lista=painel.casos_disponiveis(ids)
+        campos_disponiveis=painel.mapa_mef.disponiveis()
+        rotulos={k:painel.descrever(k,campos_disponiveis) for k in lista}
+        n = st.selectbox("Caso calculado",lista,key="w250_caso",format_func=rotulos.get,
+              index=painel.lembrar("w250_caso",lista),
+              help="Pesquise pelo código, pela ação ou pela espessura da placa. H, I, J e M identificam as malhas.")
+        painel.guardar("w250_caso","w250_com_mapa")
+        obj=ler(n)
     else:
-        presets = {
-            "B": (-100.0, 15 / 2**0.5, 15 / 2**0.5, 12.0, -16.0),
-            "T1": (-160.0, 0.0, 0.0, 0.0, 0.0),
-            "C1": (600.0, 0.0, 0.0, 0.0, 0.0),
-            "Livre": (0.0,) * 5,
-        }
-        nome = st.radio("Valores de partida", list(presets), horizontal=True)
-        acoes = [
-            col.number_input(
-                k + (" (kN·m)" if k.startswith("M") else " (kN)"),
-                value=y,
-                format="%.6f",
-                key="w250_" + nome + k,
-            )
-            for k, col, y in zip(
-                ("N", "Mx", "My", "Vx", "Vy"), st.columns(5), presets[nome]
-            )
-        ]
+        nome,acoes=painel.acoes_livres()
         c = st.columns(4)
+        op_t=[19,22,25,32,38,44.5,50,63]
         t = c[0].selectbox(
-            "Espessura da chapa (mm)", [32, 25, 38, 44.5, 50, 63, 19, 22]
+            "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,3),
+            key="w250_tp",help="As espessuras disponíveis correspondem às malhas do estudo."
         )
-        d = c[1].selectbox("Filete das mesas (mm)", [10, 8, 6])
+        d = c[1].selectbox("Filete das mesas (mm)", [6,8,10], index=painel.lembrar("w250_d",[6,8,10],2),key="w250_d")
         tipos = {"D38": "1½″", "D32": "1¼″", "D44": "1¾″ • placa ampliada"}
-        tipo = c[2].selectbox("Chumbadores", list(tipos), format_func=tipos.get)
-        hef = c[3].number_input("Embutimento efetivo (mm)", 100.0, 635.0, 400.0, 10.0)
+        tipo = c[2].selectbox("Chumbadores", list(tipos), format_func=tipos.get,key="w250_tipo",index=painel.lembrar("w250_tipo",list(tipos)))
+        hef = c[3].number_input("Embutimento efetivo (mm)", 100.0, 635.0, st.session_state.get("ultimo_w250_hef",400.0), 10.0,key="w250_hef",help="Faixa numérica do estudo de 100 a 635 mm. Não é um intervalo normativo.")
         with st.expander("Hipóteses do modelo"):
             co = st.columns(3)
             i = co[0].selectbox(
-                "Terminação",
-                [8, 9, 10] if d == 10 else [13],
+                "Malha e recuo",
+                [8, 9, 10] if d == 10 else [13],index=painel.lembrar("w250_terminacao10",[8,9,10]) if d==10 else 0,key="w250_terminacao10" if d==10 else "w250_terminacao6",
                 format_func={
                     8: "H • 0,75 mm",
                     9: "I • 0,375 mm",
@@ -148,14 +138,19 @@ def render():
                     13: "M • raio refinado",
                 }.get,
             )
-            escala = co[1].selectbox("Rigidez × G/a", (1.0, 0.5, 2.0))
-            curta = co[2].checkbox("Limitar trecho axial no concreto a 180 mm")
+            escala = co[1].selectbox("Rigidez × G/a", (1.0, 0.5, 2.0),key="w250_escala",index=painel.lembrar("w250_escala",[1.,.5,2.]))
+            curta = co[2].checkbox("Limitar trecho axial no concreto a 180 mm",value=st.session_state.get("ultimo_w250_curta",False),key="w250_curta")
             st.caption(
                 "O trecho axial altera a rigidez da haste. A profundidade física até a face superior da porca rege os cálculos de concreto. A chapa permanece apoiada em base rígida unilateral."
             )
+        painel.guardar("w250_tp","w250_d","w250_tipo","w250_hef","w250_presets","w250_curta","w250_escala",
+                       "w250_terminacao10" if d==10 else "w250_terminacao6")
         args = dict(
             acoes=acoes, t=t, d=d, tipo=tipo, i=i, hef=hef, escala=escala, curta=curta
         )
+        detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p)
+        impedimento=painel.validar(args,p,detalhe)
+        if impedimento:st.warning(impedimento)
         st.download_button(
             "Salvar entradas do MEF",
             json.dumps(args, indent=2),
@@ -166,7 +161,7 @@ def render():
         st.caption(
             "A resolução de uma nova combinação pode levar alguns minutos. Alterar as dimensões do fuste depois de resolver dispensa repetir o MEF."
         )
-        if st.button("Resolver pelo MEF", type="primary"):
+        if st.button("Resolver pelo MEF", type="primary",disabled=bool(impedimento)) and not impedimento:
             st.session_state.pop("w250_calculado", None)
             try:
                 with st.spinner("Calculando a distribuição das forças e os contatos…"):
@@ -179,11 +174,21 @@ def render():
         if ant != args:
             st.info("Entradas modificadas. Recalcule a combinação.")
             st.stop()
-        n = "Livre"
+        n = obj["resumo"]["id"]
+        if n=="Livre":
+            n="Nova_"+nome
+            obj=dict(obj,resumo=dict(obj["resumo"],id=n))
+    try:
+        if obj.get("redistribuicao", {}).get("versao") != "R19":
+            obj = incorporar(obj)
+        red = obj["redistribuicao"]
+    except (ValueError, ArithmeticError, KeyError) as exc:
+        st.error(f"Sem resultado de solda verificado. {exc}")
+        st.stop()
     r = obj["resumo"]
     dim = "410 × 550" if r["tipo"] == "D44" else "340 × 470"
     st.subheader(
-        f"{r['caso']}    /    chapa {dim} × {r['t']} mm    /    filetes {r['d']} e 6 mm"
+        f"{n}    /    chapa {dim} × {painel.fmt(r['t'])} mm    /    filetes {r['d']} e 6 mm"
     )
     st.write(
         "    ·    ".join(
@@ -192,45 +197,14 @@ def render():
         )
     )
     st.caption(
-        f"Malha {r['malha']}  •  rigidez {r['escala']:g} G/a  •  recuo {r['recuo']} mm  •  haste Ø{f(r['diametro'], 3)} mm  •  furo Ø{r['furo']:g} mm  •  arruela {r['arruela']:g} × {r['arruela']:g} × {r['ta']:g} mm  •  graute {r['graute']:g} mm  •  hef {r['hef']:g} mm  •  Le {r['Le']:g} mm"
-    )
-    if r["ct"]:
-        st.warning(
-            "Sensibilidade com contato entre perfil e chapa. Requer preparo compatível das faces."
-        )
-    st.sidebar.markdown("#### Concreto local")
-    ch = st.sidebar.selectbox("Cenário de partida", list(cenarios))
-    bx, by, ex, ey = cenarios[ch]
-    p = {}
-    for key, label, x in [
-        ("bx", "Dimensão X (mm)", bx),
-        ("by", "Dimensão Y (mm)", by),
-        ("ex", "Deslocamento em X (mm)", ex),
-        ("ey", "Deslocamento em Y (mm)", ey),
-        ("h", "Altura disponível (mm)", 900),
-    ]:
-        p[key] = st.sidebar.number_input(
-            label, value=float(x), step=10.0, key="w250_" + ch + key
-        )
-    for key, label, x in [
-        ("fck", "fck (MPa)", 25.0),
-        ("fc_aci", "f’c para ACI (MPa)", 25.0),
-        ("graute", "Resistência do graute (MPa)", 50.0),
-    ]:
-        p[key] = st.sidebar.number_input(label, value=x, step=5.0, key="w250_" + key)
-    st.sidebar.caption(
-        "Deslocamentos positivos deslocam o centro da placa para +X e +Y em relação ao centro do fuste."
-    )
-    st.sidebar.caption(
-        "Graute expansivo • mínimo recomendado "
-        + f(2 * p["fck"], 1)
-        + " MPa para este fck."
+        f"Malha {r['malha']}  •  rigidez {r['escala']:g} G/a  •  recuo {painel.fmt(r['recuo'])} mm  •  haste Ø{f(r['diametro'], 3)} mm  •  furo Ø{r['furo']:g} mm  •  arruela {r['arruela']:g} × {r['arruela']:g} × {painel.fmt(r['ta'])} mm  •  graute {r['graute']:g} mm  •  hef {r['hef']:g} mm  •  Le {painel.fmt(r['Le'])} mm"
     )
     try:
         anc = avaliar(obj, **p)
     except ValueError as e:
         st.error(str(e))
         st.stop()
+    obj=painel.campo_campanha(obj,mef)
     z = anc["painel"]
     g = z["grupo"]
     crit = z["critico"]
@@ -239,18 +213,26 @@ def render():
     for col, (txt, val) in zip(
         st.columns(5),
         [
-            ("Solda • Uq", r["Uq"]),
+            ("Solda • Uq elástico", r["Uq"]),
             ("Haste • Uel", r["Uel"]),
             ("Chapa • VM", r["VM"]),
-            ("Cone • grupo", g["U"] if g else 0.0),
+            ("Cone • grupo", g["U"] if g else None),
             ("Ancoragem • envoltória", z["U"]),
         ],
     ):
-        col.metric(txt, f(val))
-    if r["Uq"] > 1:
-        st.error(
-            "A solicitação elástica por comprimento supera a resistência da solda."
-        )
+        col.metric(txt, "—" if val is None else indice_solda(val))
+    st.caption(
+        f"Filetes • pico elástico por comprimento {indice_solda(r['Uq'])}  /  pico na garganta {indice_solda(r['Utr'])}"
+        f"  /  U estático condicional {indice_solda(red['Usup'])} em {red['cordao']}."
+    )
+    aviso = {"insuficiente": st.error, "indeterminado": st.warning,
+             "condicionado": st.warning, "sem_excesso": st.info}
+    aviso[red["estado"]](red["mensagem"])
+    if red["leitura"] == "requer_redistribuicao":
+        st.caption("A distribuição elástica não demonstra a resistência por comprimento. Usup é uma hipótese estática.")
+    if max(r[k] for k in ("W_Usigma_local_ref", "W_Utau_local_ref",
+                          "faixa_Usigma_local_ref", "faixa_Utau_local_ref")) > 1:
+        st.warning("A referência local do metal-base supera 1. Confira as faixas do perfil e da chapa.")
     if r["Uel"] > 1:
         st.error("A haste supera a referência de escoamento de cálculo.")
     if r["VM"] > 1:
@@ -259,36 +241,19 @@ def render():
         st.error(
             "A envoltória local de ancoragem supera 1. Confira os modos e a contribuição dos subconjuntos."
         )
+    if z["U"] > 1 and z["U_sem_subconjuntos_cone"] <= 1:
+        st.info("Apenas a inclusão dos subconjuntos do cone leva a envoltória acima de 1. "
+                "Sem essa triagem adicional, U = " + indice_solda(z["U_sem_subconjuntos_cone"]) + ".")
     for x in z["pendencias"]:
         st.warning(x)
     v = a11(obj, anc)
     medidas = linhas(v)
     recomendacoes = notas(v)
-    with st.expander(
-        "Medidas adotadas, limites e recomendações • Tabela 18", expanded=False
-    ):
-        st.caption(
-            "Dimensões em mm, salvo indicação em contrário. Cada traço indica um dado ausente ou um limite sem indicação no quadro."
-        )
-        st.table(
-            [
-                dict(
-                    zip(
-                        (
-                            "Medida",
-                            "Adotado",
-                            "Mínimo",
-                            "Máximo",
-                            "Referência de norma",
-                        ),
-                        row,
-                    )
-                )
-                for row in medidas
-            ]
-        )
-        for tx in recomendacoes:
-            st.write(tx)
+    figs=painel.imagens(obj,anc)
+    st.subheader("Mapas e detalhes")
+    painel.desenhos(figs,obj)
+    painel.quadro(medidas,recomendacoes,v)
+    st.subheader("Verificações por componente")
     t1, t2, t3, t4, t5 = st.tabs(
         ["Concreto e ancoragem", "Armadura", "Hastes e chapa", "Soldas", "Premissas"]
     )
@@ -348,6 +313,12 @@ def render():
             f"Pressão média no apoio = {f(a['media_MPa'], 2)} MPa. Referência = {f(a['limite_MPa'], 2)} MPa. "
             + a["nota"]
         )
+        if a["estado"] == "sem_contato":
+            st.caption(a["mensagem"])
+        elif texto_apoio(a):
+            st.write(texto_apoio(a))
+            st.caption("Teste necessário de equilíbrio no retângulo da chapa, sem ganho por confinamento. "
+                       "O limite inferior não verifica as pressões em cada região de contato.")
     with t2:
         st.write(
             "A Tabela 18 corrigida traz mínimos para sua solução padronizada. Exige projeto pela NBR 6118. A armadura geral do fuste não recebe crédito automático."
@@ -450,35 +421,74 @@ def render():
             ]
         )
     with t4:
+        st.markdown("#### Transferência integral pelas soldas")
+        st.info("A Tabela 9, nota d, compara forças por comprimento. Uloc é o pico pontual na garganta. "
+                "As verificações do metal-base são parciais.")
         st.write(
-            "Resistência avaliada após o equilíbrio elástico. Uq compara a força por comprimento. Utr indica o pico na área da garganta, que pode revelar flexão local."
+            "A força e o momento de cada cordão vêm do MEF elástico. O método da R17 redistribui as tensões "
+            "dentro da respectiva garganta, conservando as seis componentes. Cada cordão resiste à sua parcela."
+        )
+        st.caption(
+            "E70 • qRd = 0,60 × 485 × a / (1,35 × 1000), em kN/mm, com a = perna / √2. "
+            "Tabela 9 da ABNT NBR 8800:2024. O modelo de redistribuição é uma hipótese de cálculo."
         )
         st.dataframe(
-            [
-                {
-                    "Cordão": c["cordao"],
-                    "L (mm)": f(c["compr_mm"], 1),
-                    "qSd (kN/mm)": f(c["Uq"] * c["qrd_kN_mm"]),
-                    "qRd (kN/mm)": f(c["qrd_kN_mm"]),
-                    "Uq": f(c["Uq"]),
-                    "Utr": f(c["Utracao"]),
-                }
-                for c in obj["cordoes"]
-            ],
-            hide_index=True,
-            width="stretch",
+            [{"Cordão": c["cordao"], "L (mm)": f(c["L_mm"], 1),
+              "Uq elástico": indice_solda(c["Uq_el"]), "U local elástico": indice_solda(c["Ulocal_el"]),
+              "qSd redistrib. (kN/mm)": f(c["qSd"]), "qRd (kN/mm)": f(c["qRd"]),
+              "U por comprimento": indice_solda(c["Ulinha"]), "U estático": indice_solda(c["Usup"])}
+             for c in red["cordoes"]], hide_index=True, width="stretch",
         )
-        itens = [c["cordao"] for c in obj["cordoes"]]
-        j = st.selectbox("Cordão", itens, index=itens.index(r["cordao"]))
-        st.line_chart(
-            [
-                {"s (mm)": x["s"], "Uq": x["Uq"], "Utr": x["Umax"], "Limite de Uq": 1.0}
-                for x in obj["estacoes"]
-                if x["cordao"] == j
-            ],
-            x="s (mm)",
-            height=250,
+        st.write(
+            "O índice por comprimento usa a resultante em cada faixa da solda. O índice estático inclui a "
+            "flexão local através da garganta e governa a triagem. O pico elástico permanece como controle."
         )
+        itens = [c["cordao"] for c in red["cordoes"]]
+        j = st.selectbox("Cordão", itens, index=itens.index(r["cordao"]),key="w250_cordao_"+n)
+        st.image(figs["solda"] if j==r["cordao"] else mapa_solda.figura(obj,anc,j),width="stretch")
+        st.caption("As memórias registram sempre o cordão de maior Uq elástico. A seleção acima afeta apenas esta vista.")
+        detalhe = next(c for c in red["cordoes"] if c["cordao"] == j)
+        st.caption(
+            f"{j}  •  menor pico possível entre {f(detalhe['Uinf'],4)} e {f(detalhe['Usup'],4)}. "
+            f"Distribuição linear de referência {f(detalhe['Uafim'],4)}. "
+            "A faixa delimita o erro da aproximação estática, sem medir a incerteza física."
+        )
+        import altair as altair
+        import pandas as pd
+        from math import hypot
+        registros = []
+        for x in obj["estacoes"]:
+            if x["cordao"] == j:
+                registros.append([x["s"], "Elástico", x["Uq"]])
+        for i, q in enumerate(detalhe["q_xyz_kN_mm"]):
+            for borda in (i, i + 1):
+                registros.append([borda * detalhe["L_mm"] / detalhe["n"], "Redistribuído",
+                                   hypot(*q) / detalhe["qRd"]])
+        for s0 in (0., detalhe["L_mm"]):
+            registros.append([s0, "Limite", 1.0])
+        df = pd.DataFrame(registros, columns=["s", "Modelo", "U"])
+        df["ordem"] = range(len(df))
+        cores = altair.Scale(domain=["Elástico", "Redistribuído", "Limite"],
+                             range=["#2866B1", "#008073", "#CC5928"])
+        grafico = altair.Chart(df).mark_line(strokeWidth=2.2).encode(
+            x=altair.X("s:Q", title="Posição no cordão (mm)"),
+            y=altair.Y("U:Q", title="Índice por comprimento"),
+            color=altair.Color("Modelo:N", scale=cores, legend=altair.Legend(orient="top",title=None)),
+            order="ordem:Q", tooltip=["Modelo:N", altair.Tooltip("s:Q", format=".2f"),
+                                      altair.Tooltip("U:Q", format=".4f")],
+        ).properties(height=245)
+        with st.expander("Consultar valores na curva interativa"):
+            st.altair_chart(grafico, width="stretch")
+        with st.expander("Equilíbrio e limites da redistribuição"):
+            st.write(
+                "Este cálculo busca o menor pico de tensão que equilibra as ações em cada cordão. "
+                "O limite inferior usa trabalho virtual. O superior usa um campo equilibrado de tensões. "
+                "Se a faixa contiver 1, o resultado é inconclusivo. Não se aplica limite de deformação importado."
+            )
+            st.caption(
+                f"Resíduos do conjunto em relação às ações externas de {red['erroF_N']:.2e} N "
+                f"e {red['erroM_Nmm']:.2e} N·mm. Os vetores por faixa constam do JSON."
+            )
     with t5:
         for tx in premissas(obj, anc):
             st.markdown("- " + tx)
@@ -486,24 +496,25 @@ def render():
             f"Erros de equilíbrio nas gargantas de {r['errF']:.2e} N e {r['errM']:.2e} N·mm."
         )
     st.subheader("Memória de cálculo")
-    projeto = st.text_input(
-        "Identificação do projeto", max_chars=120, key="w250_titulo"
-    )
+    st.caption("Resumo com índices, mapas e premissas. A completa inclui também verificações por componente, medidas e equações. "
+               "O nome do projeto é editável no painel lateral.")
     exp = dict(
         obj,
-        ancoragem=anc,
+        ancoragem=anc, projeto=projeto, revisao="R20", mapa_chapa=bool(figs["mef"]),
         armadura_alternativa=alt,
         premissas=premissas(obj, anc),
         medidas=medidas,
         recomendacoes=recomendacoes,
     )
+    if figs["mef"] and "campos" not in exp:
+        exp["campos"]=painel.mapa_mef.obter(obj)
     a, b = st.columns(2)
     for col, curta in [(a, False), (b, True)]:
         tipo = "Resumida" if curta else "Completa"
         col.download_button(
             "Word • " + tipo.lower(),
-            word(obj, anc, alternativa=alt, curta=curta, projeto=projeto),
-            "W250_R11_" + n + "_" + tipo + ".docx",
+            word(obj, anc, alternativa=alt, curta=curta, projeto=projeto, figuras=figs),
+            "W250_R20_" + n + "_" + tipo + ".docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
         )
@@ -515,12 +526,12 @@ def render():
             + "\n\n## Recomendações\n\n"
             + "\n\n".join(recomendacoes)
         ).encode("utf8"),
-        "W250_R11_" + n + ".md",
+        "W250_R20_" + n + ".md",
         "text/markdown",
     )
     c2.download_button(
         "Resultados completos",
         json.dumps(exp, allow_nan=False, ensure_ascii=False, indent=1).encode("utf8"),
-        "W250_R11_" + n + ".json",
+        "W250_R20_" + n + ".json",
         "application/json",
     )

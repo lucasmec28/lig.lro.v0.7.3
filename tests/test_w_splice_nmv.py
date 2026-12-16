@@ -17,8 +17,10 @@ for archive in ('codigo_lro.zip','dg39_candidate.zip'):
     with zipfile.ZipFile(ROOT/archive) as z:z.extractall(EXTRACT.name)
 sys.path.insert(0,EXTRACT.name)
 import lro
-lro.__path__.insert(0,str(Path(EXTRACT.name)/'lro'))
-lro.__path__.insert(0,str(ROOT/'w_splice_overlay/lro'))
+# Não misturar os módulos do aplicativo com outra extração do pacote.
+if not hasattr(lro, "_lro_loaded_bundle"):
+    lro.__path__.insert(0,str(Path(EXTRACT.name)/'lro'))
+    lro.__path__.insert(0,str(ROOT/'w_splice_overlay/lro'))
 from lro.models import profiles
 from lro.w_splice_nmv import WConventional,evaluate,import_project,input_digest,conventional_w200_example
 from lro.w_splice_conventional import WConventional as Old,evaluate as old_evaluate
