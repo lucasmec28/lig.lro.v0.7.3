@@ -6,10 +6,10 @@ from docx import Document
 from streamlit.testing.v1 import AppTest
 
 
-def test_new_card_calculates_and_retains_project_separately_from_old_card():
+def test_analytical_card_retains_project_separately_from_uniaxial_card():
     root=Path(__file__).resolve().parents[1]
     app=AppTest.from_file(str(root/"app.py"),default_timeout=60).run()
-    assert app.button(key="nav_guide_card_base_plate_fixed")
+    assert app.button(key="nav_guide_card_base_w_uniaxial")
     app.button(key="nav_guide_card_base_plate_w_analytical").click().run()
     assert not app.error and not app.exception
     from lro.base_analitica import calculate, checks
@@ -48,7 +48,7 @@ def test_new_card_calculates_and_retains_project_separately_from_old_card():
     app.number_input(key="baw_hef").set_value(350.).run()
     assert not app.error and not app.exception
     app.selectbox(key="connection_family").select("Catálogo").run()
-    app.button(key="nav_guide_card_base_plate_fixed").click().run()
+    app.button(key="nav_guide_card_base_w_uniaxial").click().run()
     assert not app.error and not app.exception
     app.selectbox(key="connection_family").select("Placa de base W · duas chapas laterais · analítica").run()
     assert not app.error and app.number_input(key="baw_Mx").value==-28.

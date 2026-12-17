@@ -9,7 +9,7 @@ class TestCatalogueBorders(unittest.TestCase):
         self.assertTrue(VALIDATED_LOCAL <= ids)
         self.assertEqual(ids - VALIDATED_LOCAL, {
             "single_plate", "column_web_double_cover", "beam_web_double_cover",
-            "base_plate_fixed", "base_plate_w_analytical",
+            "base_plate_w_analytical",
             "base_plate_channel", "beam_on_beam", "seated_variants",
             "welded_coverplate_splice",
         })

@@ -23,7 +23,6 @@ GROUPS = (('all', 'Todas as famílias'), ('shear', 'Cortante / flexíveis'),
           ('splices', 'Emendas W'), ('bracing', 'Diagonais / chapas de nó'),
           ('seats', 'Apoios / assentos'))
 BASE_NOTES = {
-    'base_plate_fixed': 'Para reabrir casos antigos com quatro hastes externas. Para novos casos uniaxiais, use o cartão Eixo forte.',
     'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
     'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
     'base_w_biaxial': 'Sem enrijecedores, com filetes e quatro chumbadores. Com corte, confirmar a montagem das arruelas soldadas. Arruelas soltas com corte servem apenas para triagem.',
@@ -88,7 +87,8 @@ def catalogue_assets():
     payload = json.loads((ROOT / 'data/catalogue_native.json').read_text(encoding='utf-8'))
     if payload.get('schema') != 1 or not isinstance(payload.get('views'), list):
         raise ValueError('Manifesto de miniaturas inválido.')
-    records = payload['views']
+    # The historical package still ships the retired Type 1 illustration.
+    records = [view for view in payload['views'] if view.get('id') != 'base_plate_fixed']
     # The new card uses the same parametric drawing as the live form.
     records.append(dict(id='beam_web_double_cover',title='Alma de viga · duas talas',group='shear',
                         preset='W360 × 39,0 na W410 × 38,8',renderer='vv_drawing',
@@ -103,8 +103,6 @@ def catalogue_assets():
     result = {}
     for record in records:
         family_id = record['id']
-        if family_id == "base_plate_fixed":
-            record["title"] = "Base W · engastada · versão anterior"
         if family_id == 'base_w_biaxial':
             # A miniatura antiga representava o contato simplificado da R03.
             record = dict(id=family_id, group='bases', file='base_w_biaxial.png',

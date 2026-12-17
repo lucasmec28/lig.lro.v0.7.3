@@ -25,7 +25,7 @@ Foram confrontados o escopo das famílias em [guided_selection.py](../w_gusset_o
 |---|---|
 | Single plate | Há cenários parciais na alma de viga |
 | Duas talas na alma da coluna ou da viga | [Nervura e contato da coluna](DUAS_TALAS_R02.md) e [painel da viga](TALA_DUPLA_VIGA_VIGA.md) |
-| Base W engastada anterior e base U | Legado com hipóteses de arruela a confirmar e transferência parcial na base U |
+| Base U | Verificação parcial da transferência de esforços |
 | Base W com duas chapas laterais | [Componentes complementares](BASE_ENRIJECIDA.md) |
 | Viga sobre viga com chapa e apoios com variantes | Transferência fora do plano e casos parciais, itens 23 e 25 |
 | Emenda W com talas soldadas | Modelo registrado como candidato no relatório da rotina |

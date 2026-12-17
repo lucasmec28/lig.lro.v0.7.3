@@ -319,3 +319,26 @@ def test_four_external_rods_match_legacy_equilibrium(u):
                 )
                 for before, after, scale in fields:
                     assert g[after] * scale == pytest.approx(ref[before], abs=1e-7, rel=1e-10)
+
+
+def test_internal_type1_reader_preserves_historical_projects(u):
+    """Hiding the old form must not convert external anchors to another model."""
+    catalog = import_module("_base_tipo_1.base_plate_catalog")
+    versions = set()
+    with ZipFile(Path(__file__).resolve().parents[1] / "codigo_lro.zip") as package:
+        for name in package.namelist():
+            if not name.startswith("examples/") or not name.endswith(".json"):
+                continue
+            data = json.loads(package.read(name))
+            if not isinstance(data, dict) or data.get("connection_type") not in {
+                "base_plate", "base_plate_fixed", "base_plate_type1_legacy"
+            }:
+                continue
+            versions.add(data["schema_version"])
+            before = catalog.load_project(data)
+            after = catalog.load_project(before.to_dict())
+            assert catalog.catalog_family(after) == catalog.FIXED
+            assert after.model_type == before.model_type == 1
+            assert (after.base_fixity, after.N, after.M, after.V) == (
+                before.base_fixity, before.N, before.M, before.V)
+    assert {1, 2} <= versions

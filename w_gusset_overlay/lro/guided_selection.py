@@ -29,7 +29,6 @@ FAMILIES = (
     Family('beam_web_double_cover', 'Alma de viga · duas talas', ('beam_web',), 'nominal_no_external_moment', 'Viga–viga a 90° com chapa central soldada, duas talas parafusadas, recortes e enrijecedor oposto opcional. Esforços N e V.'),
     Family('end_plate_pinned', 'End plate · rotulada', ('column_flange','column_web'), 'nominal_no_external_moment', 'Mesa de coluna: chapa soldada à alma e às mesas; modelo nominal com V na alma e N na seção completa, em tração ou compressão. SCI/Eurocode: opção para V na alma da coluna e materiais EN.'),
     Family('end_plate_moment', 'End plate · engastada', ('column_flange',), 'moment_intent', 'End plate de momento na mesa de coluna: variantes internas 4E, 4ES CJP, 8ES CJP com 16 parafusos e MRE12_U no seu domínio próprio. 4E mantém extensões e linhas intermediárias próprias; 4ES/8ES exigem simetria e nervuras. Não certifica rigidez fora do domínio DG39.'),
-    Family('base_plate_fixed', 'Placa de base · engastada', ('base_plate',), 'moment_intent', 'Modelo anterior Tipo 1 com quatro chumbadores externos. Para novos casos no eixo forte, consulte a opção NBR 8800. Intenção de engaste não verifica rigidez. Arquivo Tipo 1 legado com indicação rotulada mantém geometria, momento, aviso e rota externa; nunca vira Tipo 2.'),
     Family('base_w_uniaxial', 'Base W sem enrijecedores · momento no eixo forte', ('base_plate',), 'moment_intent', 'ABNT NBR 8800, seção 6.7. Tipo 1, 4, 6 ou 8 hastes externas. N de tração ou compressão, M no eixo forte e V paralelo à alma. Atrito, arruelas soldadas ou chave.'),
     Family('base_w_biaxial', 'Base W sem enrijecedores · flexão biaxial', ('base_plate',), 'moment_intent', 'Modelo 3D W250 R31 para o perfil W 250 × 44,8 sem enrijecedores, com quatro chumbadores externos e ações estáticas N, Mx, My, Vx e Vy, sem torção. A conferência local abrange filetes com apoio deformável. Com corte, a divisão por quatro exige arruelas soldadas, ajuste e mobilização conjunta. Arruelas soltas com corte servem apenas para triagem. Penetração total e apoio rígido isolado ficam fora do escopo conferido. Sem aprovação automática do projeto.'),
     Family('base_plate_w_analytical', 'Placa de base W · duas chapas laterais · analítica', ('base_plate',), 'moment_intent', 'Duas chapas laterais contínuas, esforços biaxiais, 4, 6 ou 8 chumbadores e cone de concreto em tração. Verificações parciais em validação.'),
@@ -58,8 +57,6 @@ FAMILIES = (
 
 def route_label(value):
     """Presentation label only; preserve the existing native route selector key."""
-    if value == 'Placa de base · engastada':
-        return 'Placa de base · engastada · versão anterior'
     if value == 'Base W sem enrijecedores · momento no eixo forte':
         return 'Base W · eixo forte · NBR 8800'
     if value == 'End plate · rotulada':
@@ -85,11 +82,6 @@ STATIC_NOTES = {
     'single_plate': (
         'Esta família atende mesa de coluna e alma de viga. O filtro não escolhe '
         'nem altera o apoio do projeto. Confirme ‘Tipo de apoio’ no formulário.'
-    ),
-    'base_plate_fixed': (
-        'Projetos legados com indicação rotulada permanecem no modelo Tipo 1 '
-        'de chumbadores externos. Escolher um filtro não os converte em base '
-        'rotulada Tipo 2.'
     ),
     'column_web_double_cover': 'R02.1 · N e V. Rotação e estabilidade do conjunto avaliadas externamente.',
     'beam_web_double_cover': 'R01 · Apoio unilateral. Conferir efeitos globais, torção da principal e verificações de painel indicadas na memória.',

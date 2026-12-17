@@ -9,7 +9,7 @@ No [catálogo de ligações](https://lig-lro-073.streamlit.app/), filtre por **P
 | [Sem nervuras · biaxial 3D](BASE_W250_R31.md) | W 250 × 44,8 com N, Mx, My, Vx e Vy no plano médio da placa e quatro hastes externas iguais | A R31 verifica o apoio em quatro rigidezes. Com corte, avaliar o ajuste e a solda das arruelas. Arruelas soltas com corte ficam em triagem. |
 | [Duas chapas laterais · analítica](BASE_ENRIJECIDA.md) | Duas chapas contínuas, 4, 6 ou 8 hastes | As verificações complementares têm hipóteses próprias. Examine também a alavanca, a solda e o resultado de ancoragem. |
 
-O cartão **Engastada · versão anterior** permite abrir o modelo anterior. Os projetos de famílias diferentes têm tipos de JSON próprios. O cartão da base U continua separado.
+A base W engastada anterior saiu do catálogo, da busca e do menu lateral. O código e o leitor de JSON da versão antiga continuam no pacote para conferências internas. A interface atual não abre nem converte esses projetos. O cartão da base U continua separado.
 
 ## Antes de transportar esforços
 
