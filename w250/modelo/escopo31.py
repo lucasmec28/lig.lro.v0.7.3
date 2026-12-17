@@ -4,6 +4,7 @@ A declaração do projeto não altera forças, resistências ou a abrangência d
 validação. A cada mudança de fuste a série é reavaliada antes da emissão.
 """
 from math import isfinite
+from ..secoes import AVISO
 from . import grupos31, pressao31, conferencia31
 from .ancoragem import conferir_fuste, dados_fuste
 
@@ -67,6 +68,11 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
         raise ValueError("Índice de controle inválido. Reveja a solução.")
     excedidos = [k for k,u in maximos.items() if u is not None and u > 1.]
     pendencias = list(dict.fromkeys(t for l in linhas for t in l["pendencias"]))
+    adicional = r.get("perfil") is not None
+    if adicional:
+        pendencias.insert(0, AVISO)
+        if any(c["compr_mm"] + 1e-7 < max(40., 4*c["perna"]) for c in obj["cordoes"]):
+            pendencias.append("Há filetes curtos. Rever os comprimentos efetivos antes de usar a perna integral.")
     limite = anc["apoio"]["limite_MPa"]
     if d["fck"] > 50:
         pendencias.append("fck superior a 50 MPa, fora do domínio da referência brasileira de apoio.")
@@ -98,6 +104,8 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
         pendencias.append("A decisão da ancoragem depende da hipótese. Manter a envoltória e revisar o grupo crítico.")
     if d["fck"] > 50:
         escopo = "fora"
+    elif adicional:
+        escopo = "secao"
     elif pt:
         escopo = "experimental"
     elif not estudo or condicao == "historico":
@@ -109,7 +117,7 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
     else:
         escopo = "sem_corte"
     codigo = conferencia31.chave(a["identificacao"], dados_fuste(anc))
-    cobertura = conferencia31.comparar(codigo, maximos) if estudo else "externa"
+    cobertura = conferencia31.comparar(codigo, maximos) if estudo and not adicional else "externa"
     if cobertura in ("diverge", "indisponivel"):
         pendencias.append("Não foi possível reproduzir a referência. Conferir os dados da campanha R31.")
     return dict(chave=codigo, cobertura=cobertura, escopo=escopo, transferencia=corte, condicao=condicao, declarada=declarada,

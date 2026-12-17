@@ -2,8 +2,10 @@
 from math import isfinite
 if __package__:
     from . import tracao, corte, apoio
+    from .geometria import geometria
 else:
     import tracao, corte, apoio
+    from geometria import geometria
 cenarios={'Base':(700,800,0,0),'Compacto':(560,680,0,0),'Deslocado':(700,800,60,-50),
     'Ampliado':(900,1050,0,0),'Longo':(1000,1300,0,0),'Livre':(2000,2200,0,0),
     'Uma borda':(2000,2200,650,0)}
@@ -55,7 +57,11 @@ def avaliar(obj,bx=700.,by=800.,h=900.,fck=25.,ex=0.,ey=0.,graute=50.,fc_aci=Non
     if fc_aci is None:fc_aci=fck
     if not all(map(isfinite,[bx,by,h,fck,ex,ey,graute,fc_aci])) or min(fck,fc_aci)<20. or max(fck,fc_aci)>60. or graute<=0.:
         raise ValueError('Informe resistências de concreto entre 20 e 60 MPa, graute positivo e geometria finita.')
-    X,Y=(410,550) if r['tipo']=='D44' else (340,470)
+    geo=geometria(r.get('perfil'),r['tipo'])
+    X,Y=geo.B,geo.L
+    if r.get('perfil') is not None and (len(hastes)!=4 or
+            {(h['x_mm'],h['y_mm']) for h in hastes} != set(geo.hastes)):
+        raise ValueError('As posições das hastes não correspondem à seção selecionada. Recalcule o MEF.')
     margem=min((bx-X)/2-abs(ex),(by-Y)/2-abs(ey))
     if margem<0:raise ValueError('A projeção da placa deve ficar dentro do fuste.')
     dados=(hastes,bx,by,hef,fc_aci,db,r['area_apoio'],h,ex,ey)

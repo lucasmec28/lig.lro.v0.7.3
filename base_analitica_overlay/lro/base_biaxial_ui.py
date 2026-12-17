@@ -410,7 +410,7 @@ def show_result(case, encoded):
 def render():
     """Único acesso do catálogo. A antiga rotina fica isolada para regressões."""
     from w250.interface import render as render_3d
-    st.title("Base W sem enrijecedores · flexão biaxial")
+    st.title("Base I/H sem enrijecedores · flexão biaxial 3D")
     return render_3d()
 
 

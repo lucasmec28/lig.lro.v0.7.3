@@ -4,6 +4,7 @@ from io import BytesIO
 from math import sin, cos, pi, hypot
 from PIL import Image, ImageDraw, ImageFont
 from matplotlib.font_manager import FontProperties, findfont
+from .modelo.geometria import geometria as medidas
 from .modelo.premissas import indice_solda
 
 AZUL = "#132F41"
@@ -36,6 +37,19 @@ class Tela:
             self.fontes[t,bold]=ImageFont.truetype(_fonte(bold), 2*t)
         self.d.text((2*x,2*y), s, font=self.fontes[t,bold], fill=cor, anchor=a)
 
+    def titulo(self,x,y,s,largura,t=31,a="mm"):
+        """Cabeçalho ajustado para nomes de perfil manuais ou de catálogo."""
+        s = " ".join(str(s).split())
+        fonte=ImageFont.truetype(_fonte(True),2*t)
+        while t>17 and self.d.textlength(s,font=fonte)>2*largura:
+            t-=1
+            fonte=ImageFont.truetype(_fonte(True),2*t)
+        if self.d.textlength(s, font=fonte)>2*largura:
+            while s and self.d.textlength(s+"…", font=fonte)>2*largura:
+                s=s[:-1]
+            s+="…"
+        self.texto(x,y,s,t,AZUL,a,True)
+
     def linha(self,pts,cor=COTA,w=2):
         self.d.line([(2*x,2*y) for x,y in pts],cor,2*w,joint='curve')
 
@@ -63,21 +77,36 @@ class Tela:
         return out.getvalue()
 
 
+def _medidas(obj):
+    r=obj["resumo"]
+    return medidas(r.get("perfil"), r["tipo"])
+
+
 def _dim(obj):
-    return (410.,550.) if obj["resumo"]["tipo"]=="D44" else (340.,470.)
+    g=_medidas(obj)
+    return g.B,g.L
 
 
-def _perfil():
-    return [(-74,-133),(74,-133),(74,-120),(3.8,-120),(3.8,120),(74,120),
-            (74,133),(-74,133),(-74,120),(-3.8,120),(-3.8,-120),(-74,-120)]
+def _perfil(g=None):
+    """Seção bruta em planta com concordâncias tangentes à mesa e à alma."""
+    if g is None:
+        g=medidas()
+    quadrante=[(g.xw,0), (g.xw,g.yi-g.r)]
+    if g.r:
+        quadrante.extend((g.xw+g.r*(1-cos(i*pi/32)),g.yi-g.r*(1-sin(i*pi/32)))
+                          for i in range(1,17))
+    quadrante.extend([(g.xf,g.yi),(g.xf,g.ye),(0,g.ye)])
+    superior=quadrante+[(-x,y) for x,y in reversed(quadrante[:-1])]
+    return superior+[(x,-y) for x,y in reversed(superior[1:-1])]
 
 
-def _planta(c,obj,centro,altura,numerar=True):
-    b,l=_dim(obj)
-    s=altura/l
+def _planta(c,obj,centro,altura,numerar=True,largura=480):
+    g=_medidas(obj)
+    b,l=g.B,g.L
+    s=min(altura/l,largura/b)
     def pt(x,y):return (centro[0]+x*s,centro[1]-y*s)
     c.ret(*pt(-b/2,l/2),*pt(b/2,-l/2),CLARO,AZUL,3)
-    c.pol([pt(x,y) for x,y in _perfil()],AZUL)
+    c.pol([pt(x,y) for x,y in _perfil(g)],AZUL)
     r=obj['resumo']
     for h in obj['hastes']:
         x,y=pt(h['x_mm'],h['y_mm'])
@@ -86,16 +115,23 @@ def _planta(c,obj,centro,altura,numerar=True):
         c.ret(x-a,y-a,x+a,y+a,BRANCO,COBRE if soldada else "#92AEB8",5 if soldada else 2)
         c.circ(x,y,r['furo']*s/2,"#CEE4E3",VERDE,2)
         c.circ(x,y,r['diametro']*s/2,VERDE)
-        if numerar:c.texto(x,y,str(h['haste']),26,BRANCO,bold=True)
+        if numerar:c.texto(x,y,str(h['haste']),max(13,min(26,int(.8*r['diametro']*s))),BRANCO,bold=True)
     return pt,s
 
 
 def _iso(c,obj):
     """Projeção ortográfica. Porcas e altura visível da coluna são ilustrativas."""
     r=obj['resumo']; b,l=_dim(obj);t=r['t']; g=r['graute']
-    s=min(770/(.84*b+.55*l),558/(.27*b+.41*l+.87*(t+g+206)))
+    geo=_medidas(obj)
+    altura=max(218.,min(365.,.6*geo.d))
+    # Limites projetados do pilar, conjunto de fixação e graute.
+    dist=.27*b/2+.41*l/2
+    topo=min(-.27*geo.xf-.41*geo.ye-.87*(t+altura),
+             -dist-.87*(t+r["ta"]+1.13*r["diametro"]))
+    fundo=dist+.87*g
+    s=min(760/(.84*b+.55*l),534/(fundo-topo))
     def pr(x,y,z):
-        return 1270+s*(.84*x+.55*y),352+s*(.27*x-.41*y-.87*(z-50))
+        return 1270+s*(.84*x+.55*y),339+s*(.27*x-.41*y-.87*z-(topo+fundo)/2)
     def bloco(p,z0,z1,top,esq,dir,cor=AZUL):
         def face(z):return [pr(x,y,z) for x,y in p]
         lo=face(z0);hi=face(z1)
@@ -117,11 +153,12 @@ def _iso(c,obj):
         bloco(disco(x,y,d*.50,32),z+.8*d,z+1.13*d,'#D0E6E4','#8CB7B8','#568687')
     for h in obj["hastes"]:
         if h['y_mm']>0:haste(h)
-    # Peças da seção W apresentadas por ordem de profundidade.
-    for y in [126.5,0,-126.5]:
-        plano=rect(0,y,74,6.5) if y else rect(0,0,3.8,120)
-        bloco(plano,t,t+218,'#ABC5D2','#7097AA','#416879')
-    c.pol([pr(x,y,t+218) for x,y in _perfil()],'#BDD5E0',AZUL,2)
+    # Peças da seção apresentadas por ordem de profundidade.
+    centro_mesa=geo.ye-geo.tf/2
+    for y in [centro_mesa,0,-centro_mesa]:
+        plano=rect(0,y,geo.xf,geo.tf/2) if y else rect(0,0,geo.xw,geo.yi)
+        bloco(plano,t,t+altura,'#ABC5D2','#7097AA','#416879')
+    c.pol([pr(x,y,t+altura) for x,y in _perfil(geo)],'#BDD5E0',AZUL,2)
     for h in obj["hastes"]:
         if h['y_mm']<0:haste(h)
 
@@ -131,11 +168,12 @@ def _soldas(c,obj,pt):
     r=obj['resumo']
     modo=r.get('solda','filetes')
     filete,ptotal="#098A86","#BA5E26"
+    g=_medidas(obj)
     if modo in ('mista','total'):
-        for y in (-133,120):
-            c.ret(*pt(-74,y),*pt(74,y+13),ptotal)
+        for y in (-g.ye,g.yi):
+            c.ret(*pt(-g.xf,y),*pt(g.xf,y+g.tf),ptotal)
     if modo=='total':
-        c.ret(*pt(-3.8,-109),*pt(3.8,109),ptotal)
+        c.ret(*pt(-g.xw,-g.ya),*pt(g.xw,g.ya),ptotal)
     for cordao in obj.get('cordoes',[]):
         nome=cordao['cordao']
         e=[v for v in obj['estacoes'] if v['cordao']==nome]
@@ -159,8 +197,8 @@ def geometria(obj,anc):
     c=Tela(784);r=obj['resumo'];w,h=_dim(obj)
     c.linha([(839,25),(839,684)],CINZA)
     c.texto(26,32,'Planta da placa  •  mm',34,AZUL,'lm',True)
-    c.texto(878,32,'Montagem sobre o graute',34,AZUL,'lm',True)
-    p,s=_planta(c,obj,(409,366),452)
+    c.titulo(878,32,"Montagem sobre o graute   •   "+_medidas(obj).nome,793,34,"lm")
+    p,s=_planta(c,obj,(409,366),452,largura=390)
     _soldas(c,obj,p)
     x,y=p(-w/2,h/2);u,v=p(w/2,-h/2)
     hx,hy=abs(obj["hastes"][0]["x_mm"]),abs(obj["hastes"][0]["y_mm"])
@@ -171,14 +209,16 @@ def geometria(obj,anc):
             c.linha([pt(q-7,k-7),pt(q+7,k+7)],COTA,3)
         c.linha([pt(a,k),pt(b,k)])
         pos=(a+b)/2
-        c.pol([pt(pos+t,k+m) for t,m in [(-42,-18),(42,-18),(42,18),(-42,18)]],BRANCO)
+        largura=max(42,len(fmt(label))*11)
+        px,py=pt(pos,k)
+        c.ret(px-largura,py-18,px+largura,py+18,BRANCO)
         c.texto(*pt(pos,k),fmt(label),30,COTA,bold=True)
     dim(x,u,y-4,y-49,w)
     dim(y,v,x-4,x-74,h,True)
     dim(p(-hx,0)[0],p(hx,0)[0],v+4,v+50,2*hx)
     dim(p(0,hy)[1],p(0,-hy)[1],u+4,u+79,2*hy,True)
-    c.seta(82,408,144,408);c.seta(82,408,82,327)
-    c.texto(119,442,'+X',26,VERDE,bold=True);c.texto(82,300,'+Y',26,VERDE,bold=True)
+    c.seta(51,408,104,408);c.seta(51,408,51,327)
+    c.texto(85,442,'+X',26,VERDE,bold=True);c.texto(51,300,'+Y',26,VERDE,bold=True)
     c.texto(409,683,f"Bordas   X {fmt(w/2-hx)}   /   Y {fmt(h/2-hy)}    •    Furos Ø{fmt(r['furo'])}",29,COTA)
     _iso(c,obj)
     c.texto(1268,639,f"Chapa {fmt(r['t'])} mm    •    Graute {fmt(r['graute'])} mm",31,AZUL,bold=True)

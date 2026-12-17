@@ -1,15 +1,15 @@
-"""Prancha da W 250 × 44,8 para entrada de dados e conferência, em mm.
+"""Prancha da seção I/H para entrada de dados e conferência, em mm.
 
 A planta é uma ampliação da placa. Na locação, a origem do fuste é fixa
 e o centro da placa é deslocado por (ex, ey). O corte passa pelas hastes
 H2 e H1, visto de −Y para +Y. Porcas e pontas são esquemáticas.
 """
 from functools import lru_cache
-from math import cos, sin, pi, isfinite
+from math import isfinite
 
-from .modelo.arruela29 import _SERIE
+from .modelo.geometria import geometria
 from .modelo.tracao import _PORCAS, _PONTA, IN
-from .vistas import Tela, AZUL, COTA, VERDE, CINZA, COBRE, BRANCO, CLARO, fmt
+from .vistas import Tela, AZUL, COTA, VERDE, CINZA, COBRE, BRANCO, CLARO, fmt, _perfil
 
 _AZ = "#395D75"
 _ACO = "#ADC6D5"
@@ -22,7 +22,7 @@ _PERFIL = "#0D8980"
 _H = 926
 
 
-def _cota(c, a, b, origem, afast, valor, vertical=False):
+def _cota(c, a, b, origem, afast, valor, vertical=False, ponta=0):
     """Cotas externas com traços inclinados nas linhas de extensão."""
     def pt(x, y):
         return (y, x) if vertical else (x, y)
@@ -31,32 +31,29 @@ def _cota(c, a, b, origem, afast, valor, vertical=False):
         c.linha([pt(x, origem), pt(x, afast+sentido*8)], _EIXO, 1)
         c.linha([pt(x-6, afast+6), pt(x+6, afast-6)], COTA, 3)
     c.linha([pt(a, afast), pt(b, afast)], COTA, 1)
-    x, y = pt((a+b)/2, afast)
     texto = fmt(valor)
     largura = 9*len(texto) + 4
+    meio=(a+b)/2
+    if ponta and b-a < (42 if vertical else 2*largura+10):
+        # Cota de borda estreita. Posicionar o valor fora das marcas.
+        inicio = a if ponta<0 else b
+        meio = inicio+ponta*(24 if vertical else largura+8)
+        c.linha([pt(inicio,afast),pt(meio,afast)],COTA,1)
+    x, y = pt(meio, afast)
     c.ret(x-largura, y-16, x+largura, y+16, BRANCO)
     c.texto(x, y, texto, 24, COTA, bold=True)
 
 
 def _eixos(c, x, y):
-    c.seta(x, y, x+57, y, VERDE, 3)
-    c.seta(x, y, x, y-57, VERDE, 3)
-    c.texto(x+66, y, "X", 21, VERDE, "lm", True)
-    c.texto(x, y-74, "Y", 21, VERDE, bold=True)
+    c.seta(x, y, x+41, y, VERDE, 3)
+    c.seta(x, y, x, y-45, VERDE, 3)
+    c.texto(x+48, y, "X", 21, VERDE, "lm", True)
+    c.texto(x, y-61, "Y", 21, VERDE, bold=True)
 
 
-def _perfil():
-    # Filetes de laminação R10 tangentes à alma de 7,6 e às mesas de 13.
-    quadrante = [(3.8, 0), (3.8, 110)]
-    for i in range(1, 9):
-        quadrante.append((13.8-10*cos(i*pi/16), 110+10*sin(i*pi/16)))
-    quadrante.extend([(74, 120), (74, 133), (0, 133)])
-    meio = quadrante + [(-x, y) for x,y in reversed(quadrante[:-1])]
-    return meio + [(x,-y) for x,y in reversed(meio[1:-1])]
-
-
-def _planta(c, b, l, hx, hy, lado, furo, db, soldada, perna, mesa, alma, recuo, modo):
-    s = 508/l
+def _planta(c, geo, lado, furo, db, soldada, perna, mesa, alma, recuo, modo):
+    b,l,hx,hy=geo.B,geo.L,geo.ax,geo.ay
+    s = min(508/l,380/b)
     def pt(x, y):
         return (302+s*x, 419-s*y)
     x0,y0 = pt(-b/2, l/2)
@@ -69,22 +66,22 @@ def _planta(c, b, l, hx, hy, lado, furo, db, soldada, perna, mesa, alma, recuo, 
     for x, sinal in ((x0-30, 1), (x1+30, -1)):
         c.linha([(x,y), (x+30*sinal,y)], AZUL, 2)
         c.seta(x, y+25, x, y, AZUL, 3)
-        c.texto(x, y+38, "A", 22, AZUL,bold=True)
-    c.pol([pt(x,y) for x,y in _perfil()], AZUL)
+        c.texto(x, y+38 if y1-y>52 else y-17, "A", 22, AZUL,bold=True)
+    c.pol([pt(x,y) for x,y in _perfil(geo)], AZUL)
     # As pernas são as projeções físicas dos filetes, sem retorno.
     for sinal in (-1,1):
         if modo=="filetes":
-            fim = 74-recuo
-            c.ret(*pt(-fim, sinal*133), *pt(fim, sinal*(133+mesa)), _PERFIL)
+            fim = geo.xf-recuo
+            c.ret(*pt(-fim, sinal*geo.ye), *pt(fim, sinal*(geo.ye+mesa)), _PERFIL)
             for q in (-1,1):
-                c.ret(*pt(q*14.8, sinal*120), *pt(q*fim,sinal*(120-mesa)), _PERFIL)
+                c.ret(*pt(q*geo.xi, sinal*geo.yi), *pt(q*fim,sinal*(geo.yi-mesa)), _PERFIL)
         else:
-            c.ret(*pt(-74, 120*sinal), *pt(74, 133*sinal), _PERFIL)
+            c.ret(*pt(-geo.xf, geo.yi*sinal), *pt(geo.xf, geo.ye*sinal), _PERFIL)
         if modo!="total":
-            c.ret(*pt(sinal*3.8,-109), *pt(sinal*(3.8+alma),109), _PERFIL)
+            c.ret(*pt(sinal*geo.xw,-geo.ya), *pt(sinal*(geo.xw+alma),geo.ya), _PERFIL)
         else:
-            c.ret(*pt(0, -109), *pt(sinal*3.8,109), _PERFIL)
-    for i,(a,z) in enumerate([(hx,-hy),(-hx,-hy),(hx,hy),(-hx,hy)],1):
+            c.ret(*pt(0, -geo.ya), *pt(sinal*geo.xw,geo.ya), _PERFIL)
+    for i,(a,z) in enumerate(geo.hastes,1):
         x,y = pt(a,z)
         m = lado*s/2
         if soldada:
@@ -93,15 +90,15 @@ def _planta(c, b, l, hx, hy, lado, furo, db, soldada, perna, mesa, alma, recuo, 
         c.ret(x-m,y-m,x+m,y+m,BRANCO,_AZ,2)
         c.circ(x,y,furo*s/2,_MARCA,_AZ,1)
         c.circ(x,y,db*s/2,VERDE)
-        c.texto(x,y,str(i),21,BRANCO,bold=True)
+        c.texto(x,y,str(i),max(12,min(21,int(.8*db*s))),BRANCO,bold=True)
     a = [x0, pt(-hx,0)[0], pt(hx,0)[0], x1]
     z = [y0, pt(0,hy)[1], pt(0,-hy)[1], y1]
     for i in range(3):
-        _cota(c,a[i],a[i+1],y0-4,y0-45,[b/2-hx,2*hx,b/2-hx][i])
-        _cota(c,z[i],z[i+1],x1+4,x1+73,[l/2-hy,2*hy,l/2-hy][i],True)
+        _cota(c,a[i],a[i+1],y0-4,y0-45,[b/2-hx,2*hx,b/2-hx][i],ponta=i-1)
+        _cota(c,z[i],z[i+1],x1+4,x1+73,[l/2-hy,2*hy,l/2-hy][i],True,ponta=i-1)
     _cota(c,x0,x1,y1+5,y1+45,b)
     _cota(c,y0,y1,x0-4,x0-66,l,True)
-    _eixos(c,349,463)
+    _eixos(c,24,726)
 
 
 def _porca(c,x,y,a,h):
@@ -113,15 +110,16 @@ def _porca(c,x,y,a,h):
         c.linha([(u,y+d),(u,y+h-d)],_HASTE,1)
 
 
-def _corte(c,b,hx,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo):
+def _corte(c,geo,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo):
     # O corte é local. A vista de locação à direita exibe o fuste inteiro.
+    b,hx=geo.B,geo.ax
     nut = _PORCAS[round(db/IN,8)]
     esp = nut[1]*IN
     ponta = hef+esp+_PONTA
     limite = min(ponta+54,h)
-    s = min(475/(b+2*g), 578/(120+t+g+max(limite,ponta)))
+    s = min(475/(b+2*g), 543/(120+t+g+max(limite,ponta)))
     centro = 910
-    topo = 409-(120+t+g+max(limite,ponta))*s/2
+    topo = 432-(120+t+g+max(limite,ponta))*s/2
     placa = topo+120*s
     fundo = placa+t*s
     concreto = fundo+g*s
@@ -155,12 +153,12 @@ def _corte(c,b,hx,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo):
     c.pol([(centro-a,fundo),(centro+a,fundo),(centro+a+g*s,concreto),
            (centro-a-g*s,concreto)],_GRAUTE,"#A88E61",2)
     # Pilar em vista atrás do plano de corte, com interrupção superior.
-    largo = s*74
+    largo = s*geo.xf
     c.pol([(centro-largo,placa),(centro-largo,topo),(centro-14,topo),
            (centro-5,topo-8),(centro+5,topo+8),(centro+14,topo),(centro+largo,topo),
            (centro+largo,placa)],_ACO,_AZ,2)
     if modo=="filetes":
-        solda = (74-recuo)*s
+        solda = (geo.xf-recuo)*s
         c.ret(centro-solda,placa-mesa*s,centro+solda,placa,_PERFIL)
     else:
         c.linha([(centro-largo,placa),(centro+largo,placa)],_PERFIL,5)
@@ -192,7 +190,9 @@ def _corte(c,b,hx,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo):
     for v,rot in [(min((fundo+concreto)/2-27,(fundo+placa)/2),"t "+fmt(t)),
                   ((concreto+fundo)/2,"g "+fmt(g)),((concreto+apoio)/2,"hef "+fmt(hef))]:
         c.texto(u+9,v,rot,19 if len(rot)>8 else 21,COTA,"lm",True)
-    c.texto(centro,topo-26,"W 250 × 44,8",23,AZUL,bold=True)
+    c.titulo(969,82,geo.nome,630,25)
+    medidas = "   ·   ".join(f"{k} {fmt(getattr(geo,k),4)}" for k in ("d","bf","tw","tf","r"))
+    c.titulo(969,119,medidas,640,21)
 
 
 def _locacao(c,b,l,hx,hy,bx,by,ex,ey,h):
@@ -247,16 +247,16 @@ def _arruela(c,lado,ta,db,df,soldada,perna):
 
 
 @lru_cache(maxsize=6)
-def _gerar(tipo,t,mesa,alma,modo,recuo,db,df,lado,ta,g,hef,bx,by,h,ex,ey,soldada,perna):
-    b,l = (410,550) if tipo=="D44" else (340,470)
-    hx,hy = _SERIE[tipo][-2:]
+def _gerar(tipo,t,mesa,alma,modo,recuo,db,df,lado,ta,g,hef,bx,by,h,ex,ey,soldada,perna,secao=()):
+    geo=geometria(dict(secao) if secao else None,tipo)
+    b,l,hx,hy=geo.B,geo.L,geo.ax,geo.ay
     c=Tela(_H)
     c.linha([(612,22),(612,898)],CINZA)
     c.linha([(1326,22),(1326,898)],CINZA)
     c.linha([(1352,490),(1674,490)],CINZA)
     for x,txt in [(306,"Planta da placa"),(969,"Corte A–A"),(1511,"Locação no fuste")]:
         c.texto(x,41,txt,29,AZUL,bold=True)
-    _planta(c,b,l,hx,hy,lado,df,db,soldada,perna,mesa,alma,recuo,modo)
+    _planta(c,geo,lado,df,db,soldada,perna,mesa,alma,recuo,modo)
     # Entradas manuais incompletas não impedem ver a chapa e as arruelas.
     if (not all(isfinite(v) and len(fmt(v))<=8 for v in (bx,by,h,ex,ey))
             or min(bx,by,h)<=0):
@@ -267,11 +267,11 @@ def _gerar(tipo,t,mesa,alma,modo,recuo,db,df,lado,ta,g,hef,bx,by,h,ex,ey,soldada
         _locacao(c,b,l,hx,hy,bx,by,ex,ey,h)
         if abs(ey-hy)>by/2:
             bx=0.  # O plano de corte não intercepta o fuste.
-    _corte(c,b,hx,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo)
+    _corte(c,geo,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo)
     _arruela(c,lado,ta,db,df,soldada,perna)
     for x0,x1 in [(24,588),(637,1303)]:
         c.ret(x0,767,x1,905,CLARO)
-    c.texto(306,799,f"Chapa {b} × {l} × {fmt(t)}",25,AZUL,bold=True)
+    c.texto(306,799,f"Chapa {fmt(b)} × {fmt(l)} × {fmt(t)}",25,AZUL,bold=True)
     c.texto(306,843,f"4 hastes Ø{fmt(db)}   ·   4 furos Ø{fmt(df)}",23,COTA)
     a="PT" if modo=="total" else fmt(alma)
     m="PT" if modo!="filetes" else fmt(mesa)
@@ -291,4 +291,5 @@ def desenhar(r,p,soldada=False,perna=None):
     return _gerar(r["tipo"],r["t"],r["d"],r.get("alma",6.),modo,r.get("recuo",0.),
                   r["diametro"],r["furo"],r["arruela"],r["ta"],r["graute"],r["hef"],
                   p["bx"],p["by"],p["h"],p.get("ex",0.),p.get("ey",0.),
-                  soldada,(6. if perna is None else perna) if soldada else 0.)
+                  soldada,(6. if perna is None else perna) if soldada else 0.,
+                  tuple(sorted((r.get("perfil") or {}).items())))

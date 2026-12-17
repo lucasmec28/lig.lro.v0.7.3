@@ -3,7 +3,7 @@
 O teste global não substitui as verificações das regiões individuais de contato.
 Unidades de entrada em kN, mm e MPa. Nunca se divide por distância nula.
 """
-from math import isfinite, pi
+from math import isclose, isfinite, pi
 
 
 def verificar(obj, B, L, referencia):
@@ -13,6 +13,9 @@ def verificar(obj, B, L, referencia):
     A = v["area_ativa_mm2"]
     centro = v.get("centro_mm")
     area_liquida = B * L - pi * r["furo"]**2
+    if r.get("perfil") is not None and not isclose(
+            v.get("area_bruta_menos_furos_mm2", 0.), area_liquida, abs_tol=1.e-5):
+        raise ValueError("A área de apoio calculada pelo MEF não corresponde à placa da seção.")
     if (not all(isfinite(x) for x in (C, A, B, L, referencia, area_liquida, r["C"]))
             or min(C, A) < 0. or min(B, L, referencia, area_liquida) <= 0.
             or abs(C - r["C"]) > 1.e-6 or A > area_liquida + 1.e-4):

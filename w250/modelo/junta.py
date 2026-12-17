@@ -42,9 +42,9 @@ def cortar(q):
     comuns=np.intersect1d(q.hexes[alto],q.hexes[~alto])
     assert np.array_equal(comuns,q.n*q.nn+q.pt_nodes)
     q.lo=lo;q.up=up;q.aw=np.array(k);q.areas=np.array(a);q.ords=ords
-def montar(c,t,d,i,tipo,ct,acoes=None,hef=400.,ancora_curta=False,alma=6.,solda='filetes'):
+def montar(c,t,d,i,tipo,ct,acoes=None,hef=400.,ancora_curta=False,alma=6.,solda='filetes',perfil=None):
     p=detalhes(tipo,t,hef,ancora_curta)
-    q=mesh(c,i,t,d,pad=p.pad,rad=p.rad,alma=alma,solda=solda)
+    q=mesh(c,i,t,d,pad=p.pad,rad=p.rad,alma=alma,solda=solda,perfil=perfil)
     q.par=p;q.tipo=tipo
     if acoes is not None:
         N,Mx,My,Vx,Vy=acoes

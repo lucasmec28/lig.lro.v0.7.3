@@ -1,5 +1,6 @@
+"""Seção I/H. Modelo sólido 3D independente em N, mm e MPa."""
 from malha import *
-"""W 250 × 44,8. Modelo sólido 3D independente em N, mm e MPa."""
+from geometria import geometria
 import os, json,time,math
 import numpy as np
 import scipy.sparse as sp
@@ -37,25 +38,26 @@ def element(cor,enh=True,full=False):
     kk=k[:,:24,:24]+k[:,:24,24:]@r
     b=B[:,:,:,:24]+B[:,:,:,24:]@r[:,None]
     return kk,b,det,(B,k,r) if full else None
-A=np.array([[120.,-185.],[-120.,-185.],[120.,185.],[-120.,185.]])
-def coordenadas(pad):
-    if pad==50.:return np.sign(A)*[140.,210.]
-    return A
 def mirror(pos):
     a=np.array(sorted(set(pos)))
     return np.r_[-a[a>0][::-1],a]
-def planta(level,leg=6.,pad=25.,rad=11.,alma=6.):
+def planta(level,leg=6.,pad=25.,rad=11.,alma=6.,geo=None):
+    g=geo or geometria(None,"D44" if pad==50 else "D38")
     # Respeita mesas, alma, projeção de filetes, limites exatos das arruelas e 4 furos.
     w=4;nrad=2
     def seg(a,b,m):return list(np.linspace(a,b,int(m)+1).round(8))
-    xs,ys=grade(level,leg,seg,mirror,alma)
-    if pad==50.:
-        xs=mirror(np.r_[xs[(xs>=0)&(xs<90)],np.linspace(90.,190.,5),197.5,205.])
-        ys=mirror(np.r_[ys[(ys>=0)&(ys<160)],np.linspace(160.,260.,5),267.5,275.])
-    elif pad!=25.:
-        xs=mirror(np.r_[xs[(xs>=0)&((xs<120.-pad)|(xs>120.+pad))],np.linspace(120.-pad,120.+pad,5)])
-        ys=mirror(np.r_[ys[(ys>=0)&((ys<185.-pad)|(ys>185.+pad))],np.linspace(185.-pad,185.+pad,5)])
-    ax,ay=abs(coordenadas(pad)[0])
+    if g.referencia:
+        # Malha reproduzida pela campanha inicial.
+        xs,ys=grade(level,leg,seg,mirror,alma)
+        if pad==50.:
+            xs=mirror(np.r_[xs[(xs>=0)&(xs<90)],np.linspace(90.,190.,5),197.5,205.])
+            ys=mirror(np.r_[ys[(ys>=0)&(ys<160)],np.linspace(160.,260.,5),267.5,275.])
+        elif pad!=25.:
+            xs=mirror(np.r_[xs[(xs>=0)&((xs<120.-pad)|(xs>120.+pad))],np.linspace(120.-pad,120.+pad,5)])
+            ys=mirror(np.r_[ys[(ys>=0)&((ys<185.-pad)|(ys>185.+pad))],np.linspace(185.-pad,185.+pad,5)])
+    else:
+        xs,ys=grade_perfil(g,level,leg,alma,pad,seg,mirror)
+    ax,ay=g.ax,g.ay
     points={};c=[];rings=[];pads=[]
     def point(x,y):
         p=(round(x,8),round(y,8))
@@ -64,10 +66,16 @@ def planta(level,leg=6.,pad=25.,rad=11.,alma=6.):
     for x,u in zip(xs,xs[1:]):
         for y,v in zip(ys,ys[1:]):
             if ax-pad<abs((x+u)/2)<ax+pad and ay-pad<abs((y+v)/2)<ay+pad:continue
-            if 3.8<abs((x+u)/2)<13.8 and 110<abs((y+v)/2)<120:continue
+            if g.r and g.xw<abs((x+u)/2)<g.xw+g.s and g.yi-g.s<abs((y+v)/2)<g.yi:continue
             c.append([point(x,y),point(u,y),point(u,v),point(x,v)])
-    fillets=concordancias(point,c,leg,level,alma)
-    for a in coordenadas(pad):
+    if 0<g.r<g.s:
+        # Ajustar só a grade regular. O patch já contém as tangências reais.
+        grade_xy=np.asarray(list(points))
+        tangencias(grade_xy,g,leg,alma,configs[level][4])
+        points={tuple(a):j for j,a in enumerate(grade_xy)}
+        assert len(points)==len(grade_xy)
+    fillets=concordancias(point,c,leg,level,alma,g)
+    for a in np.asarray(g.hastes):
         ids=[];sets=[]
         for j in range(nrad+1):
             row=[]
@@ -85,30 +93,35 @@ def planta(level,leg=6.,pad=25.,rad=11.,alma=6.):
             ids=row
         pads.append(sets)
     xy=np.array(list(points));c=np.array(c,dtype=int)
-    # A raiz em y=120 e o raio (|x| até 13,8) ficam fixos.
-    # Para pernas >10 mm só a zona da mesa desde |x|=14,8 é alargada.
-    # Transição conforme em 1 mm fora do arco. Não há nós pendentes.
-    if leg>10:
+    # A extensão da perna além da reserva s começa depois da concordância.
+    # A transição ocorre em 1 mm, sem alterar a raiz nem o raio.
+    if leg!=perna_grade(leg,g.s):
         x,y=np.abs(xy).T
-        d=leg-10
-        mask=(x>=14.8)&(y>102)&(y<120)
-        delta=np.interp(y[mask],[102,109,110,120],[0.,d,d,0.])
+        d=leg-g.s
+        mask=(x>=g.xi)&(y>g.ya-7.)&(y<g.yi)
+        delta=np.interp(y[mask],[g.ya-7.,g.ya,g.ya+1.,g.yi],[0.,d,d,0.])
         xy[mask,1]=np.sign(xy[mask,1])*(y[mask]-delta)
     # Partição de áreas nas faces pela quadratura do próprio quadrilátero
     P=xy[c];dn2=DNS[:4,:4,:2]*2/(1+1/np.sqrt(3))
     j=np.linalg.det(dn2.transpose(0,2,1)@P[:,None])
     assert j.min()>1e-7
     area=j@(NS[:4,:4]*2/(1+1/np.sqrt(3)))
-    assert np.isclose(area.sum(),(410*550 if pad==50 else 340*470)-4*.5*(4*w)*rad**2*np.sin(2*np.pi/(4*w)))
+    assert np.isclose(area.sum(),g.B*g.L-4*.5*(4*w)*rad**2*np.sin(2*np.pi/(4*w)))
     return xy,c,np.array(rings),np.array(pads),area,fillets
-def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes'):
+def mesh(caso,level,tfix,leg=6.,H=None,pad=25.,rad=11.,alma=6.,solda='filetes',perfil=None):
+    geo=g=geometria(perfil,'D44' if pad==50 else 'D38')
+    if H is None:H=g.H
+    if perfil is not None:perfil=g.perfil
+    ponta=round(g.xf-configs[level][2],8)
     t,N,M,vx,vy={'C1':(19,600,0,0,0),'T1':(19,-160,0,0,0),'B':(25,-100,15,12,-16)}[caso]
     if solda not in ('filetes','mista','total'):
         raise ValueError("Detalhe de solda desconhecido.")
     if solda!='filetes' and configs[level][2]!=0:
         raise ValueError("O recuo nas pontas das mesas é exclusivo da variante com filetes.")
-    if solda!='filetes' and tfix<13.:
-        raise ValueError("A penetração total foi implementada para chapa de base com no mínimo 13 mm.")
+    if solda!='filetes':
+        esp=max(g.tf,g.tw) if solda=='total' else g.tf
+        if tfix<esp:
+            raise ValueError(f"Neste modelo a penetração total exige chapa de base de pelo menos {esp:g} mm para a espessura fundida.")
     # As dimensões inativas são irrelevantes à solução. Patamares geométricos
     # de 10 e 6 mm só definem a grade, sem criar nenhum filete fictício.
     t=tfix;weld='tri' if solda!='total' else 'pt'
@@ -117,19 +130,20 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
     assert 6<=leg<=12 and 6<=alma<=9
     m=M*1.e6/np.sqrt(2);N=N*1000.;vx*=1000;vy*=1000
     n=6
-    xy,c,ring,pads,area,fillets=planta(level,leg,pad,rad,alma)
+    xy,c,ring,pads,area,fillets=planta(level,leg,pad,rad,alma,geo)
     nodes=[];cells=[];nc=len(c);nn=len(xy)
     for i,z in enumerate(np.linspace(-t/2,t/2,n+1)):
         nodes.append(np.c_[xy,np.full(nn,z)])
         if i:cells.append(np.c_[c+nn*(i-1),c+nn*i])
     x,y=np.abs(xy[c].mean(1).T)
-    W=((x<3.8)&(y<120))|((x<74)&(y>120)&(y<133))
-    lip=((x<74)&(y>133)&(y<139))|((x>3.8)&(x<74)&(y>114)&(y<120))|((x>3.8)&(x<9.8)&(y<114))
-    assert np.isclose(area[W].sum(),5672.)
+    W=((x<g.xw)&(y<g.yi))|((x<g.xf)&(y>g.yi)&(y<g.ye))
+    lip=((x<g.xf)&(y>g.ye)&(y<g.ye+leg))|((x>g.xw)&(x<g.xf)&(y>g.yi-leg)&(y<g.yi))|((x>g.xw)&(x<g.xw+alma)&(y<g.yi-leg))
+    reta=g.tw*(g.d-2*g.tf)+2*g.bf*g.tf
+    np.testing.assert_allclose(area[W].sum(),reta,rtol=1.e-10,atol=1.e-6)
     W[fillets]=True
     nar=configs[level][3]
-    expected=5672+4*(100.-nar*50*np.sin(np.pi/(2*nar)))
-    assert abs(area[W].sum()-expected)<1.e-5
+    expected=reta+4*g.r**2*(1.-nar*.5*np.sin(np.pi/(2*nar)))
+    np.testing.assert_allclose(area[W].sum(),expected,rtol=1.e-10,atol=1.e-5)
     # Controle de conformidade da malha plana. Bordas livres somente no perímetro e nos furos.
     edges=np.sort(np.vstack([c[:,[i,(i+1)%4]] for i in range(4)]),axis=1)
     unique,counts=np.unique(edges,axis=0,return_counts=True)
@@ -138,6 +152,12 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
 
     k=configs[level][4]
     z0=list(np.linspace(0,alma,2*k+1))+[10,16,24,36,52,74,102,138,182,238,306,386,480,585,700,825,950,1075,1200]
+    # Estende o trecho de pilar sem perder a malha local da junta. A altura de
+    # aplicação muda apenas o transporte dos momentos, referidos à placa.
+    passo=130.
+    while H-z0[-1]>1.5*passo:
+        z0.append(z0[-1]+passo)
+        passo*=1.2
     zz=np.r_[[z for z in z0 if z>0 and z<H-1e-3],H]
     if zz[-1]-zz[-2]<15:zz=np.delete(zz,-2)
     prev=np.arange(nn)+n*nn;cnt=(n+1)*nn
@@ -147,12 +167,12 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
     pt={}
     if solda!='filetes':
         sy=xy[c,1].mean(1)
-        pt={'Mesa S':np.flatnonzero(W & (sy < -120.)),
-            'Mesa N':np.flatnonzero(W & (sy > 120.))}
+        pt={'Mesa S':np.flatnonzero(W & (sy < -g.yi)),
+            'Mesa N':np.flatnonzero(W & (sy > g.yi))}
         if solda=='total':
-            pt['Alma']=np.flatnonzero(W & (x < 3.8) & (y < 109.))
+            pt['Alma']=np.flatnonzero(W & (x < g.xw) & (y < g.ya))
         for chave, idx in pt.items():
-            alvo=218.*7.6 if chave=='Alma' else 148.*13.
+            alvo=2*g.ya*g.tw if chave=='Alma' else g.bf*g.tf
             assert abs(area[idx].sum()-alvo)<1.e-6
     pt_nodes=np.unique(c[np.concatenate(list(pt.values()))]) if pt else np.empty(0,int)
     # Nós das raízes dos filetes serão desdobrados depois em junta.cortar.
@@ -160,9 +180,9 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
     interface=[]
     if weld:
         x0,y0=abs(xy.T)
-        root=(x0==3.8)&(y0<=109)&(solda!='total')
+        root=(x0==g.xw)&(y0<=g.ya)&(solda!='total')
         if solda=='filetes':
-            root|=((y0==120)&(x0>=14.8)&(x0<=fim(level)))|((y0==133)&(x0<=fim(level)))
+            root|=((y0==g.yi)&(x0>=g.xi)&(x0<=ponta))|((y0==g.ye)&(x0<=ponta))
         assert not root[pt_nodes].any()
         root[pt_nodes]=True
         wa=np.bincount(c[W].ravel(),area[W].ravel(),minlength=nn)
@@ -177,7 +197,7 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
         assert np.all(prev[sel]>=0)
         cells.append(np.c_[prev[sel],cur[sel]])
         # A perna da alma é parametrizada. Ajuste de níveis nas mesas com transição suave.
-        local=np.clip((abs(xy[ids,1])-109)/11,0,1)
+        local=np.clip((abs(xy[ids,1])-g.ya)/(g.s+1.),0,1)
         offset=(leg-alma)*local*(z/alma if z<=alma else max(0,(16-z)/(16-alma)))
         nodes.append(np.c_[xy[ids],t/2+z+offset])
         prev=cur
@@ -232,16 +252,16 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
         for side in (-1,1):
             lab='S' if side<0 else 'N'
             if solda=='filetes':
-                make('Ext'+lab,133*side,1,side,-fim(level),fim(level),leg)
-                make('Int'+lab+'D',120*side,1,-side,14.8,fim(level),leg)
-                make('Int'+lab+'E',120*side,1,-side,-fim(level),-14.8,leg)
-            make('Alma'+('D' if side>0 else 'E'),3.8*side,0,side,-109,109,alma)
+                make('Ext'+lab,g.ye*side,1,side,-ponta,ponta,leg)
+                make('Int'+lab+'D',g.yi*side,1,-side,g.xi,ponta,leg)
+                make('Int'+lab+'E',g.yi*side,1,-side,-ponta,-g.xi,leg)
+            make('Alma'+('D' if side>0 else 'E'),g.xw*side,0,side,-g.ya,g.ya,alma)
         sup=np.array(sup)
         nodes.append(np.array(add));cnt+=len(add);cells.append(np.array(fcell))
         v=np.linalg.det(DNS.transpose(0,2,1)@np.vstack(nodes)[np.array(fcell)][:,None])
-        assert v.min()>0 and abs(v.sum()-((4*fim(level)+4*(fim(level)-14.8))*leg*leg/2*(solda=='filetes')+109*4*alma**2/2))<.00001
+        assert v.min()>0 and abs(v.sum()-((4*ponta+4*(ponta-g.xi))*leg*leg/2*(solda=='filetes')+g.ya*4*alma**2/2))<.00001
     weights=np.bincount(top.ravel(),area[W].ravel(),minlength=cnt)
-    xyz=np.vstack(nodes+[np.c_[coordenadas(pad),np.zeros(4)]])
+    xyz=np.vstack(nodes+[np.c_[np.asarray(g.hastes),np.zeros(4)]])
     hexes=np.vstack(cells)
     assert len(xyz)==cnt+4 and np.all(np.unique(hexes)==np.arange(cnt))
     load=np.zeros_like(xyz)
@@ -255,7 +275,7 @@ def mesh(caso,level,tfix,leg=6.,H=1330.,pad=25.,rad=11.,alma=6.,solda='filetes')
     assert np.allclose(applied,[vx,vy,-N,-m,-m,0],atol=1.e-6)
     if solda!='filetes':leg=0.
     if solda=='total':alma=0.
-    return Obj(**{s: v for s,v in locals().items() if s in ('caso','level','H','weld','xyz','hexes','load','applied','c','xy','ring','pads','area','t','n','nc','nn','cnt','W','lip','interface','efile','sup','trechos','gargantas','leg','alma','solda','pt','pt_nodes','weights')})
+    return Obj(**{s: v for s,v in locals().items() if s in ('caso','level','H','weld','xyz','hexes','load','applied','c','xy','ring','pads','area','t','n','nc','nn','cnt','W','lip','interface','efile','sup','trechos','gargantas','leg','alma','solda','pt','pt_nodes','weights','geo','perfil')})
 def dofs(h):return (3*h[:,:,None]+np.arange(3)).reshape(len(h),24)
 def assemble(q,enh=True,escala=1.):
     h=q.hexes
@@ -301,7 +321,8 @@ def connect(q,kscale=1.,le=None,braco=None,head='livre',ops=False):
     As=q.par.At;pad=q.par.pad;ta=q.par.ta
     t=q.t;Le=t+208 if le is None else le
     c=t*np.sqrt(250/(3*24))
-    kc=kscale*30000*(1+1/(1600/340+.3))/(1.85*np.sqrt(4*340*c+2*c*(470-c)))
+    b,l=q.geo.B,q.geo.L
+    kc=kscale*30000*(1+1/(1600/b+.3))/(1.85*np.sqrt(4*b*c+2*c*(l-c)))
     # Haste de área efetiva At. Flexibilidade lateral de viga Timoshenko com balanço braco.
     I=As**2/(4*np.pi);l=t/2 if braco is None else braco
     ka=E*As/Le;kv=1./(l**3/(3*E*I)+l/(.9*G*As))
@@ -330,7 +351,7 @@ def connect(q,kscale=1.,le=None,braco=None,head='livre',ops=False):
             for i in ids:
                 p={3*(i+n*q.n)+2:1.,3*j+2:-1.}
                 if free:
-                    for ax,r in enumerate((q.xy[i]-coordenadas(pad)[a])/pad):p[size-8+2*a+ax]=-r
+                    for ax,r in enumerate((q.xy[i]-q.xyz[q.cnt+a,:2])/pad):p[size-8+2*a+ax]=-r
                 add(ws[i]*E/(ta+t/2),p)
                 if ops:links.append((i+n*q.n,j,2,ks[-1]))
         hw.append(slice(start,len(ks)))
@@ -339,7 +360,7 @@ def connect(q,kscale=1.,le=None,braco=None,head='livre',ops=False):
     for a in range(4):
         j=q.cnt+a;start=len(ks)
         for i in q.ring[a]:
-            normal=(q.xy[i]-coordenadas(pad)[a])/q.par.rad
+            normal=(q.xy[i]-q.xyz[q.cnt+a,:2])/q.par.rad
             if ops and np.min(abs(normal))>1.e-6:continue
             p={}
             for b,e in enumerate(normal):

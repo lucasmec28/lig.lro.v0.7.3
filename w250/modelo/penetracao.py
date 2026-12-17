@@ -96,7 +96,8 @@ def _parte(q, nome, elementos, forcas):
     bruto, N, jac = _projecao(xyz[:, :2], c, F)
     t = _afim(xyz[:, :2], c, F, N, jac)
     area = float(jac.sum())
-    esp, comprimento = (7.6, 218.) if nome == 'Alma' else (13., 148.)
+    g = q.geo
+    esp, comprimento = (g.tw, 2*g.ya) if nome == 'Alma' else (g.tf, g.bf)
     assert abs(area-esp*comprimento) < 1.e-5
     # Reintegrar as tensões confirma força e momento em relação ao centro
     # da espessura da placa, inclusive o braço dos esforços horizontais.
@@ -137,8 +138,11 @@ def avaliar_penetracao(q, U):
     partes = [_parte(q, nome, ids, forcas) for nome, ids in q.pt.items()]
     pico = max(partes, key=lambda x: x['Umax'])
     local = max(partes, key=lambda x: x['U_pico_pt'])
+    g = q.geo
+    def mm(x):
+        return format(x, 'g').replace('.', ',')
     premissas = [
-        'Continuidade plena em cada mesa de 148 × 13 mm. Não se creditam os raios de concordância.',
+        f'Continuidade plena em cada mesa de {mm(g.bf)} × {mm(g.tf)} mm. Não se creditam os raios de concordância.',
         'Ações e momentos no centro da espessura da placa. Tração positiva. O cisalhamento combina as duas direções.',
         'ABNT NBR 8800:2024, 6.2.5.1 e Tabela 9. Menor resistência ao escoamento de 250 MPa, com γa1 de 1,10.',
         'Umax considera uma distribuição afim independente em cada retângulo soldado, conservando as forças e todos os primeiros momentos. É uma referência em revisão.',
@@ -148,7 +152,7 @@ def avaliar_penetracao(q, U):
         'Na junta em T com chapa de espera não retirada, verificar Charpy V de no mínimo 27 J a temperatura máxima de 4 °C, conforme 6.2.4.2.',
     ]
     if q.solda == 'total':
-        premissas.append('PT na alma em 218 × 7,6 mm. Confirmar a extensão útil, as aberturas de acesso e as terminações. O modelo não desconta recortes do perfil.')
+        premissas.append(f'PT na alma em {mm(2*g.ya)} × {mm(g.tw)} mm. Confirmar a extensão útil, as aberturas de acesso e as terminações. O modelo não desconta recortes do perfil.')
     else:
         premissas.append('Os filetes da alma e a penetração nas mesas são verificados separadamente no mesmo modelo de equilíbrio, conforme 6.2.3.')
     return dict(modo=q.solda, automatico=False, partes=partes, premissas=premissas,

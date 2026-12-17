@@ -5,17 +5,17 @@ docs/ARRUELA_W250_R29.md. A arruela solta não recebe corte. Não há crédito
 da fixação da borda na verificação de tração da arruela soldada.
 """
 from math import hypot, isfinite, log, pi, sqrt
+from .geometria import geometria
 
 # ASTM A572 Gr.50, A36, E70 e F1554 Gr.55 com rosca no plano de corte.
 _FY, _FU, _FYP, _FUP, _FW, _FUB = 345., 450., 250., 400., 485., 517.
 _G1, _G2, _NU = 1.10, 1.35, .30
 # db, Fmín e Fmáx da porca heavy hex em polegadas e posição do furo por Fmáx.
-# ASME B18.2.2-2010, §§ 3.3, 3.4, 3.6, 3.8.1. Os dois últimos valores
-# são as coordenadas positivas da haste no MEF em mm.
+# ASME B18.2.2-2010, §§ 3.3, 3.4, 3.6, 3.8.1.
 _SERIE = {
-    "D32": (31.75, 1.938, 2.000, .04, 120., 185.),
-    "D38": (38.10, 2.300, 2.375, .04, 120., 185.),
-    "D44": (44.45, 2.662, 2.750, .06, 140., 210.),
+    "D32": (31.75, 1.938, 2.000, .04),
+    "D38": (38.10, 2.300, 2.375, .04),
+    "D44": (44.45, 2.662, 2.750, .06),
 }
 
 
@@ -55,8 +55,10 @@ def calcular(r, T_N, V_N, *, soldada=False, perna=6.):
     compara o furo com a capacidade plena da haste apenas para informação.
     """
     if type(soldada) is not bool or r["tipo"] not in _SERIE:
-        raise ValueError("Use um dos três detalhes da W250 e indique se a arruela é soldada.")
-    db, fmin, fmax, k, x, y = _SERIE[r["tipo"]]
+        raise ValueError("Use uma das três bitolas disponíveis e indique se a arruela é soldada.")
+    db, fmin, fmax, k = _SERIE[r["tipo"]]
+    geo = geometria(r.get("perfil"), r["tipo"])
+    x, y = geo.ax, geo.ay
     if abs(_positivo(r["diametro"]) - db) > 1.e-7:
         raise ValueError("Bitola incompatível com a porca pesada do detalhe selecionado.")
     s, ta, df, tp = (_positivo(r[n]) for n in ("arruela", "ta", "furo", "t"))
@@ -73,12 +75,12 @@ def calcular(r, T_N, V_N, *, soldada=False, perna=6.):
     delta = (dfa-db)/2
     desloc = 0. if soldada else (df-db)/2+delta
     a, b, c = dfa/2, df/2+desloc, s/2
-    margem = (65. if r["tipo"] == "D44" else 50.)-c
+    margem = min(geo.B/2-x, geo.L/2-y)-c
     if c <= b or margem <= desloc:
         raise ValueError("A arruela pode descobrir o furo ou ultrapassar a borda da placa.")
     dm = (_positivo(r["d"], zero=True) if r.get("solda", "filetes") == "filetes" else 0.)
     rec = _positivo(r.get("recuo", 0), zero=True)
-    dx, dy = x-c-74, y-c-133
+    dx, dy = x-c-geo.xf, y-c-geo.ye
     # Envoltórias retangulares do perfil e do filete exterior da mesa.
     afast = min(hypot(max(0., dx), max(0., dy)),
                 hypot(max(0., dx+rec), max(0., dy-dm)))

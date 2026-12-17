@@ -25,7 +25,7 @@ GROUPS = (('all', 'Todas as famílias'), ('shear', 'Cortante / flexíveis'),
 BASE_NOTES = {
     'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
     'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
-    'base_w_biaxial': 'Sem enrijecedores, com filetes e quatro chumbadores. Com corte, confirmar a montagem das arruelas soldadas. Arruelas soltas com corte servem apenas para triagem.',
+    'base_w_biaxial': 'W, HP, VS, CS, CVS ou I/H manual. A validação local cobre o W 250 × 44,8 com filetes. Demais seções em estudo. Arruelas soltas com corte servem apenas para triagem.',
     'base_plate_w_analytical': 'Duas chapas laterais contínuas. Modelo complementar com convenção de momentos própria.',
 }
 EXAMPLE_NOTE = ('As miniaturas são exemplos ilustrativos dos desenhos nativos; as origens estão indicadas no manifesto. '
@@ -106,7 +106,7 @@ def catalogue_assets():
         if family_id == 'base_w_biaxial':
             # A miniatura antiga representava o contato simplificado da R03.
             record = dict(id=family_id, group='bases', file='base_w_biaxial.png',
-                          title='Base W 250 × 44,8 · flexão biaxial 3D',
+                          title='Base I/H · flexão biaxial 3D',
                           preset='Exemplo Mx15 com quatro chumbadores externos e arruelas soltas.',
                           renderer='w250.vistas.geometria',
                           alt='Planta cotada e perspectiva da base W 250 × 44,8 sem enrijecedores.')

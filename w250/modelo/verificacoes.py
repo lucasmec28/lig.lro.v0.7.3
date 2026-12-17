@@ -19,7 +19,7 @@ def hastes(q,r,fck=25.):
                Ufy=sig/fy,Uel=vm*1.1/fy,Vlim_normal_kN=vlim/1e3)
         Ab=pi*d*d/4;ft=.75*Ab*par.fu/1.35;fv=.45*Ab*par.fu/1.35
         # Triagem por contato no furo, comprimentos livres aos bordos em X e Y.
-        lf=(65 if q.tipo=='D44' else 50)-par.rad
+        lf=q.geo.borda-par.rad
         contato=min(1.2*lf,2.4*d)*q.t*400/1.35
         h.update(Ab_mm2=Ab,FtRd_kN=ft/1e3,FvRd_kN=fv/1e3,interacao=(z/ft)**2+(V/fv)**2,
                 FcRd_kN=contato/1e3,Ufuro=V/contato,folga_radial_placa=par.rad-d/2)
@@ -70,6 +70,8 @@ def avaliar(q,r,escala=1.,fck=25.):
       n_acima=sum(a['acima_ref'] for a in c),
       n_pts=len(q.areas),n_est=len(x),DG10=r8,errF=float(r['errF']),errM=float(r['errM']),
       residuo=float(r['res']),iteracoes=int(r['it']),automatico=False)
+    if q.perfil is not None:
+        info["perfil"]=q.perfil
     if hasattr(q, "caminho"):
         info.update(caminho=q.caminho,z_corte_mm=q.z_corte_mm,controle_corte=q.controle29)
     # Reavaliar a lei e verificar o caminho das ações em TODOS os resultados.

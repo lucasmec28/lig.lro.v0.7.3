@@ -8,22 +8,23 @@ from dataclasses import asdict
 from math import hypot, isclose, isfinite, sqrt
 
 if __package__:
+    from .geometria import geometria
     from .metal_base import CHAPA, PERFIL, resistencias
 else:  # Execução direta de execucao.py no processo do MEF.
+    from geometria import geometria
     from metal_base import CHAPA, PERFIL, resistencias
 
 
 _ACOS = {"Perfil": PERFIL, "Chapa": CHAPA}
 # Área unitária íntegra, sem furos. Verificar Ct fora desse domínio.
 _RD = {nome: resistencias(aco, 1., 1., 1., 1.) for nome, aco in _ACOS.items()}
-_W = {"ExtS": 13., "ExtN": 13., "Alma": 7.6}
 _ALMA = {"AlmaD", "AlmaE"}
 _MESAS = {"ExtS", "ExtN", "IntSE", "IntSD", "IntNE", "IntND"}
 
 
 def _checar(ok):
     if not ok:
-        raise ValueError("Conferir geometria, materiais e estações do metal-base do W 250.")
+        raise ValueError("Conferir geometria, materiais e estações do metal-base do perfil.")
 
 
 def _indice(parte, secao, controle, sigma, tau, **posicao):
@@ -39,14 +40,16 @@ def _indice(parte, secao, controle, sigma, tau, **posicao):
                 Un=un, Uv=uv, Uvm=vm, U=max(un, uv, vm), **posicao)
 
 
-def _faixas(m):
-    for parte, chave, nomes in (("Perfil", "locais_W", set(_W)),
+def _faixas(m, g):
+    for parte, chave, nomes in (("Perfil", "locais_W", {"ExtS", "ExtN", "Alma"}),
                                 ("Chapa", "faixas_chapa", _MESAS | _ALMA)):
         grupo = m[chave]
         _checar(len(grupo) == len(nomes) and {s["secao"] for s in grupo} == nomes)
         for s in grupo:
             if parte == "Perfil":
-                _checar(s["espessura_mm"] == _W[s["secao"]])
+                esp, larg = (g.tw, 2*g.ya) if s["secao"] == "Alma" else (g.tf, g.bf)
+                _checar(isclose(s["espessura_mm"], esp, abs_tol=1.e-8)
+                        and isclose(s["largura_mm"], larg, abs_tol=1.e-8))
             # O MEF já linearizou σ pela espessura e integrou as duas
             # tangenciais. Não se conhece τ no mesmo ponto de σ máximo.
             sigma = s["sigma_extrema_critica_MPa"]
@@ -57,7 +60,7 @@ def _faixas(m):
             yield linha
 
 
-def _filetes(obj, nomes):
+def _filetes(obj, nomes, g):
     """Usa planos através da espessura das peças, nunca a perna como espessura."""
     t = obj["resumo"]["t"]
     pontos = {nome: [] for nome in nomes}
@@ -72,13 +75,13 @@ def _filetes(obj, nomes):
         _checar(len(estacoes) >= 2)
         alma = nome in _ALMA
         regiao = "Alma" if alma else "Ext" + nome[3]
-        esp = _W[regiao]
+        esp = g.tw if alma else g.tf
         lado = nome if alma else nome[:3]
         if alma:
-            inicio, fixo = -109., (3.8 if nome == "AlmaD" else -3.8)
+            inicio, fixo = -g.ya, (g.xw if nome == "AlmaD" else -g.xw)
         else:
-            inicio = 14.8 if nome.endswith("D") else -74. + obj["resumo"]["recuo"]
-            fixo = (133. if lado == "Ext" else 120.) * (1 if regiao == "ExtN" else -1)
+            inicio = g.xi if nome.endswith("D") else -g.xf + obj["resumo"]["recuo"]
+            fixo = (g.ye if lado == "Ext" else g.yi) * (1 if regiao == "ExtN" else -1)
         da_chapa, do_perfil = [], []
         for p in estacoes:
             x, y = p["x"], p["y"]
@@ -100,12 +103,12 @@ def _filetes(obj, nomes):
     criticos = {}
     for (regiao, coord), faces in pares.items():
         alma = regiao == "Alma"
-        if not alma and abs(coord) < 14.8:
+        if not alma and abs(coord) < g.xi - 1.e-7:
             _checar(set(faces) == {"Ext"})
             continue
         _checar(set(faces) == (_ALMA if alma else {"Ext", "Int"}))
         qx, qy, qz = (sum(v) for v in zip(*faces.values()))
-        esp = _W[regiao]
+        esp = g.tw if alma else g.tf
         linha = _indice("Perfil", regiao, "Duas faces", 1000*qz/esp, 1000*hypot(qx, qy)/esp,
                         eixo="y" if alma else "x", coordenada_mm=coord)
         if regiao not in criticos or linha["U"] > criticos[regiao]["U"]:
@@ -133,8 +136,9 @@ def calcular(obj):
     nomes = _MESAS | _ALMA if modo == "filetes" else (_ALMA if modo == "mista" else set())
     _checar({x["cordao"] for x in obj["cordoes"]} == nomes and len(obj["estacoes"]) == r["n_est"])
     _checar(bool(obj.get("penetracao")) == (modo != "filetes"))
-    faixas = list(_faixas(m))
-    interfaces = list(_filetes(obj, sorted(nomes)))
+    g = geometria(r.get("perfil"), r["tipo"])
+    faixas = list(_faixas(m, g))
+    interfaces = list(_filetes(obj, sorted(nomes), g))
     if modo != "filetes":
         partes = {"Mesa S", "Mesa N"} | ({"Alma"} if modo == "total" else set())
         _checar({v["nome"] for v in obj["penetracao"]["partes"]} == partes)

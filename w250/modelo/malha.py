@@ -18,7 +18,6 @@ configs={
   13:('M',.75,0.,10,2,True),
 }
 def label(i):return configs[i][0]
-def fim(i):return 74.-configs[i][2]
 def grade(i,d,seg,mirror,alma=6.):
     _,h,rec,nar,k,_=configs[i];p=74-rec
     # Em 6 e 8 mm há um intervalo adicional até completar o raio de 10 mm.
@@ -31,21 +30,75 @@ def grade(i,d,seg,mirror,alma=6.):
     if i in [14,15,16]:ys=mirror(list(ys[ys>=0])+[107.5,108.25,108.625])
     if i in [17,18]:ys=mirror(list(ys[ys>=0])+[107.5,108.25,108.625,108.8125])
     return xs,ys
-@lru_cache(None)
-def patch(d,nar,alma=6.,k=2):
+def grade_perfil(g, i, leg, alma, pad, seg, mirror):
+    """Mantém a densidade junto às pontas e as divisões nas faces dos filetes."""
+    _,h,rec,_,k,_=configs[i]
+    p=round(g.xf-rec,8)
+    trans=p-min(14.,(p-g.xi)*.7)
+    if trans>=p-3 or trans<=g.xi:
+        raise ValueError("A mesa não permite a discretização da extremidade do cordão.")
+    px,py=g.ax-pad,g.ay-pad
+    d=perna_grade(leg,g.s)
+    # Em cada transição, os dois lados da malha têm as mesmas subdivisões.
+    xs=([0.]+seg(g.xw,g.xw+alma,2*k)+[g.xw+(alma+g.s)/2,g.xw+g.s]
+        +seg(g.xi,trans,8)+[p-3.,p-1.5,p-h,p,g.xf,g.xf+h,(g.xf+px)/2]
+        +seg(px,g.ax+pad,4)+[(g.ax+pad+g.B/2)/2,g.B/2])
+    delta=min(.75,g.tf/4)
+    ys=(seg(0.,g.ya-7.,7)+[g.ya-3.,g.ya,g.ya+1.]
+        +(seg(g.ya+1.,g.yi-d,2) if d<g.s else [])
+        +seg(g.yi-d,g.yi,2*k)+[g.yi+delta,g.ye-g.tf/2,g.ye-delta]
+        +seg(g.ye,g.ye+leg,2*k)+[(g.ye+leg+py)/2]
+        +seg(py,g.ay+pad,4)+[(g.ay+pad+g.L/2)/2,g.L/2])
+    return mirror(np.round(xs,8)),mirror(np.round(ys,8))
+
+
+def perna_grade(leg,s):
+    # Para uma folga residual muito pequena, acomodar a diferença só depois do arco.
+    return s if leg>=s-.25 else leg
+
+
+def _lado(perna,k,s,r):
+    # A face interna inclui a tangência real. A externa conforma-se ao filete.
+    ext=list(np.linspace(0.,perna,k+1))+([s] if perna<s else [])
+    interno=ext.copy()
+    if r<s:
+        j=min(range(1,len(ext)-1),key=lambda n:abs(r-ext[n]))
+        interno[j]=r
+    return ext,interno
+
+
+def tangencias(xy,g,leg,alma,k):
+    """Ajusta as fileiras retas no prolongamento dos dois lados internos do arco."""
+    if not 0<g.r<g.s:
+        return
+    x,y=np.abs(xy).T
+    for i,perna,origem,sinal,faixa in (
+            (0,alma,g.xw,1,y>=g.yi),(1,min(leg,g.s),g.yi,-1,x<=g.xw)):
+        ext,interno=_lado(perna,k,g.s,g.r)
+        def bissetar(l):
+            return sorted(l+[(a+b)/2 for a,b in zip(l,l[1:])])
+        v=xy[:,i]
+        dist=(abs(v)-origem)*sinal
+        for a,b in zip(bissetar(ext),bissetar(interno)):
+            mask=faixa & (abs(dist-a)<1.e-7)
+            v[mask]=np.sign(v[mask])*round(origem+sinal*b,8)
+
+
+@lru_cache(128)
+def patch(d,nar,alma=6.,k=2,s=10.,r=10.):
     # Topologia conforme na placa e no W, sem vínculo de nós pendentes.
     # Todos os lados externos das células triangulares auxiliares são bissectados.
     # Há três quadriláteros bilineares por triângulo. O arco é inscrito, sem degraus.
-    bx=list(np.linspace(0,alma,k+1))+[10.]
-    by=list(np.linspace(0,d,k+1))+([10.] if d<10 else [])
+    bx,bi=_lado(alma,k,s,r)
+    by,bj=_lado(d,k,s,r)
     pts=set()
-    for x in bx:
-        pts.update([(x,0.),(x,10.)])
-    for y in by:
-        pts.update([(0.,y),(10.,y)])
-    arc=10*(1-np.stack([np.sin(np.linspace(0,np.pi/2,nar+1)),np.cos(np.linspace(0,np.pi/2,nar+1))],axis=1))
+    for x,a in zip(bx,bi):
+        pts.update([(a,0.),(x,s)])
+    for y,a in zip(by,bj):
+        pts.update([(0.,a),(s,y)])
+    arc=r*(1-np.stack([np.sin(np.linspace(0,np.pi/2,nar+1)),np.cos(np.linspace(0,np.pi/2,nar+1))],axis=1))
     pts.update(map(tuple,arc.round(8)))
-    pts.update([(1.6,1.6),(5.,5.),(7.,7.),(7.2,3.),(3.,7.2)])
+    pts.update([(r*.16,r*.16),(s*.5,s*.5),(s*.7,s*.7),(s/10*7.2,s*.3),(s*.3,s/10*7.2)])
     pts=np.array(sorted(pts))
     tri=Delaunay(pts).simplices
     edges=set(tuple(sorted((a,b))) for t in tri for a,b in zip(t,np.roll(t,1)))
@@ -54,7 +107,7 @@ def patch(d,nar,alma=6.,k=2):
         # Triangular cada um dos dois domínios em separado para impor todas as cordas.
         # As cordas internas são fronteira do domínio convexo do vazio junto ao raio.
         fronteira=np.zeros(len(pts),bool);fronteira[aid]=True
-        fora=np.linalg.norm(pts-10.,axis=1)<10.
+        fora=(np.linalg.norm(pts-r,axis=1)<r) | (pts>r).any(axis=1)
         ext=np.where(fora|fronteira)[0];inn=np.where(~fora|fronteira)[0]
         a=inn[Delaunay(pts[inn]).simplices]
         b=ext[Delaunay(pts[ext]).simplices]
@@ -66,17 +119,21 @@ def patch(d,nar,alma=6.,k=2):
         O=T.mean(0)
         # Usar o contorno poligonal, inclusive nos triângulos rasos junto ao arco.
         theta=(np.arange(nar)+0.5)*(np.pi/2/nar)
-        inside=np.max((10.-O)@np.array([np.sin(theta),np.cos(theta)]))>10.*np.cos(np.pi/4/nar)
+        inside=np.all(O<r) and np.max((r-O)@np.array([np.sin(theta),np.cos(theta)]))>r*np.cos(np.pi/4/nar)
         for j in range(3):
             Q=np.array([T[j],(T[j]+T[(j+1)%3])/2,O,(T[j]+T[j-1])/2])
             quads.append((Q,inside))
     return quads
-def concordancias(point,c,leg,level,alma=6.):
+def concordancias(point,c,leg,level,alma=6.,g=None):
+    if g is None:
+        from geometria import geometria
+        g=geometria()
+    if g.r==0.:return []
     result=[]
     for sx in (-1,1):
         for sy in (-1,1):
-            for Q,inside in patch(min(leg,10.),configs[level][3],alma,configs[level][4]):
-                nodes=[point(sx*(3.8+a),sy*(120.-b)) for a,b in Q]
+            for Q,inside in patch(perna_grade(leg,g.s),configs[level][3],alma,configs[level][4],g.s,g.r):
+                nodes=[point(sx*(g.xw+a),sy*(g.yi-b)) for a,b in Q]
                 if inside:result.append(len(c))
                 c.append(nodes if sx*sy<0 else nodes[::-1])
     return result

@@ -32,7 +32,7 @@ def reserva_mib(p):
     meia = (not my and not vx) or (not mx and not vy)
     # A medição de pico foi feita na geometria H de quatro hastes D38.
     # Outras malhas preservam a reserva maior para a fatoração completa.
-    padrao = (p.get("i")==8 and p.get("tipo")=="D38" and p.get("d")==10
+    padrao = (p.get("perfil") is None and p.get("i")==8 and p.get("tipo")=="D38" and p.get("d")==10
               and p.get("alma",6)==6 and p.get("solda","filetes")=="filetes")
     if meia:
         return 1120 if padrao else 1550

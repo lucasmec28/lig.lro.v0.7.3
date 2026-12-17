@@ -6,6 +6,7 @@ explícito equilibra a ação no seu plano e usa as mesmas forças na ancoragem.
 """
 from math import sqrt, hypot, pi, isfinite
 from .caminho29 import repartir
+from .geometria import geometria
 from . import arruela29, metal29
 
 
@@ -23,7 +24,8 @@ def _haste(h, x, y, r, braco, arruela, soldada, tmax, fck):
     u_tv = hypot(t/ft, v/fv)
     # Na solução solta, contato na placa, após acomodação. Para V oblíquo
     # usa-se a menor borda livre ortogonal como limite inferior geométrico.
-    lc = (65 if r["tipo"] == "D44" else 50)-r["furo"]/2
+    g = geometria(r.get("perfil"), r["tipo"])
+    lc = min(g.B/2-g.ax, g.L/2-g.ay)-r["furo"]/2
     fc = (arruela["Vrd_N"]/1000 if soldada else min(1.2*lc,2.4*db)*r["t"]*400/1350)
     d = dict(h, Vx_kN=x, Vy_kN=y, V_kN=v, braco_mm=braco, sig_MPa=sig,
              vm_sup_MPa=vm, Ufy=sig/fy, Uel=1.1*vm/fy,
@@ -73,8 +75,8 @@ def aplicar(obj, fck=25., soldada=False, perna=6.):
     if {h["haste"] for h in hs} != {1,2,3,4} or any(not isfinite(h["T_kN"]) or h["T_kN"] < -1.e-6 for h in hs):
         raise ValueError("Identificação ou tração inválida nas hastes.")
     xy = [(h["x_mm"], h["y_mm"]) for h in hs]
-    centro = (140,210) if r["tipo"] == "D44" else (120,185)
-    if any((abs(x),abs(y)) != centro for x,y in xy):
+    g = geometria(r.get("perfil"), r["tipo"])
+    if set(xy) != set(g.hastes) or len(xy) != len(g.hastes):
         raise ValueError("Verifique as coordenadas das hastes do detalhe.")
     vx,vy = (0. if abs(r[k]) < 1.e-10 else r[k] for k in ("Vx","Vy"))
     v = hypot(vx,vy)

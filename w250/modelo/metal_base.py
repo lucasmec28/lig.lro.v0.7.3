@@ -1,4 +1,4 @@
-"""Metal-base junto à ligação W 250 × 44,8 – placa, séries R11.
+"""Metal-base junto à ligação entre perfil I/H e placa.
 
 Usa a malha e a solução convergida. Unidades internas N, mm e MPa.
 As comparações seccionais NÃO constituem aprovação da ligação.
@@ -127,8 +127,9 @@ def _perfil(q, fk, aco):
     _exigir(df < .1 and dm < 20., f"Corte do W sem equilíbrio: {df:.5g} N, {dm:.5g} N mm.")
     y = p[:, :, 1].mean(1)
     secoes = []
-    for nome, mask in [('W', np.ones(len(i), bool)), ('ExtS', y < -120.),
-                       ('Alma', abs(y) < 120.), ('ExtN', y > 120.)]:
+    yi = q.geo.yi
+    for nome, mask in [('W', np.ones(len(i), bool)), ('ExtS', y < -yi),
+                       ('Alma', abs(y) < yi), ('ExtN', y > yi)]:
         secoes.append(_secao(nome, 'W' if nome == 'W' else 'parte_W', aco, _EZ,
                               p[mask], p[mask], f[mask]))
     _exigir(abs(secoes[0]['area_mm2']-sum(s['area_mm2'] for s in secoes[1:])) < _TOL,
@@ -173,8 +174,9 @@ def _externos(q, out, fk, aco):
     X = q.xy[q.c]
     ext = _acoes_chapa(q, out)
     run = []
-    for j, p, id_corte in [(0, 74., 'E'), (0, 74., 'D'),
-                           (1, 133.+q.leg, 'S'), (1, 133.+q.leg, 'N')]:
+    xf, pe = q.geo.xf, q.geo.ye + q.leg
+    for j, p, id_corte in [(0, xf, 'E'), (0, xf, 'D'),
+                           (1, pe, 'S'), (1, pe, 'N')]:
         lado = -1. if id_corte in ('E', 'S') else 1.
         h = lado*X[:, :, j] - p
         adj = np.flatnonzero((abs(h.min(1)) < _TOL) & (h.max(1) > _TOL))
@@ -271,9 +273,11 @@ def _locais_perfil(q, U, aco):
     h = q.hexes[q.n*q.nc:q.efile]
     z = q.xyz[h[:, :4], 2]-q.t/2
     x, y = q.xyz[h[:, :4], :2].mean(axis=1).T
-    partes = [('ExtS', y < -120., 0, -126.5, 13., 148., q.leg, ['externa','interna']),
-              ('Alma', (abs(y) < 109.) & (abs(x) < 3.8), 1, 0., 7.6, 218., q.alma, ['E','D']),
-              ('ExtN', y > 120., 0, 126.5, 13., 148., q.leg, ['interna','externa'])]
+    g = q.geo
+    centro_mesa = (g.ye + g.yi)/2
+    partes = [('ExtS', y < -g.yi, 0, -centro_mesa, g.tf, g.bf, q.leg, ['externa','interna']),
+              ('Alma', (abs(y) < g.ya) & (abs(x) < g.xw), 1, 0., g.tw, 2*g.ya, q.alma, ['E','D']),
+              ('ExtN', y > g.yi, 0, centro_mesa, g.tf, g.bf, q.leg, ['interna','externa'])]
     out = []
     for nome, mask, dir_, centro, esp, largura, perna, faces in partes:
         ids = q.n*q.nc + np.flatnonzero(mask & (abs(z-perna).max(1) < _TOL))
@@ -347,14 +351,15 @@ def avaliar_metal_base(q, out, fk=None, *, perfil=PERFIL, chapa=CHAPA):
     CH = _externos(q, out, fk, chapa)
     FA = [_faixa(q, U, chapa, nome, d, ids)
           for (nome, d), ids in zip(q.trechos, q.gargantas)]
+    g = q.geo
     if q.solda != "filetes":
         for sig, ponta in ((-1, "S"), (1, "N")):
-            FA.append(_faixa_plana(q, U, chapa, "Ext"+ponta, 0, 1, sig, 133.*sig, -74., 74.))
-            for lado, lo, hi in (("E", -74., -14.8), ("D", 14.8, 74.)):
-                FA.append(_faixa_plana(q, U, chapa, "Int"+ponta+lado, 0, 1, -sig, 120.*sig, lo, hi))
+            FA.append(_faixa_plana(q, U, chapa, "Ext"+ponta, 0, 1, sig, g.ye*sig, -g.xf, g.xf))
+            for lado, lo, hi in (("E", -g.xf, -g.xi), ("D", g.xi, g.xf)):
+                FA.append(_faixa_plana(q, U, chapa, "Int"+ponta+lado, 0, 1, -sig, g.yi*sig, lo, hi))
     if q.solda == "total":
         for sig, lado in ((-1, "E"), (1, "D")):
-            FA.append(_faixa_plana(q, U, chapa, "Alma"+lado, 1, 0, sig, 3.8*sig, -109., 109.))
+            FA.append(_faixa_plana(q, U, chapa, "Alma"+lado, 1, 0, sig, g.xw*sig, -g.ya, g.ya))
     alertas = [
         "Ações e resistências seccionais isoladas. Nenhuma aprovação automática.",
         "Ct = 1 para o W com mesas e alma conectadas. Nas demais seções é referência.",

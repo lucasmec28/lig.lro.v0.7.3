@@ -30,6 +30,6 @@ Foram confrontados o escopo das famílias em [guided_selection.py](../w_gusset_o
 | Viga sobre viga com chapa e apoios com variantes | Transferência fora do plano e casos parciais, itens 23 e 25 |
 | Emenda W com talas soldadas | Modelo registrado como candidato no relatório da rotina |
 
-O cartão biaxial abre diretamente o modelo 3D da R31. A moldura verde se restringe ao escopo local acima. A análise de corte com arruelas soltas é triagem. A penetração total permanece experimental e o apoio rígido isolado é referência parcial. O método anterior por componentes R03 fica fora desta classificação. A conferência numérica usa campos do próprio MEF e não certifica execução, engaste global ou fundação.
+O cartão [Base I/H · flexão biaxial 3D](BASE_IH_3D.md) abre o modelo de seção variável. A moldura verde se restringe ao W 250 × 44,8 no escopo local acima. As outras seções são identificadas como estudo no formulário, na conclusão e em ambas as memórias. A análise de corte com arruelas soltas é triagem. A penetração total permanece experimental e o apoio rígido isolado é referência parcial. O método anterior por componentes R03 fica fora desta classificação. A conferência numérica usa campos do próprio MEF e não certifica execução, engaste global ou fundação.
 
 A lista positiva está em [catalogue_ui.py](../w_gusset_overlay/lro/catalogue_ui.py). Novas famílias recebem laranja por padrão. Ao mudar a classificação, registrar o fundamento e atualizar a lista, os testes e a assinatura do módulo em `app.py`.

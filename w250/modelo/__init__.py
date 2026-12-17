@@ -1,1 +1,1 @@
-"""Placa de base W 250 × 44,8 • R11."""
+"""Base I/H com quatro hastes externas e seção paramétrica."""

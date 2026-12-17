@@ -1,6 +1,7 @@
-"""Conteúdo comum à tela e às memórias do estudo local W250."""
+"""Conteúdo comum à tela e às memórias do estudo local da base I/H."""
 from .soldas import incorporar
 from .ancoragem import conferir_fuste
+from .geometria import geometria
 
 
 def versao(obj):
@@ -28,13 +29,24 @@ def detalhe_soldas(r):
 
 def geometria_soldas(r):
     modo = r.get("solda", "filetes")
-    texto = detalhe_soldas(r) + " Raio nominal de 10 mm. Afastamento de 1 mm da tangência."
+    g = geometria(r.get("perfil"), r["tipo"])
+    texto = detalhe_soldas(r)
+    if g.r:
+        texto += (f" Raio nominal de {_med(g.r, '.10g')} mm. "
+                  f"Afastamento de {_med(g.s+1-g.r, '.10g')} mm da tangência.")
+    else:
+        texto += (f" Sem raio de concordância. Afastamento de {_med(g.s+1)} mm "
+                  "do encontro entre alma e mesa. Verificar à parte as soldas de composição do perfil.")
     if modo == "filetes":
         texto += f" Recuo de {_med(r['recuo'])} mm nas pontas das mesas."
+        if r.get("perfil"):
+            texto += (f" Comprimentos de cada filete em mm. Mesa externa {_med(g.bf-2*r['recuo'], '.10g')}, "
+                      f"mesa interna {_med(g.xf-r['recuo']-g.xi, '.10g')} e alma {_med(2*g.ya, '.10g')}.")
     else:
-        texto += " Cada mesa tem 148 × 13 mm. A alma participa em 218 mm, sem crédito nos raios."
+        texto += (f" Cada mesa tem {_med(g.bf, '.10g')} × {_med(g.tf, '.10g')} mm. "
+                  f"A alma participa em {_med(2*g.ya, '.10g')} mm, sem crédito nos raios.")
         if modo == "total":
-            texto += " Espessura da alma de 7,6 mm."
+            texto += f" Espessura da alma de {_med(g.tw, '.10g')} mm."
     if modo != "total":
         texto += f" Filetes sem retornos, com rigidez por área de {_med(r['escala'])} × G/a."
     return texto
@@ -295,9 +307,10 @@ def bloco_soldas(obj):
 def premissas(obj,anc):
     conferir_fuste(obj, anc)
     r=obj['resumo'];p=anc['painel']
+    g = geometria(r.get("perfil"), r["tipo"])
     tipo = "Apoio deformável unilateral" if r.get("k_N_mm3") is not None else "Apoio rígido unilateral"
     textos = [
-      'Análise estática local do W 250 × 44,8 A572 Gr. 50, sem enrijecedores, placa A36. Ações de cálculo referidas ao plano médio da placa. X paralelo às mesas, N positivo em compressão. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).',
+      f'Análise estática local do perfil {g.nome} A572 Gr. 50, sem enrijecedores, placa A36. Ações de cálculo referidas ao plano médio da placa. X paralelo às mesas, N positivo em compressão. Vetores físicos (Vx, Vy, −N) e (−Mx, −My, 0).',
       'Hipótese alternativa de cálculo conforme 6.1.1.3 e 6.7.1.1 da NBR 8800:2024, com Errata 1 de 2025. A base biaxial com chumbadores ASTM F1554 Gr. 55 está fora da solução padronizada da Tabela 18.',
       transferencia_soldas(r),
       geometria_soldas(r),
@@ -318,6 +331,12 @@ def premissas(obj,anc):
         textos[-1] = ("A análise termina na ancoragem local. Ficam fora a estabilidade do fuste, fundação, "
                       "solo, rigidez global do engaste, montagem, fadiga, sismo e incêndio. A arruela inferior "
                       "de nivelamento não recebe resistência no modelo. Sem aprovação automática.")
+    if r.get("perfil"):
+        textos[0] += (" Seção I/H com dois eixos de simetria. "
+                      f"Altura {_med(g.d, '.10g')} mm, largura das mesas {_med(g.bf, '.10g')} mm, "
+                      f"espessuras da alma e mesas de {_med(g.tw, '.10g')} e {_med(g.tf, '.10g')} mm.")
+        textos[0] += (f" Trecho de pilar modelado de {_med(g.H, '.10g')} mm. "
+                      "Entrada fora da campanha original. Conferir a malha e o detalhamento para esta seção.")
     textos.append(resumo_apoio(obj))
     textos.extend(criterios_soldas(r))
     return textos
@@ -340,9 +359,9 @@ def memoria(obj,anc,alternativa=None):
         obj = incorporar(obj)
     r=obj['resumo'];p=anc['painel'];a=anc['apoio']
     f=lambda x:format(x,'.3f').replace('.',',')
-    X,Y=(410,550) if r['tipo']=='D44' else (340,470)
-    itens=[f'# W 250 × 44,8 • Estudo local {versao(obj)}','**Sem liberação automática para projeto.**',
-        f"Chapa {X} × {Y} × {_med(r['t'])} mm. Chumbadores Ø{_med(r['diametro'])} mm. Malha {r['malha']}.",
+    g = geometria(r.get("perfil"), r["tipo"])
+    itens=[f'# {g.nome} • Estudo local {versao(obj)}','**Sem liberação automática para projeto.**',
+        f"Chapa {_med(g.B)} × {_med(g.L)} × {_med(r['t'])} mm. Chumbadores Ø{_med(r['diametro'])} mm. Malha {r['malha']}.",
         ' | '.join(k+' = '+f(r[k])+(' kN·m' if k.startswith('M') else ' kN') for k in ['N','Mx','My','Vx','Vy']),
         '## Premissas e limites','\n'.join('- '+s for s in premissas(obj,anc))]
     if "r31" in obj:

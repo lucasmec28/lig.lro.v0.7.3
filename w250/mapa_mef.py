@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 from matplotlib import get_data_path
 
 from .modelo.campos import assinatura, entrada
+from .modelo.geometria import geometria
 from .modelo.premissas import indice_solda
 
 ARQUIVO = Path(__file__).with_name("campos.zip")
@@ -40,7 +41,8 @@ def _campos_validos(obj, campo):
     if (not all(np.isfinite(x).all() for x in (xy, vm, uz))
             or vm.min() < 0 or uz.min() < 0):
         return False
-    dims = [205., 275.] if r["tipo"] == "D44" else [170., 235.]
+    geo = geometria(r.get("perfil"), r["tipo"])
+    dims = [geo.B/2, geo.L/2]
     if not (np.allclose(xy.max(0), dims) and np.allclose(-xy.min(0), dims)):
         return False
     # Não basta comparar o máximo global. A coordenada do ponto informado
@@ -117,6 +119,8 @@ def figura(obj, anc=None):
     vm = np.array(campo["vm"])
     r = obj["resumo"]
     vm_local = obj["placa"]["VM"]
+    geo = geometria(r.get("perfil"), r["tipo"])
+    modo = r.get("solda", "filetes")
     sx, sy = xy.max(0)
     largura, altura = 1664, 880
     esc = 2
@@ -145,7 +149,7 @@ def figura(obj, anc=None):
         a = 20 + k * largura / 2
         txt(a, 39, titulo, 35, NAVY, True)
         txt(a, 86, subtitulo, 27, MUTED)
-        fator = 580. / (2 * sy)
+        fator = min(290. / sy, 225. / sx)
         cx, cy = a + 240, 431
         pontos = (xy * [fator, -fator] + [cx, cy]) * esc
         quadrilateros = np.rint(pontos).astype(int)[elementos]
@@ -157,18 +161,26 @@ def figura(obj, anc=None):
             malha = tuple(int(.84 * v + .16 * base) for v, base in zip(cor, (18, 45, 60)))
             draw.polygon([tuple(p) for p in quad], fill=cor, outline=malha, width=1)
 
-        # Projeção das raízes reais dos filetes, sem cobrir o campo com tinta opaca.
-        for nome in {x["cordao"] for x in obj["estacoes"]}:
-            trechos = [p for p in obj["estacoes"] if p["cordao"] == nome]
-            lados = [(cx + p["x"] * fator, cy - p["y"] * fator)
-                     for p in (trechos[0], trechos[-1])]
+        # Projeção das raízes dos filetes e contorno das regiões de penetração.
+        def traco(pontos):
+            lados = [(cx+x*fator, cy-y*fator) for x,y in pontos]
             linha(lados, "white", 4.0)
             linha(lados, NAVY, 2.2)
+        for nome in sorted({x["cordao"] for x in obj["estacoes"]}):
+            trechos = [p for p in obj["estacoes"] if p["cordao"] == nome]
+            traco([(p["x"], p["y"]) for p in (trechos[0], trechos[-1])])
+        if modo in ("mista","total"):
+            for y in (-geo.ye, geo.yi):
+                traco([(-geo.xf,y),(geo.xf,y),(geo.xf,y+geo.tf),(-geo.xf,y+geo.tf),(-geo.xf,y)])
+        if modo=="total":
+            traco([(-geo.xw,-geo.ya),(geo.xw,-geo.ya),(geo.xw,geo.ya),
+                   (-geo.xw,geo.ya),(-geo.xw,-geo.ya)])
         for h in obj["hastes"]:
             txt(cx + fator * h["x_mm"], cy - fator * h["y_mm"],
                 str(h["haste"]), 27, NAVY, True, "mm")
         d = sx * fator
-        linha([(cx-d, 141), (cx+d, 141), (cx+d, 721), (cx-d, 721), (cx-d, 141)], NAVY, 2.1)
+        ysup, yinf = cy-sy*fator, cy+sy*fator
+        linha([(cx-d, ysup), (cx+d, ysup), (cx+d, yinf), (cx-d, yinf), (cx-d, ysup)], NAVY, 2.1)
         x, y = pico
         x0, y0 = cx + fator * x, cy - fator * y
         for raio, cor, esp in [(13, "white", 5), (11, NAVY, 2)]:
@@ -199,7 +211,7 @@ def figura(obj, anc=None):
     linha([(22, 801), (1642, 801)], LIGHT, 2)
     rodape = (f"Malha {r['malha']}   •   {len(elementos):,} células em planta   •   "
               f"{campo['camadas']} camadas   •   +X à direita e +Y para cima   •   "
-              "Raízes das soldas em azul").replace(",", ".")
+              "Soldas em azul").replace(",", ".")
     txt(832, 841, rodape, 24, MUTED, False, "mm")
     buf = BytesIO()
     canvas.resize((largura, altura), Image.Resampling.LANCZOS).save(buf, format="PNG")

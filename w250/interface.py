@@ -5,6 +5,8 @@ from lro.base_medidas import a11, linhas, notas
 from lro.base_w250_mc import word
 from . import recursos31, desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
 from .modelo import arruela29
+from .modelo.geometria import geometria
+from . import secoes
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
 from .modelo.detalhe29 import aplicar
@@ -79,6 +81,7 @@ def mef(p, forcar=False):
 
 def _editar_caso(r):
     """Importa o detalhe mecânico. Preserva as escolhas de projeto e de fuste."""
+    secoes.referencia()
     estado = st.session_state
     estado["w250_origem"] = "Nova combinação"
     estado["ultimo_w250_presets"] = "Livre"
@@ -262,7 +265,7 @@ def _previa(r,p,detalhe,acoes):
 
 
 def render():
-    st.caption("**W 250 × 44,8**  ·  Perfil A572 Gr. 50  ·  Chapa A36  ·  E70  ·  4 chumbadores F1554 Gr. 55  ·  R31")
+    st.caption("Perfil I/H em ASTM A572 Gr. 50  ·  Chapa A36  ·  E70  ·  4 chumbadores F1554 Gr. 55  ·  R31")
     st.caption("Verificação local para ações estáticas, sem torção ou atrito. Transferência integral pelas soldas. "
                "Sem aprovação automática. Confira o resultado de cada combinação e as condições de montagem.")
     p,projeto=painel.concreto()
@@ -282,6 +285,7 @@ def render():
         st.info("Consulta parcial com apoio rígido. Desmarque a opção no painel lateral para verificar as quatro rigidezes.")
     resolver_agora=False
     if op == "Campanha calculada":
+        st.markdown("**Campanha de referência · W 250 × 44,8**")
         st.caption("A indicação de 4 rigidezes vale para fck de 25 MPa e altura de 900 mm. "
                    "Em outra altura ou resistência, recalcule o apoio. Alterar a planta do fuste atualiza a ancoragem.")
         lista=painel.casos_disponiveis(ids)
@@ -298,12 +302,14 @@ def render():
         ri=obj["resumo"]
         png,avisos=_previa(ri,p,detalhe29,[ri[k] for k in ("N","Mx","My","Vx","Vy")])
     else:
+        perfil = secoes.selecionar()
+        secao = geometria(perfil)
         nome,acoes=painel.acoes_livres()
         rotulos = {"filetes":"Filetes nas mesas e na alma",
                    "mista":"Penetração total nas mesas e filetes na alma",
                    "total":"Penetração total nas mesas e na alma"}
         st.markdown("#### Placa, soldas e chumbadores")
-        st.caption("Partida do exemplo Mx15  ·  Chapa de 44,5 mm, filetes de 10 e 6 mm, hastes de 1½″ e "
+        st.caption("Exemplo Mx15 do W 250 × 44,8  ·  Chapa de 44,5 mm, filetes de 10 e 6 mm, hastes de 1½″ e "
                    "embutimento de 400 mm. Ajuste às ações e ao detalhe do seu projeto.")
         modo = st.sidebar.expander("Soldagem do perfil • opções de estudo").radio(
                         "Solda do perfil à placa", MODOS, format_func=rotulos.get,
@@ -322,12 +328,12 @@ def render():
             d = c[1].selectbox("Perna nas mesas (mm)", MESAS, index=painel.lembrar("w250_d",MESAS,3),key="w250_d")
             painel.guardar("w250_d")
         else:
-            c[1].metric("Mesas • PT", "13 mm")
+            c[1].metric("Mesas • PT", f"{painel.fmt(secao.tf)} mm")
         if modo != "total":
             alma = c[2].selectbox("Perna na alma (mm)", ALMAS, index=painel.lembrar("w250_alma",ALMAS), key="w250_alma")
             painel.guardar("w250_alma")
         else:
-            c[2].metric("Alma • PT", "7,6 mm")
+            c[2].metric("Alma • PT", f"{painel.fmt(secao.tw)} mm")
         c = st.columns(2)
         tipos = {"D38": "1½″", "D32": "1¼″", "D44": "1¾″ • placa ampliada"}
         tipo = c[0].selectbox("Chumbadores", list(tipos), format_func=tipos.get,key="w250_tipo",index=painel.lembrar("w250_tipo",list(tipos)))
@@ -358,9 +364,11 @@ def render():
             )
         painel.guardar("w250_tp","w250_solda","w250_tipo","w250_hef","w250_presets","w250_curta",chave)
         args = dict(acoes=acoes,t=t,d=d,tipo=tipo,i=i,hef=hef,escala=escala,curta=curta,alma=alma,solda=modo)
+        if perfil is not None:
+            args["perfil"]=perfil
         if any(acoes[3:]):
             args["caminho"]=caminho
-        ri,detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.)
+        ri,detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.,perfil=perfil)
         png,avisos=_previa(ri,p,detalhe29,acoes)
         painel.quadro(linhas(detalhe),notas(detalhe),detalhe)
         impedimento=painel.validar(args,p,detalhe)
@@ -369,7 +377,7 @@ def render():
         st.sidebar.download_button(
             "Salvar entradas do MEF",
             json.dumps(args if so_rigido else dict(args,apoio_elastico=dict(h=p["h"],fck=p["fck"])), indent=2),
-            "entrada_W250.json",
+            "entrada_W250.json" if perfil is None else secoes.prefixo(perfil)+"entrada.json",
             "application/json",
             on_click="ignore",
         )
@@ -408,9 +416,11 @@ def render():
     if op == "Campanha calculada":
         st.button("Editar uma cópia deste caso", key="w250_editar", on_click=_editar_caso,
                   args=(r,), help="Leva as ações e medidas para a opção Livre e substitui os valores anteriores dessa opção.")
-    dim = "410 × 550" if r["tipo"] == "D44" else "340 × 470"
+    secao = geometria(r.get("perfil"),r["tipo"])
+    dim = f"{painel.fmt(secao.B)} × {painel.fmt(secao.L)}"
+    prefixo = secoes.prefixo(r.get("perfil"))
     st.subheader(
-        f"{n}    /    chapa {dim} × {painel.fmt(r['t'])} mm    /    {detalhe_soldas(r)}"
+        f"{secao.nome}    /    {n}    /    chapa {dim} × {painel.fmt(r['t'])} mm    /    {detalhe_soldas(r)}"
     )
     st.write(
         "    ·    ".join(
@@ -775,7 +785,7 @@ def render():
         col.download_button(
             "Word • " + tipo.lower(),
             word(obj, anc, alternativa=alt, curta=curta, projeto=projeto, figuras=figs),
-            "W250_R31_" + n + "_" + tipo + ".docx",
+            prefixo + n + "_" + tipo + ".docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
         )
@@ -788,12 +798,12 @@ def render():
             + "\n\n## Recomendações\n\n"
             + "\n\n".join(recomendacoes)
         ).encode("utf8"),
-        "W250_R31_" + n + ".md",
+        prefixo + n + ".md",
         "text/markdown",
     )
     c2.download_button(
         "Resultados completos",
         json.dumps(exp, allow_nan=False, ensure_ascii=False, indent=1).encode("utf8"),
-        "W250_R31_" + n + ".json",
+        prefixo + n + ".json",
         "application/json",
     )

@@ -3,6 +3,7 @@ import math
 import streamlit as st
 from lro.base_medidas import ajudas, a11, avisos_estudo, conferencia_solda, linhas, notas, minimos_bloco
 from .modelo.ancoragem import cenarios
+from .modelo.geometria import geometria
 from .modelo.tracao import conferir_altura
 from .dados import ler, _indice, novos, novos_apoio
 from . import mapa_mef, mapa_solda
@@ -96,7 +97,7 @@ def acoes_livres():
     nome=exemplos.radio("Valores de partida",list(presets),horizontal=True,key="w250_presets",index=lembrar("w250_presets",list(presets),5),
         help="B combina as cinco ações. T1 e C1 iniciam em tração e compressão. Mx e My iniciam em flexão pura. Livre começa zerado.")
     st.markdown("#### Esforços de cálculo no plano médio da placa")
-    st.caption("N positivo comprime e negativo traciona. Mx atua no eixo forte X, paralelo às mesas. My atua no eixo fraco Y. "
+    st.caption("N positivo comprime e negativo traciona. Mx atua em torno de X, paralelo às mesas. My atua em torno de Y, paralelo à alma. "
                "Momentos físicos (−Mx, −My, 0).")
     if nome!="Livre":
         st.info(f"Exemplo {nome} em edição. Volte a Livre em Exemplos de esforços para recuperar a sua combinação.")
@@ -113,18 +114,21 @@ def acoes_livres():
     return nome,acoes
 
 
-def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.):
+def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.,perfil=None):
     # Parâmetros geométricos iguais aos de junta.detalhes e solidos.coordenadas.
     db,df,lado,ta,g={"D32":(31.75,50.,75.,9.5,60.),"D38":(38.1,50.,75.,12.5,60.),
                      "D44":(44.45,60.,100.,12.5,70.)}[tipo]
-    x,y=(140,210) if tipo=="D44" else (120,185)
+    geo=geometria(perfil,tipo)
+    x,y=geo.ax,geo.ay
     r=dict(tipo=tipo,t=t,d=d,alma=alma,solda=solda,recuo=recuo,
            diametro=db,furo=df,arruela=lado,ta=ta,graute=g,hef=hef)
+    if perfil is not None:
+        r["perfil"]=perfil
     v=a11(dict(resumo=r,hastes=[dict(x_mm=x,y_mm=y)]),dict(painel=p,graute_MPa=p['graute']))
     le=t+ta+g+(min(180,hef) if curta else hef)
-    st.markdown(f"**Placa {v['b']} × {v['l']} × {fmt(t)} mm**  ·  Hastes Ø{fmt(db)} mm a {2*x} × {2*y} mm  ·  "
+    st.markdown(f"**Placa {fmt(v['b'])} × {fmt(v['l'])} × {fmt(t)} mm**  ·  Hastes Ø{fmt(db)} mm a {fmt(2*x)} × {fmt(2*y)} mm  ·  "
         f"Furo Ø{fmt(df)} mm  ·  Arruela {fmt(lado)} × {fmt(lado)} × {fmt(ta)} mm")
-    st.caption(f"O modelo define a planta pela bitola. Graute de {fmt(g)} mm, comprimento elástico da haste de {fmt(le)} mm. "
+    st.caption(f"O modelo ajusta a planta e a posição das hastes à seção e à bitola. Graute de {fmt(g)} mm, comprimento elástico da haste de {fmt(le)} mm. "
                "O embutimento vai do topo do concreto ao apoio da porca enterrada. Exclui graute e placa.")
     h=ajudas(v)
     mesa=f"Mesas · filete de {fmt(d)} mm" if solda=="filetes" else "Mesas"
@@ -146,6 +150,11 @@ def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.):
 
 
 def validar(args,p,v):
+    if args.get("solda", "filetes") != "filetes":
+        esp = max(v["tw"], v["tf"]) if args["solda"] == "total" else v["tf"]
+        if args["t"] < esp:
+            return (f"Neste modelo a penetração total requer placa de pelo menos {fmt(esp)} mm "
+                    "para cobrir a espessura da parte ligada. Ajuste a placa ou a soldagem.")
     if not all(math.isfinite(x) for x in args['acoes']) or not any(args['acoes']):
         return "Informe pelo menos uma ação diferente de zero. Use valores finitos."
     try:

@@ -12,7 +12,7 @@ import sys
 from contextlib import redirect_stdout
 pasta=Path(__file__).resolve().parent
 acoes_ref={'B':[-100.,15/np.sqrt(2),15/np.sqrt(2),12.,-16.],'T1':[-160.,0.,0.,0.,0.],'C1':[600.,0.,0.,0.,0.]}
-def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,nome=None,log=False,alma=6,solda='filetes',apoio_elastico=None,caminho=None):
+def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,nome=None,log=False,alma=6,solda='filetes',apoio_elastico=None,caminho=None,perfil=None):
     if not __debug__:raise RuntimeError("Não use -O, mantenha as verificações ativas.")
     validar_detalhe(solda,d,alma,i,escala)
     if not isinstance(curta,bool) or ct not in (0,1) or (ct and solda!='filetes'):
@@ -24,7 +24,7 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
     if caminho is not None and (caminho not in ('solta','soldada') or ct):
         raise ValueError('O caminho de corte exige solta ou soldada e transferência integral pelas soldas.')
     c='B' if any(acoes[1:]) else ('C1' if acoes[0]>0 else 'T1')
-    q=montar(c,t,d,i,tipo,ct,acoes,hef,curta,alma=alma,solda=solda)
+    q=montar(c,t,d,i,tipo,ct,acoes,hef,curta,alma=alma,solda=solda,perfil=perfil)
     if caminho is not None:
         from caminho29 import aplicar
         aplicar(q,caminho)
@@ -35,9 +35,9 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
     padrao=f'{c}_{tipo}_{i}_{int(d) if 0<d<10 else 10}'
     f=pasta/'inicios'/(padrao+'.npz')
     seed=None
-    if f.exists() and not os.getenv('FRIO'):
+    if perfil is None and f.exists() and not os.getenv('FRIO'):
         seed=np.load(f)['active']
-    elif not os.getenv("FRIO") and (pasta.parent/"resultados.zip").is_file():
+    elif perfil is None and not os.getenv("FRIO") and (pasta.parent/"resultados.zip").is_file():
         from io import BytesIO
         from zipfile import ZipFile
         with ZipFile(pasta.parent/"resultados.zip") as pacote:
@@ -47,7 +47,7 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
                     seed=arquivo['active']
     if apoio_elastico is not None:
         if ct or not isinstance(apoio_elastico,dict) or set(apoio_elastico)!={'h','fck'}:raise ValueError("Conferir as entradas do apoio.")
-        plano=estimar(t,tipo,**apoio_elastico)
+        plano=estimar(t,tipo,perfil=perfil,**apoio_elastico)
         # Deduzir os segmentos circulares ausentes nos quatro furos poligonais.
         nv=q.ring.shape[1]
         q.area0[q.ring]-=q.par.rad**2*(np.pi/nv-.5*np.sin(2*np.pi/nv))
@@ -79,7 +79,7 @@ def _uma(q,escala,seed,log,k,nome):
     P=r['P'];area=q.area0
     z=P.sum()
     v['apoio']=dict(C_kN=z/1e3,centro_mm=(P@q.xy/z).tolist() if z>.01 else None,area_ativa_mm2=area[P>1e-4].sum(),
-        area_bruta_menos_furos_mm2=(410*550 if tipo=='D44' else 340*470)-4*np.pi*q.par.rad**2)
+        area_bruta_menos_furos_mm2=q.geo.B*q.geo.L-4*np.pi*q.par.rad**2)
     v['resumo'].update(resumo(m),curta=curta,VM=v['placa']['VM']['indice'])
     if k is not None:
         v['resumo']['k_N_mm3']=k
@@ -91,7 +91,7 @@ def serializar(v):
     return json.dumps(v,default=serial,ensure_ascii=False,indent=1,allow_nan=False)
 if __name__=='__main__':
     entrada=json.loads(sys.stdin.read())
-    if set(entrada)-{"acoes","t","d","tipo","hef","i","escala","curta","solda","alma","apoio_elastico","caminho"}:
+    if set(entrada)-{"acoes","t","d","tipo","hef","i","escala","curta","solda","alma","apoio_elastico","caminho","perfil"}:
         raise ValueError("Use o arquivo de entradas exportado pelo modelo 3D.")
     with redirect_stdout(sys.stderr):v=calcular(**entrada)
     print(serializar(v))

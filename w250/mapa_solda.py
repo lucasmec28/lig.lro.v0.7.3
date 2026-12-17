@@ -1,4 +1,4 @@
-"""W 250 × 44,8. Leitura elástica da ligação do perfil à placa de base.
+"""Leitura elástica da ligação do perfil à placa de base.
 
 As faixas de filete são os intervalos tributários das estações do modelo.
 Na penetração total (PT), a distribuição afim de cada parte é lida antes do
@@ -6,11 +6,13 @@ máximo transversal. A interação vem de um mesmo ponto, sem somar máximos.
 O pico local da projeção Q4 aparece à parte como diagnóstico.
 """
 from io import BytesIO
-from math import cos, hypot, isclose, isfinite, pi, sin, ceil
+from math import hypot, isclose, isfinite, ceil
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from matplotlib import get_data_path
+
+from .vistas import _medidas, _perfil
 
 _INK, _TEAL, _RUST = "#132F41", "#006B67", "#B64D20"
 _MUTED, _GRID, _BLUE = "#425F70", "#D4E1E6", "#2059A5"
@@ -63,7 +65,7 @@ def _leitura(obj, cordao=None):
     modo = r.get("solda", "filetes")
     esperados = {"filetes": _ALMA | _MESAS, "mista": _ALMA}.get(modo)
     if escolhido not in dados or set(dados) != esperados or len(obj["cordoes"]) != len(dados):
-        raise ValueError("Conjunto de filetes ou seleção incompatível com o W 250.")
+        raise ValueError("Conjunto de filetes ou seleção incompatível com a seção I/H.")
     estacoes = obj["estacoes"]
     if len(estacoes) != r["n_est"] or any(e["cordao"] not in dados for e in estacoes):
         raise ValueError("Conjunto incompleto de estações do MEF.")
@@ -94,7 +96,9 @@ def _leitura(obj, cordao=None):
 def _faixas_pt(parte):
     """Máximos transversais independentes para uma mesma posição longitudinal."""
     alma = parte["nome"] == "Alma"
-    L = 218. if alma else 148.
+    L = parte["comprimento_mm"]
+    if not isfinite(L) or L<=0:
+        raise ValueError("Extensão inválida para a região fundida.")
     est = parte["estacoes"]
     if not est:
         raise ValueError("As estações da penetração total não estão disponíveis.")
@@ -150,20 +154,19 @@ class _Tela:
         return buf.getvalue()
 
 
-def _planta(t, dados, faixas, escolhido, partes):
+def _planta(t, dados, faixas, escolhido, partes, geo):
     """Faixas por comprimento ao lado do perfil nos filetes e sobre a seção na PT."""
     t.texto(310, 45, "Soldas em planta", 35, _INK, True)
     legenda = "Máximos de Uloc" if not partes else (
         "Máximos de Uloc e da PT afim" if dados else "Máximos da interação afim")
     t.texto(310, 88, legenda, 27, _MUTED)
 
+    perna = max((v["perna"] for n,v in dados.items() if n.startswith("Ext")),default=0.)
+    escala = min(251/(geo.ye+perna), 143/geo.xf)
     def xy(x, y):
-        return 310 + 1.75*x, 428 - 1.75*y
+        return 310 + escala*x, 428 - escala*y
 
-    lado = [(74, 133), (74, 120)]
-    lado += [(13.8-10*sin(i*pi/40), 110+10*cos(i*pi/40)) for i in range(21)]
-    lado += [(x, -y) for x, y in reversed(lado)]
-    contorno = lado + [(-x, y) for x, y in reversed(lado)]
+    contorno = _perfil(geo)
     t.d.polygon([(2*u, 2*v) for u, v in (xy(x, y) for x, y in contorno)], "#E4EBF0")
     t.linha([xy(x, y) for x, y in contorno+[contorno[0]]], "#8AA3B2")
 
@@ -171,9 +174,9 @@ def _planta(t, dados, faixas, escolhido, partes):
         if nome in partes:
             # A cor cobre somente a face ligada. A espessura é desenhada em escala.
             if nome == "Alma":
-                x, y, tx, ty, nx, ny, d = -3.8, -109, 0, 1, 1, 0, 7.6
+                x, y, tx, ty, nx, ny, d = -geo.xw, -geo.ya, 0, 1, 1, 0, geo.tw
             else:
-                x, y, tx, ty, nx, ny, d = -74, 120 if nome=="Mesa N" else -133, 1, 0, 0, 1, 13
+                x, y, tx, ty, nx, ny, d = -geo.xf, geo.yi if nome=="Mesa N" else -geo.ye, 1, 0, 0, 1, geo.tf
         else:
             d = dados[nome]["perna"]
             x, y = est[0]["x"], est[0]["y"]
@@ -193,7 +196,7 @@ def _planta(t, dados, faixas, escolhido, partes):
         if nome.startswith(("Ext", "Mesa")):
             norte = nome.endswith("N")
             y = 139 if norte else 717
-            h = 133 + (dados[nome]["perna"] if nome in dados else 0)
+            h = geo.ye + (dados[nome]["perna"] if nome in dados else 0)
             t.linha([(310, y+(23 if norte else -23)), (310, xy(0, h if norte else -h)[1])], _MUTED)
             if sel:
                 t.ret(144, y-24, 476, y+24, _INK, 10)
@@ -205,11 +208,13 @@ def _planta(t, dados, faixas, escolhido, partes):
         if nome.startswith("Int"):
             sy = 1 if nome[3] == "N" else -1
             cy = 428 - 147*sy
-            tgt = xy(sinal*45, sy*(120-dados[nome]["perna"]))
-            caminho = [(cx-sinal*67, cy), (tgt[0], cy), tgt]
+            xmeio = (est[0]["x"]+est[-1]["x"])/2
+            tgt = xy(xmeio, sy*(geo.yi-dados[nome]["perna"]))
+            yref = 428-sy*min(147, max(0, abs(tgt[1]-428)-15))
+            caminho = [(cx-sinal*67, cy), (cx-sinal*75, yref), (tgt[0], yref), tgt]
         else:
             cy = 428
-            h = 3.8 + (dados[nome]["perna"] if nome in dados else 0)
+            h = geo.xw + (dados[nome]["perna"] if nome in dados else 0)
             caminho = [(cx-sinal*67, cy), xy(sinal*h, 0)]
         t.linha(caminho, "#77909E")
         if sel:
@@ -333,17 +338,20 @@ def figura(obj, anc, cordao=None):
     esperadas = {"filetes": set(), "mista": _PT, "total": _PT | {"Alma"}}
     if (escolhido not in selecoes(obj) or set(partes) != esperadas.get(modo)
             or len(partes) != len(_partes(obj))):
-        raise ValueError("Seleção ou região de solda incompatível com o W 250.")
+        raise ValueError("Seleção ou região de solda incompatível com a seção I/H.")
     if modo == "total":
         if obj.get("cordoes") or obj.get("estacoes"):
             raise ValueError("O modo de penetração total não admite filetes.")
         dados, faixas = {}, {}
     else:
         dados, faixas, _, _ = _leitura(obj, "AlmaE" if escolhido in partes else escolhido)
+    geo = _medidas(obj)
     for nome, p in partes.items():
+        if not isclose(p["comprimento_mm"], 2*geo.ya if nome=="Alma" else geo.bf, abs_tol=1.e-6):
+            raise ValueError("Comprimento fundido incompatível com o perfil.")
         faixas[nome] = _faixas_pt(p)
     t = _Tela()
-    _planta(t, dados, faixas, escolhido, partes)
+    _planta(t, dados, faixas, escolhido, partes, geo)
     t.linha([(630, 18), (630, 842)])
     _grafico(t, escolhido, faixas, dados, partes)
     return t.png()

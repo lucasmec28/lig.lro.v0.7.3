@@ -1,5 +1,9 @@
-"""Triagem das soldas do W 250 × 44,8. Os índices não liberam a ligação."""
+"""Triagem das soldas do perfil I/H. Os índices não liberam a ligação."""
 from math import isclose, isfinite, sqrt
+if __package__:
+    from .geometria import geometria
+else:
+    from geometria import geometria
 
 MODOS = ("filetes", "mista", "total")
 MESAS = (6, 8, 9, 10, 11, 12)
@@ -26,7 +30,7 @@ def _conferir(valor, esperado):
         raise ValueError("Resultado de solda divergente da geometria ou das estações.")
 
 
-def _filetes(r, cordoes, estacoes):
+def _filetes(r, cordoes, estacoes, g):
     nomes = {"AlmaD", "AlmaE"} if r["solda"] != "total" else set()
     if r["solda"] == "filetes":
         nomes.update(["ExtS", "IntSD", "IntSE", "ExtN", "IntND", "IntNE"])
@@ -45,7 +49,10 @@ def _filetes(r, cordoes, estacoes):
         _conferir(c["perna"], d)
         _conferir(c["garganta"], d/sqrt(2))
         _conferir(c["qrd_kN_mm"], .60*485*d/sqrt(2)/1.35/1000)
-        L = 218. if alma else (148.-2*r["recuo"] if nome.startswith("Ext") else 59.2-r["recuo"])
+        fim = g.xf - r["recuo"]
+        L = 2*g.ya if alma else (2*fim if nome.startswith("Ext") else fim-g.xi)
+        if L <= 0:
+            raise ValueError("O detalhe da seção não admite esse comprimento de solda.")
         _conferir(c["compr_mm"], L)
         pontos = [x for x in estacoes if x["cordao"] == nome]
         _conferir(sum(x["Ltrib"] for x in pontos), L)
@@ -63,14 +70,14 @@ def _filetes(r, cordoes, estacoes):
     return local, sorted(rever)
 
 
-def _penetracao(pt, modo):
+def _penetracao(pt, modo, g):
     if modo == "filetes":
         if pt is not None:
             raise ValueError("Penetração indevida no modelo de filetes.")
         return
-    areas = {"Mesa S": 148.*13, "Mesa N": 148.*13}
+    areas = {"Mesa S": g.bf*g.tf, "Mesa N": g.bf*g.tf}
     if modo == "total":
-        areas["Alma"] = 218.*7.6
+        areas["Alma"] = 2*g.ya*g.tw
     if (not pt or pt["modo"] != modo or len(pt["partes"]) != len(areas)
             or {item["nome"] for item in pt["partes"]} != set(areas)):
         raise ValueError("Regiões fundidas incompatíveis com a junta.")
@@ -100,9 +107,10 @@ def incorporar(obj):
     _conferir(r["recuo"], 5. if r["malha"] == "J" else 0.)
     if not (0 <= r["errF"] < .1 and 0 <= r["errM"] < 20 and 0 <= r["residuo"] < 1.e-7):
         raise ValueError("Equilíbrio das soldas não confirmado.")
-    local, grupos = _filetes(r, obj["cordoes"], obj["estacoes"])
+    g = geometria(r.get("perfil"), r["tipo"])
+    local, grupos = _filetes(r, obj["cordoes"], obj["estacoes"], g)
     pt = obj.get("penetracao")
-    _penetracao(pt, modo)
+    _penetracao(pt, modo, g)
     uq, uloc = r["Uq"], r["Utr"]
     avisos = []
     if grupos:
@@ -126,7 +134,7 @@ def incorporar(obj):
                       "Uloc é um controle conservador adicional do pico na garganta. Não se aplica redistribuição plástica.")
         if r["recuo"]:
             avisos.append("Terminações recuadas exigem conferência do comprimento efetivo e da sensibilidade à malha e ao contato.")
-        if (r["d"],r["alma"],r["recuo"],r["t"],r["tipo"],r["hef"],r["curta"],r["escala"]) == (12,6,5,32,"D38",400,False,1) and all(
+        if not r.get("perfil") and (r["d"],r["alma"],r["recuo"],r["t"],r["tipo"],r["hef"],r["curta"],r["escala"]) == (12,6,5,32,"D38",400,False,1) and all(
                 abs(r[k]-v)<1.e-8 for k,v in zip(("N","Mx","My","Vx","Vy"),(-160,0,0,0,0))):
             avisos.append("T1 com recuo de 5 mm permanece em revisão. No refinamento RJ com contato, Uloc atingiu 0,999941 na R24.")
     if pt:

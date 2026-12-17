@@ -1,4 +1,4 @@
-"""Figuras comuns à tela e às duas memórias do W 250."""
+"""Figuras comuns à tela e às duas memórias da base I/H."""
 from . import mapa_cone, mapa_mef, mapa_solda, vistas
 from .modelo.ancoragem import conferir_fuste
 

@@ -93,7 +93,7 @@ def acervo29(caminho, parte="rigido"):
 
 
 def correspondente(p):
-    if p.get("caminho"):
+    if p.get("perfil") is not None or p.get("caminho"):
         return None  # A campanha histórica restringia os quatro furos em z=0.
     for n, r in _indice().items():
         if (r.get("solda", "filetes"), r.get("alma", 6)) != (p.get("solda", "filetes"), p.get("alma", 6)):
@@ -117,6 +117,8 @@ def casos_integral():
 
 def comparaveis(resumo):
     """Mantém fixos carregamento, chapa, chumbadores, rigidez e recuo."""
+    if resumo.get("perfil") is not None:
+        return
     for nome, r in _indice().items():
         if r["ct"] or abs(r["Cw"]) > 1.e-9:
             continue

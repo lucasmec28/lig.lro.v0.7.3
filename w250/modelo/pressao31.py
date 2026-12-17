@@ -6,6 +6,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
 from .campos import assinatura
+from .geometria import geometria
 
 
 def _igual(x, y, atol=1.e-7):
@@ -74,7 +75,7 @@ def _verificar(obj, limite):
         return dict(base, estado="rigido")
     if campo is None or campo.get("p_MPa") is None:
         return dict(base, estado="sem_campo")
-    if "assinatura" in campo and campo["assinatura"] != assinatura(obj):
+    if ("assinatura" in campo or r.get("perfil") is not None) and campo.get("assinatura") != assinatura(obj):
         raise ValueError("Campo de pressão de outra solução.")
     xy, area, p, dz = (np.asarray(campo[t], float)
                        for t in ("xy_mm", "area_mm2", "p_MPa", "dz_mm"))
@@ -82,6 +83,11 @@ def _verificar(obj, limite):
             or not all(v.shape == (len(xy),) and np.isfinite(v).all() for v in (area, p, dz))
             or area.min() <= 0 or p.min() < 0):
         raise ValueError("Dados nodais inválidos no campo de pressão.")
+    if r.get("perfil") is not None:
+        g = geometria(r["perfil"], r["tipo"])
+        _igual(xy.max(0), [g.B/2, g.L/2])
+        _igual(xy.min(0), [-g.B/2, -g.L/2])
+        _igual(float(area.sum()), g.B*g.L - np.pi*r["furo"]**2)
     _igual(p, k*np.maximum(-dz, 0.), 1.e-9)
     _igual(float(p.max()), a["pico_MPa"])
     _igual(float(area.sum()), a["area_bruta_menos_furos_mm2"])

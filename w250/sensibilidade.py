@@ -33,10 +33,12 @@ def _ler(nome, arquivo):
 
 
 def parametros(obj,p):
-    return estimar(obj['resumo']['t'],obj['resumo']['tipo'],p['h'],p['fck'])
+    return estimar(obj['resumo']['t'],obj['resumo']['tipo'],p['h'],p['fck'],perfil=obj['resumo'].get('perfil'))
 
 
 def salvo(obj,p):
+    if obj['resumo'].get('perfil') is not None:
+        return None
     n=obj['resumo']['id']
     if obj["resumo"].get("caminho") and p["h"]==900 and p["fck"]==25 and n=="Bt44_5":
         from .dados import acervo29

@@ -21,8 +21,8 @@ ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab
 
 # Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
-    'lro/base_medidas.py': '372c2160086650aaf89374538d9ad99fecd20edadf2cee160b3571db9605745e',
-    'lro/base_w250_mc.py': 'ad681a41f654dc95becaf713237f1319a45f74b1f3003f762986e30391c34c30',
+    'lro/base_medidas.py': 'ee0cf49deb4c5d3b9d833db9120ea4c86be8ffa22137946caa83e11b13ef3c39',
+    'lro/base_w250_mc.py': '19143bf76f261d7999dd403b94fea33161eefd7a6e35c89edfb95037ef54b99b',
     'lro/base_analitica.py': '7f7c0ba8abe5292cf4cd45277c04d6fe21d71640aa2e0e731da3c92bfa2379fd',
     'lro/base_analitica_componentes.py': '2af724084e33dffd950d31aecff3d876ba193d3602d19309ea880581fcbf20cc',
     'lro/base_analitica_desenho.py': '336eb0e163d373621fad0c31574035c818ed81881e8a1e04f0f47eadace2b79d',
@@ -35,7 +35,7 @@ BIAXIAL_FILES = {
     'lro/base_biaxial_hastes.py': 'ef4ac3a47c7a39fa418d13efbbad8dfb2f5fa8c9b872751edd7ed106ebe1e8b7',
     'lro/base_biaxial_mc.py': '98eb88fc742a3b85de3b28f056de42bcbb2c2c654c1f0e93874bedb159b885e6',
     'lro/base_biaxial_placa.py': '1e62a7de98f2c5016bd7c9aac42226f92d8817f0487100a9d8be474f61f1308d',
-    'lro/base_biaxial_ui.py': 'b047821cdc7a18849ef4245065542e3bcd18c1ac04fd12a7bf6b28c54cb452ac',
+    'lro/base_biaxial_ui.py': '41f984f22c7e20499ec324177c69a6e6b24c28aae1092b6f30a1d598d71e5a44',
     'lro/base_uniaxial.py': '770626896df1778219080b51f492cb45c79dba0eb2387404fcb6f814ea1be5ec',
     'lro/base_uniaxial_desenho.py': '243e25300a3cfb95deaf6ba8fd0e6a9bf9793f3068ec2286f0f33b25c78a1424',
     'lro/base_uniaxial_mc.py': 'be54688d4c03a4d21f4bd30618d3f4ea30fbdbc8f4d4b07364dfd1b8b3986014',
@@ -51,8 +51,8 @@ BIAXIAL_FILES = {
 CATALOGUE_FILES = {
     'app.py': '7e393a3cec508ba7f12e6c57f462855cc1061f3a27d5afbace325b4f5853817e',
     'lro/catalogue_image.py': '63a004848be20a96d5d8ea5cf5d47433f31d653970a90dfebe0c7bf3869c6f8c',
-    'lro/catalogue_ui.py': 'a514e76696dd35bd17321f6effddad39203135c96a836668bc1830c4cd07669c',
-    'lro/guided_selection.py': 'f79fa32f71e4d3fdbb92739113aa88a209d6c6f61588a707ad21c8f4857192e7',
+    'lro/catalogue_ui.py': '0ed78753073a4486332f75f3553fad6f284777a08a0e3efd42f079b6b0e42eb3',
+    'lro/guided_selection.py': '48ab70c3ec6d442d253833a0f1b15eb409ad7f6fdb79d368605cd219cb129a01',
 }
 
 DOUBLE_COVER_FILES = {

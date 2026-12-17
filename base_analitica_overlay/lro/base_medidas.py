@@ -82,10 +82,13 @@ def a03(d, p, det):
 
 
 def a11(obj, anc):
-    """Adaptador dos ensaios W 250 × 44,8 do estudo, inclusive fuste deslocado."""
+    """Usa a mesma geometria na prévia, no resultado do MEF e na memória."""
+    from w250.modelo.geometria import geometria
+
     r, p = obj["resumo"], anc["painel"]
     bitola = {"D32": "1 1/4″", "D38": "1 1/2″", "D44": "1 3/4″"}[r["tipo"]]
-    b, l = (410, 550) if r["tipo"] == "D44" else (340, 470)
+    g = geometria(r.get("perfil"), r["tipo"])
+    b, l = g.B, g.L
     x, y = abs(obj["hastes"][0]["x_mm"]), abs(obj["hastes"][0]["y_mm"])
     mx, my = (p["bx"] - b) / 2, (p["by"] - l) / 2
     modo = r.get("solda", "filetes")
@@ -95,9 +98,9 @@ def a11(obj, anc):
     # família de filetes. A medida não atesta o comprimento efetivo executado.
     menores = {}
     if modo == "filetes":
-        menores["f"] = 74 - r.get("recuo", 0.) - 14.8
+        menores["f"] = g.xf - r.get("recuo", 0.) - g.xi
     if modo != "total":
-        menores["w"] = 218.
+        menores["w"] = 2*g.ya
     if "cordoes" in obj:
         for parte in menores:
             menores[parte] = min((c["compr_mm"] for c in obj["cordoes"]
@@ -105,7 +108,8 @@ def a11(obj, anc):
     return dict(
         detalhe29=obj.get("r29"), db=bitola, diametro=r["diametro"], fy_rod=379, fu_rod=517,
         b=b, l=l, ex=b / 2 - x, ey=l / 2 - y, tp=r["t"],
-        d=266, bf=148, tf=13, tw=7.6, weld=True, solda=modo,
+        d=g.d, bf=g.bf, tf=g.tf, tw=g.tw, weld=True, solda=modo,
+        raio=g.r, afastamento=g.xi - g.xw, trecho_alma=2*g.ya,
         leg_f=r["d"] if modo == "filetes" else 0, leg_w=r.get("alma", 6) if modo != "total" else 0,
         df=r["furo"], lado=r["arruela"], ta=r["ta"],
         bx=p["bx"], by=p["by"], h_bloco=p["h"], hef=r["hef"],
@@ -231,14 +235,15 @@ def conferencia_solda(v):
         medidas = ("Menor comprimento modelado / efetivo mínimo para usar a perna integral "
                    "(6.2.6.2.3) · " + " e ".join(comprimentos) + ". ")
     if v["solda"] == "filetes":
-        # Em planta, a extremidade de cada filete fica a r + 1 = 11 mm
-        # do plano da face vizinha. Comparar projeções, sem estimar acesso real.
-        vao = hypot(max(0, 11-v["leg_w"]), max(0, 11-v["leg_f"]))
-        medidas += (f"Em planta, os filetes distam {_f(round(vao, 2))} mm entre si junto ao raio de 10 mm. "
+        # Comparar as projeções com os afastamentos usados na malha.
+        a = v["afastamento"]
+        vao = hypot(max(0, a-v["leg_w"]), max(0, a-v["leg_f"]))
+        medidas += (f"Em planta, os filetes distam {_f(round(vao, 2))} mm entre si na junção da alma com a mesa. "
+                    f"Raio de {_f(v['raio'])} mm e afastamento de {_f(a)} mm até a face vizinha. "
                     "Conferir passagem da tocha e sequência de passes.")
     else:
-        medidas += ("O modelo considera penetração total (PT) em 148 mm por mesa" +
-                    (" e 218 mm de alma" if v["solda"] == "total" else "") +
+        medidas += (f"O modelo considera penetração total (PT) em {_f(v['bf'])} mm por mesa" +
+                    (f" e {_f(v['trecho_alma'])} mm de alma" if v["solda"] == "total" else "") +
                     ". Conferir acesso ao chanfro e continuidade em toda a largura ligada, inclusive junto aos raios.")
     return medidas, alertas
 

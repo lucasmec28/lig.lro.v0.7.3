@@ -1,5 +1,9 @@
 """Campos para planta da chapa. Valores por quadrilátero real, sem alisamento."""
 import numpy as np
+if __package__:
+    from .geometria import geometria
+else:
+    from geometria import geometria
 
 
 def extrair(q, out, vm_por_elemento, k=None):
@@ -34,6 +38,8 @@ def entrada(obj):
         extra = dict(solda=r["solda"], alma=r["alma"])
     if r.get("caminho"):
         extra["caminho"]=r["caminho"]
+    if r.get("perfil") is not None:
+        extra["perfil"] = dict(r["perfil"])
     return dict(**extra, acoes=acoes, i={"H": 8, "I": 9, "J": 10, "M": 13}[r["malha"]],
                 **{k: r[k] for k in ("t", "d", "tipo", "hef", "escala", "curta")})
 
@@ -48,6 +54,11 @@ def assinatura(obj):
         prefixo=["R29",r["caminho"],r["z_corte_mm"]]+prefixo
     if r.get('k_N_mm3') is not None:
         prefixo=['R27-K', r['k_N_mm3']]+prefixo
+    # Identificar também seções que compartilham a mesma chapa e as mesmas
+    # posições de hastes. Conservar a assinatura dos arquivos históricos.
+    if r.get("perfil") is not None:
+        g = geometria(r["perfil"], r["tipo"])
+        prefixo = ["IH-1", g.nome, g.d, g.bf, g.tw, g.tf, g.r, g.B, g.L, g.ax, g.ay] + prefixo
     return prefixo + [r["tipo"], r["malha"], bool(r["ct"]), bool(r["curta"])] + [
         round(float(r[k]), 9) for k in ("N", "Mx", "My", "Vx", "Vy", "t", "d", "hef",
                                         "escala", "recuo", "Le", "furo", "graute")

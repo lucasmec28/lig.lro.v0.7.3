@@ -1,4 +1,4 @@
-"""Prévia geométrica da base W250, em mm. Não altera o modelo ou sua decisão.
+"""Prévia geométrica da base I/H, em mm. Não altera o modelo ou sua decisão.
 
 A verificação das arruelas é feita sem esforço para consultar a geometria da
 própria rotina de cálculo. A projeção do graute parte de cada face da chapa.
@@ -7,6 +7,7 @@ Os 50 mm de cobrimento são a referência de estudo em modelo.tracao.
 from math import isfinite
 
 from .modelo import arruela29, tracao
+from .modelo.geometria import geometria
 
 
 def _mm(valor):
@@ -47,8 +48,9 @@ def avisos(r, p, soldada=False, perna=None):
     alertas = _arruela(r, soldada, perna)
     if r["tipo"] not in arruela29._SERIE:
         return alertas
-    db, _, _, _, x, y = arruela29._SERIE[r["tipo"]]
-    b, l = (410., 550.) if r["tipo"] == "D44" else (340., 470.)
+    db = arruela29._SERIE[r["tipo"]][0]
+    g = geometria(r.get("perfil"), r["tipo"])
+    b, l, x, y = g.B, g.L, g.ax, g.ay
     if not all(isfinite(p[k]) for k in ("bx", "by", "h", "ex", "ey")):
         return alertas + ["Confira as dimensões e os deslocamentos do fuste."]
     mx, my = (p["bx"]-b)/2, (p["by"]-l)/2
@@ -93,8 +95,7 @@ def transicoes(r,p,corte):
     prescreve tolerância de montagem nem altera as hipóteses de cálculo.
     """
     from .modelo.fileira30 import _fileiras
-    x,y=arruela29._SERIE[r["tipo"]][-2:]
-    xy=[(i*x,j*y) for i in (-1,1) for j in (-1,1)]
+    xy=list(geometria(r.get("perfil"), r["tipo"]).hastes)
     if not all(isfinite(v) for v in corte):
         return []
     avisos=[]

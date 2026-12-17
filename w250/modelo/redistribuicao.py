@@ -154,6 +154,8 @@ def _cordao(c, r, n):
 def avaliar(obj, n=24):
     """Somente para transmissão integral pelas oito soldas do modelo W 250."""
     r = obj["resumo"]
+    _exigir(r.get("perfil") is None,
+            "O estudo histórico de redistribuição não se aplica às seções parametrizadas.")
     _exigir(not r["ct"] and abs(r.get("Cw", 0.)) <= 1.e-9,
             "O caso de contato direto não admite redistribuição pela R17.")
     _exigir(r["errF"] < .1 and r["errM"] < 20 and r["residuo"] < 1.e-7,

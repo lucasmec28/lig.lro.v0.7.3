@@ -2,6 +2,7 @@
 from .premissas import indice_solda
 
 ROTULOS = {
+    "secao":"Seção I/H em estudo",
     "fora":"Fora do domínio brasileiro de apoio",
     "experimental":"Penetração total em estudo",
     "referencia":"Referência parcial",

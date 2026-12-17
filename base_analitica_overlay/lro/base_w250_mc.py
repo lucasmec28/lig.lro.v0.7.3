@@ -1,4 +1,4 @@
-"""Memória editável do estudo local MEF 3D W250. Sem nova solução do modelo."""
+"""Memória editável do estudo local MEF 3D de perfis I/H, sem recalcular o modelo."""
 from io import BytesIO
 
 from docx import Document
@@ -8,6 +8,7 @@ from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
 from .base_medidas import a11, conferencia_solda, linhas, notas
+from w250.modelo.geometria import geometria
 from w250.modelo.soldas import incorporar
 from w250.modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios, excessos_fora_do_nominal
 from w250.modelo.premissas import (
@@ -23,8 +24,8 @@ def _f(x, n=3):
     return f"{x:,.{n}f}".translate(str.maketrans(",.-", ".,−"))
 
 
-def _med(x):
-    return _f(x, 3).rstrip("0").rstrip(",")
+def _med(x, n=3):
+    return _f(x, n).rstrip("0").rstrip(",")
 
 
 def _legenda_soldas(r):
@@ -98,14 +99,14 @@ def _mapas(doc,obj,anc,figs,curta):
                           "que ocupam o mesmo volume de concreto. Verificar o detalhe de ancoragem e a transferência das forças.")
 
 
-def _doc(curta, codigo):
+def _doc(curta, codigo, secao, em_estudo):
     d = Document()
     sec = d.sections[0]
     sec.page_width, sec.page_height = Mm(210), Mm(297)
     sec.left_margin = sec.right_margin = Mm(19)
     sec.top_margin = sec.bottom_margin = Mm(20)
     sec.header_distance = sec.footer_distance = Mm(10)
-    d.core_properties.title = "Placa de base W 250 × 44,8"
+    d.core_properties.title = f"Placa de base {secao.nome}"
     d.core_properties.author = "LRO Soluções de Engenharia LTDA."
     for key, pt in (("Normal", 12), ("Heading 1", 19), ("Heading 2", 14)):
         s = d.styles[key]
@@ -121,7 +122,8 @@ def _doc(curta, codigo):
         para.style = d.styles["Normal"]
     version = "resumida" if curta else "completa"
     hd.add_run(f"LRO   /   Memória de cálculo {version}\tMEF 3D   /   {codigo}")
-    ft.add_run("LRO Soluções de Engenharia LTDA.\tEstudo local   /   Página ")
+    alcance = "Estudo sem liberação para projeto" if em_estudo else "Estudo local"
+    ft.add_run(f"LRO Soluções de Engenharia LTDA.\t{alcance}   /   Página ")
     for para in (hd, ft):
         para.runs[0].font.size = Pt(10)
         para.runs[0].font.color.rgb = RGBColor.from_string("3D626B")
@@ -196,7 +198,25 @@ def _compactar(paragrafos):
         par.paragraph_format.line_spacing = 1
 
 
-def _entrada(doc, obj, anc, projeto, alternativa, figs):
+def _identificar_secao(doc, r, secao):
+    """Identifica a geometria do cálculo nas duas versões da memória."""
+    if r.get("perfil") is not None:
+        aviso = doc.add_paragraph()
+        aviso.paragraph_format.keep_with_next = True
+        rotulo = aviso.add_run("Estudo sem liberação para projeto. Esta seção exige verificação independente da malha e do detalhe.")
+        rotulo.bold = True
+        rotulo.font.color.rgb = RGBColor.from_string("913C13")
+    doc.add_paragraph(f"{secao.nome} A572 Gr. 50, placa A36 de {_med(secao.B)} × {_med(secao.L)} × {_med(r['t'])} mm e "
+                      f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
+                      f"Malha {r['malha']}. " + detalhe_soldas(r))
+    if r.get("perfil"):
+        dimensoes = doc.add_paragraph(
+            f"Altura {_med(secao.d, 4)} mm  ·  Mesas {_med(secao.bf, 4)} × {_med(secao.tf, 4)} mm  ·  "
+            f"Alma {_med(secao.tw, 4)} mm  ·  Raio {_med(secao.r, 4)} mm")
+        dimensoes.runs[0].font.size = Pt(10)
+
+
+def _entrada(doc, obj, anc, projeto, alternativa, figs, secao):
     r, p = obj["resumo"], anc["painel"]
     detalhe = obj.get("r29")
     g = p["grupo"]
@@ -204,9 +224,7 @@ def _entrada(doc, obj, anc, projeto, alternativa, figs):
     doc.add_heading("Placa de base engastada sem enrijecedores", 1)
     if projeto:
         doc.add_paragraph(str(projeto))
-    doc.add_paragraph(f"W 250 × 44,8 A572 Gr. 50, placa A36 de {_med(r['t'])} mm e "
-                      f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
-                      f"Malha {r['malha']}. " + detalhe_soldas(r))
+    _identificar_secao(doc, r, secao)
     resumos = []
     if obj.get("r31"):
         from w250.modelo.leitura31 import resumo as escopo
@@ -732,7 +750,7 @@ def _aco(doc, obj, anc, prem):
     _table(doc, ("Metal-base", "Tração", "Compressão", "Corte", "Tensão\nlinear", "Normal\nlocal", "Corte\nlocal"),
            [[lab] + [indice_solda(r[key + suffix]) for suffix in ("Ut_ref", "Uc_ref", "Uv", "Usigma_ref")]
             + [indice_solda(r[local + suffix]) for suffix in ("Usigma_local_ref", "Utau_local_ref")]
-            for key, local, lab in (("W_partes_", "W_", "Alma e mesas do W"), ("faixa_", "faixa_", "Faixas da chapa"))],
+            for key, local, lab in (("W_partes_", "W_", "Alma e mesas"), ("faixa_", "faixa_", "Faixas da chapa"))],
            [24, 11, 16, 10, 13, 13, 13], compact=True)
     doc.add_heading("Esforços por haste na distribuição original" if anc.get("r30", {}).get("cenarios")
                     else "Esforços por haste na raiz da rosca", 2)
@@ -819,12 +837,14 @@ def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
     if "soldas" not in obj:
         obj = incorporar(obj)
     prem = premissas(obj, anc)
-    codigo = obj["resumo"].get("id", "W 250")
-    doc = _doc(curta, f"{versao(obj)}   /   {codigo}")
+    r = obj["resumo"]
+    secao = geometria(r.get("perfil"), r["tipo"])
+    codigo = r.get("id", "Livre")
+    doc = _doc(curta, f"{versao(obj)}   /   {codigo}", secao, em_estudo=r.get("perfil") is not None)
     if figuras is None:
         from w250.figuras import gerar
         figuras=gerar(obj,anc)
-    _entrada(doc, obj, anc, projeto, alternativa, figuras)
+    _entrada(doc, obj, anc, projeto, alternativa, figuras, secao)
     cotado = figuras.get("cotado")
     if obj.get("r31") and isinstance(cotado, bytes) and cotado.startswith(b"\x89PNG\r\n\x1a\n"):
         _desenho_cotado(doc, obj, anc, cotado)
