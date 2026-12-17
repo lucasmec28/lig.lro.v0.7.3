@@ -49,11 +49,11 @@ def concreto():
         st.sidebar.caption("Valores positivos deslocam a placa para +X ou +Y em relação ao centro do fuste.")
     st.sidebar.markdown("#### Concreto e graute")
     campo("fck","fck (MPa)",25,5.)
-    if st.sidebar.checkbox("Adotar f′c = fck para o estudo",True,key="w250_igual",
+    if st.sidebar.checkbox("Adotar f′c = fck para o estudo",guardados.get("igual",True),key="w250_igual",
         help="Hipótese numérica editável. Confira a especificação do material para o ACI."):
         p["fc_aci"]=p["fck"]
     else:campo("fc_aci","f′c para ACI (MPa)",p["fck"],5.)
-    if st.sidebar.checkbox("Adotar graute com resistência de 2 fck",True,key="w250_duplo",
+    if st.sidebar.checkbox("Adotar graute com resistência de 2 fck",guardados.get("duplo",True),key="w250_duplo",
         help="Substitua pelo valor especificado para o graute expansivo se for diferente."):
         p["graute"]=2*p["fck"]
     else:campo("graute","Resistência do graute (MPa)",2*p["fck"],5.)
@@ -90,6 +90,20 @@ def descrever(caso,disponiveis):
     return caso+'  ·  '+'  ·  '.join(valores)+f"  |  {fmt(r['t'])} mm  ·  {detalhe}  ·  {r['malha']}{tag}"
 
 
+def trocar_combinacao():
+    estado = st.session_state
+    origem = estado["w250_origem_json"]
+    chave = estado["w250_combinacao_json"]
+    vetor = origem["combinacoes"][chave]
+    origem.update(combinacao=chave, Mz_kNm=vetor[5])
+    estado["w250_acoes_editadas"]["Livre"] = vetor[:5]
+    for k in ("N", "Mx", "My", "Vx", "Vy"):
+        estado.pop("w250_Livre"+k, None)
+    for k in list(estado):
+        if k.startswith(("w250_conf_", "w250_doc_")) or k in ("w250_calculado", "w250_apoio", "w250_figuras"):
+            del estado[k]
+
+
 def acoes_livres():
     presets={"B":(-100.,15/2**.5,15/2**.5,12.,-16.),"T1":(-160.,0.,0.,0.,0.),
              "C1":(600.,0.,0.,0.,0.),"Mx":(0.,15.,0.,0.,0.),"My":(0.,0.,15.,0.,0.),"Livre":(0.,)*5}
@@ -101,14 +115,23 @@ def acoes_livres():
                "Momentos físicos (−Mx, −My, 0).")
     if nome!="Livre":
         st.info(f"Exemplo {nome} em edição. Volte a Livre em Exemplos de esforços para recuperar a sua combinação.")
+    origem = st.session_state.get("w250_origem_json", {}) if nome == "Livre" else {}
+    if origem.get("combinacoes"):
+        chaves = list(origem["combinacoes"])
+        st.selectbox("Combinação do arquivo", chaves, index=chaves.index(origem["combinacao"]),
+                     key="w250_combinacao_json", on_change=trocar_combinacao,
+                     help="Trocar a combinação repõe as cinco ações simultâneas e mantém o detalhe. A torção é apenas informativa.")
     memoria=st.session_state.setdefault("w250_acoes_editadas",{})
     def restaurar(op):
         st.session_state["w250_acoes_editadas"].pop(op,None)
         for k,x in zip(("N","Mx","My","Vx","Vy"),presets[op]):
             st.session_state["w250_"+op+k]=x
-    exemplos.button("Restaurar ações de partida",key="w250_restaurar",on_click=restaurar,args=(nome,))
+    if origem.get("combinacoes"):
+        st.button("Restaurar ações da combinação", key="w250_restaurar_serie", on_click=trocar_combinacao)
+    else:
+        exemplos.button("Restaurar ações de partida",key="w250_restaurar",on_click=restaurar,args=(nome,))
     acoes=[col.number_input(k+(" (kN·m)" if k.startswith("M") else " (kN)"),
-                value=float(y),format="%.6f" if nome=="B" else "%.3f",key="w250_"+nome+k)
+                value=float(y),format="%.6f" if nome=="B" or origem.get("combinacoes") else "%.3f",key="w250_"+nome+k)
            for k,col,y in zip(("N","Mx","My","Vx","Vy"),st.columns(5),memoria.get(nome,presets[nome]))]
     memoria[nome]=acoes
     return nome,acoes

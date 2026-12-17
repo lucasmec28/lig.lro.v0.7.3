@@ -1,4 +1,4 @@
-# Deployment revision: base I/H 3D, seletor de seção e geometria paramétrica.
+# Deployment revision: base I/H 3D, importação de projetos e combinações em JSON.
 streamlit==1.65.0
 Jinja2>=3.1.6,<4
 pandas==2.2.3

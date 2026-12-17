@@ -6,7 +6,7 @@ from lro.base_w250_mc import word
 from . import recursos31, desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
 from .modelo import arruela29
 from .modelo.geometria import geometria
-from . import secoes
+from . import secoes, importar
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
 from .modelo.detalhe29 import aplicar
@@ -83,6 +83,7 @@ def _editar_caso(r):
     """Importa o detalhe mecânico. Preserva as escolhas de projeto e de fuste."""
     secoes.referencia()
     estado = st.session_state
+    estado.pop("w250_origem_json", None)
     estado["w250_origem"] = "Nova combinação"
     estado["ultimo_w250_presets"] = "Livre"
     estado.pop("w250_calculado", None)
@@ -232,12 +233,95 @@ def _tabelar_corte(anc):
         st.dataframe(registros, hide_index=True, width="stretch")
 
 
+def _carregar_json():
+    estado = st.session_state
+    arquivo = estado.get("w250_arquivo_json")
+    if arquivo is None:
+        estado.pop("w250_erro_json", None)
+        return
+    try:
+        doc, completo = importar.para_painel(arquivo.getvalue())
+    except ValueError as exc:
+        estado["w250_erro_json"] = str(exc)
+        return
+    a, p, arr = doc["inputs"], doc["fuste"], doc["arruelas"]
+    nome = secoes.PADRAO
+    if "perfil" in a:
+        nome = next((k for k, v in secoes.catalogo().items()
+                     if k != secoes.PADRAO and v == a["perfil"]), secoes.MANUAL)
+
+    # A validação é atômica. Um arquivo rejeitado deixa a combinação anterior intacta.
+    # O acervo de mapas calculados independe das entradas de projeto.
+    for k in list(estado):
+        if k.startswith(("w250_", "ultimo_w250_")) and k not in ("w250_arquivo_json", "w250_mapas"):
+            del estado[k]
+    estado["w250_origem_json"] = doc.get("origem", {})
+    estado["w250_json_completo"] = completo
+    estado["w250_titulo"] = doc["projeto"]
+    estado["w250_referencia"] = "apoio_elastico" not in a
+    estado["w250_arruela_soldada"] = arr["soldada"]
+    if arr["soldada"]:
+        estado["ultimo_w250_arruela_perna"] = float(arr["perna"])
+    estado["w250_acoes_editadas"] = {"Livre": a["acoes"]}
+    estado["ultimo_w250_perfil"] = nome
+    if nome == secoes.MANUAL:
+        estado["w250_secao_manual"] = a["perfil"].copy()
+    estado["w250_fustes"] = {"Base"+k: p[k] for k in ("bx", "by", "ex", "ey", "h")}
+    estado["w250_fustes"].update(Basecentral=not (p["ex"] or p["ey"]),
+                                  fck=p["fck"], fc_aci=p["fc_aci"], graute=p["graute"],
+                                  igual=p["fc_aci"] == p["fck"], duplo=p["graute"] == 2*p["fck"])
+    chave = "terminacaoPT" if a["solda"] != "filetes" else ("terminacao6" if a["i"] == 13 else "terminacao10")
+    estado["ultimo_w250_"+chave] = a["i"]
+    estado["ultimo_w250_tp"] = a["t"]
+    estado["ultimo_w250_hef"] = float(a["hef"])
+    for k in ("solda", "tipo", "curta", "escala", "d", "alma"):
+        estado["ultimo_w250_"+k] = a[k]
+
+
+def _abrir_json():
+    st.sidebar.file_uploader("Abrir entradas ou projeto (JSON)", type=["json"], max_upload_size=1,
+        key="w250_arquivo_json", on_change=_carregar_json,
+        help="Abre uma cópia editável e substitui as entradas atuais. Limite de 256 KiB. "
+             "Os resultados e as confirmações de montagem são descartados.")
+    erro = st.session_state.get("w250_erro_json")
+    if erro:
+        st.sidebar.error("JSON não carregado. " + erro + " As entradas anteriores foram mantidas.")
+    elif "w250_json_completo" in st.session_state:
+        completo = st.session_state.pop("w250_json_completo")
+        st.sidebar.success("Cópia carregada. Confira os dados e resolva pelo MEF.")
+        if not completo:
+            st.sidebar.warning("Arquivo do MEF. Confira os valores iniciais do fuste, materiais e arruelas. "
+                               "Sem perfil no arquivo, a seção de referência é W 250 × 44,8.")
+
+
+def _salvar_json(args, so_rigido, projeto, p, detalhe, origem):
+    dados = args if so_rigido else dict(args, apoio_elastico=dict(h=p["h"], fck=p["fck"]))
+    perfil = args.get("perfil")
+    if st.sidebar.checkbox("Incluir projeto, fuste e arruelas no JSON", key="w250_salvar_projeto"):
+        dados = importar.projeto(dados, projeto, p, detalhe, origem)
+        titulo = "Salvar projeto da base"
+        nome = secoes.prefixo(perfil) + "projeto.json"
+    else:
+        titulo = "Salvar entradas do MEF"
+        nome = "entrada_W250.json" if perfil is None else secoes.prefixo(perfil)+"entrada.json"
+    try:
+        if dados.get("origem", {}).get("combinacoes"):
+            texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        else:
+            texto = json.dumps(dados, indent=2, allow_nan=False)
+        importar.decodificar(texto)
+    except ValueError as exc:
+        st.sidebar.warning("Não foi possível salvar o JSON. " + str(exc))
+        return
+    st.sidebar.download_button(titulo, texto, nome, "application/json", on_click="ignore")
+
+
 def _arruelas():
     soldada=st.checkbox("Arruelas superiores soldadas à placa",key="w250_arruela_soldada",
         help="Exige quatro arruelas especiais centradas e soldadas pelo perímetro. Não se solda a haste.")
     perna=None
     if soldada:
-        perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,6.,.5,key="w250_arruela_perna")
+        perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,st.session_state.get("ultimo_w250_arruela_perna",6.),.5,key="w250_arruela_perna")
         st.caption("Com corte, V/4 depende do ajuste e da centragem das quatro arruelas e da solda perimetral em obra. "
                    "A solda de cada arruela deve desenvolver a resistência integral da haste ao corte.")
     else:
@@ -268,7 +352,9 @@ def render():
     st.caption("Perfil I/H em ASTM A572 Gr. 50  ·  Chapa A36  ·  E70  ·  4 chumbadores F1554 Gr. 55  ·  R31")
     st.caption("Verificação local para ações estáticas, sem torção ou atrito. Transferência integral pelas soldas. "
                "Sem aprovação automática. Confira o resultado de cada combinação e as condições de montagem.")
+    _abrir_json()
     p,projeto=painel.concreto()
+    titulo_mc = projeto
     if p["fck"] > 50:
         st.warning("fck acima de 50 MPa. Apenas estudo fora da faixa da NBR 8800:2024 para o apoio.")
     st.caption(f"**Fuste**  {painel.fmt(p['bx'])} × {painel.fmt(p['by'])} × {painel.fmt(p['h'])} mm  ·  "
@@ -318,7 +404,7 @@ def render():
             st.info("Penetração total (PT) em estudo. O modelo considera a continuidade das partes fundidas. "
                     "Confirme o acesso, a preparação e o comprimento efetivamente ligado.")
         c = st.columns(3)
-        op_t=[19,22,25,32,38,44.5,50,63]
+        op_t=importar.ESPESSURAS
         t = c[0].selectbox(
             "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,5),
             key="w250_tp",help="As espessuras disponíveis correspondem às malhas do estudo."
@@ -370,17 +456,16 @@ def render():
             args["caminho"]=caminho
         ri,detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.,perfil=perfil)
         png,avisos=_previa(ri,p,detalhe29,acoes)
+        origem = st.session_state.get("w250_origem_json", {}) if nome == "Livre" else {}
+        for aviso in importar.avisos(origem, acoes):
+            st.warning(aviso)
+            avisos.append(aviso)
         painel.quadro(linhas(detalhe),notas(detalhe),detalhe)
         impedimento=painel.validar(args,p,detalhe)
         if impedimento:
             (st.warning if any(acoes) else st.caption)(impedimento)
-        st.sidebar.download_button(
-            "Salvar entradas do MEF",
-            json.dumps(args if so_rigido else dict(args,apoio_elastico=dict(h=p["h"],fck=p["fck"])), indent=2),
-            "entrada_W250.json" if perfil is None else secoes.prefixo(perfil)+"entrada.json",
-            "application/json",
-            on_click="ignore",
-        )
+        _salvar_json(args, so_rigido, projeto, p, detalhe29, origem)
+        titulo_mc = importar.titulo_mc(projeto, origem, acoes)
         st.caption(
             "A resolução de uma nova combinação pode levar alguns minutos. O fck e a altura do fuste afetam a rigidez. Após editá-los, recalcule o apoio."
         )
@@ -434,7 +519,7 @@ def render():
     )
     try:
         anc = avaliar(obj, **p)
-        obj = escopo_ui.preparar(obj, anc, projeto)
+        obj = escopo_ui.preparar(obj, anc, titulo_mc)
     except ValueError as e:
         st.error(str(e))
         st.stop()
@@ -784,7 +869,7 @@ def render():
         tipo = "Resumida" if curta else "Completa"
         col.download_button(
             "Word • " + tipo.lower(),
-            word(obj, anc, alternativa=alt, curta=curta, projeto=projeto, figuras=figs),
+            word(obj, anc, alternativa=alt, curta=curta, projeto=titulo_mc, figuras=figs),
             prefixo + n + "_" + tipo + ".docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
