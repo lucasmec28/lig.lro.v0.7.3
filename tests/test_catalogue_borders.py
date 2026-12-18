@@ -11,7 +11,7 @@ class TestCatalogueBorders(unittest.TestCase):
             "single_plate", "column_web_double_cover", "beam_web_double_cover",
             "base_plate_w_analytical",
             "base_plate_channel", "beam_on_beam", "seated_variants",
-            "welded_coverplate_splice",
+            "welded_coverplate_splice", "joelho_w",
         })
         self.assertEqual(len({catalogue_card_key(x) for x in ids}), len(FAMILIES))
         for x in ids:

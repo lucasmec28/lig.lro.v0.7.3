@@ -12,7 +12,7 @@ from pathlib import Path
 import unicodedata
 
 from .guided_selection import (
-    FAMILIES, INTERFACES, MODELS, PERMANENT_NOTE, OUTSIDE_NOTE, EMPTY_NOTE,
+    FAMILIES, INTERFACES, JOELHO_W, MODELS, PERMANENT_NOTE, OUTSIDE_NOTE, EMPTY_NOTE,
     STATIC_NOTES, available_models, search_families, interface_changed,
     model_changed, clear_filters, open_family, route_label,
 )
@@ -23,6 +23,7 @@ GROUPS = (('all', 'Todas as famílias'), ('shear', 'Cortante / flexíveis'),
           ('splices', 'Emendas W'), ('bracing', 'Diagonais / chapas de nó'),
           ('seats', 'Apoios / assentos'))
 BASE_NOTES = {
+    'joelho_w': 'Solda direta na mesa inferior da viga. N, V e M no plano das almas. Enrijecedores opcionais.',
     'base_plate_pinned': 'Tipo 2 · quatro hastes internas. N e V sem momento aplicado. Atrito ou arruelas soldadas.',
     'base_w_uniaxial': 'Tipo 1 · quatro, seis ou oito hastes externas. N, M no eixo forte e V paralelo à alma.',
     'base_w_biaxial': 'W, HP, VS, CS, CVS ou I/H manual. A validação local cobre o W 250 × 44,8 com filetes. Demais seções em estudo. Arruelas soltas com corte servem apenas para triagem.',
@@ -94,6 +95,11 @@ def catalogue_assets():
                         preset='W360 × 39,0 na W410 × 38,8',renderer='vv_drawing',
                         alt='Ligação unilateral de duas vigas a 90° com chapa central e duas talas.',
                         file='beam_web_double_cover.png'))
+    records.append(dict(id='joelho_w', title=JOELHO_W, group='moment',
+                        preset='Viga e pilar W 200 × 15,0 com enrijecedores transversais.',
+                        renderer='joelho.desenho.desenhar',
+                        alt='Pilar vertical soldado à mesa inferior da viga inclinada, com as almas no mesmo plano.',
+                        file='joelho_w.png'))
     records.append(dict(id='base_w_uniaxial',title='Base W · eixo forte · NBR 8800',group='bases',
                         preset='W 310 × 52,0 com seis chumbadores',renderer='base_uniaxial_desenho',
                         alt='Tipo 1 com hastes externas, momento no eixo forte e cortante paralelo à alma.',
@@ -116,7 +122,7 @@ def catalogue_assets():
         for field in ('title', 'preset', 'renderer', 'alt'):
             if not isinstance(record.get(field), str) or not record[field]:
                 raise ValueError('Descrição ausente de miniatura: ' + family_id)
-        if family_id in ('beam_web_double_cover', 'base_w_uniaxial', 'base_w_biaxial'):
+        if family_id in ('joelho_w', 'beam_web_double_cover', 'base_w_uniaxial', 'base_w_biaxial'):
             result[family_id] = dict(record)
             continue
         data = (ROOT / 'data/catalogue_native' / filename).read_bytes()

@@ -23,6 +23,10 @@ def image_source(family_id):
         from .base_uniaxial import DEFAULTS, calculate
         from .base_uniaxial_desenho import png
         data = png(calculate(DEFAULTS))
+    elif family_id == 'joelho_w':
+        from joelho.desenho import desenhar
+        from joelho.modelo import Entrada
+        data = desenhar(Entrada())
     elif family_id == 'base_w_biaxial':
         from w250.dados import ler
         from w250.vistas import geometria

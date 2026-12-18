@@ -49,10 +49,10 @@ BIAXIAL_FILES = {
 
 
 CATALOGUE_FILES = {
-    'app.py': '7e393a3cec508ba7f12e6c57f462855cc1061f3a27d5afbace325b4f5853817e',
-    'lro/catalogue_image.py': '63a004848be20a96d5d8ea5cf5d47433f31d653970a90dfebe0c7bf3869c6f8c',
-    'lro/catalogue_ui.py': '0ed78753073a4486332f75f3553fad6f284777a08a0e3efd42f079b6b0e42eb3',
-    'lro/guided_selection.py': '48ab70c3ec6d442d253833a0f1b15eb409ad7f6fdb79d368605cd219cb129a01',
+    'app.py': 'f0714d25095df7fbb6036ad09caeeb5be7e85d8fbc79e1a5887f181c9acfee3b',
+    'lro/catalogue_image.py': '855a19c4c46be97b09eccb40c97559e1e397f2150ca5817c0f9512e9265d02ef',
+    'lro/catalogue_ui.py': '4875d652f5b8a094f9a73c4329799e44e82b6cba12943610b1e17d8b149b6c4e',
+    'lro/guided_selection.py': 'a702586b2f9204fda30d45c7a66654bf1cdb991bb7c36f0b60e260786e7a2e67',
 }
 
 DOUBLE_COVER_FILES = {
