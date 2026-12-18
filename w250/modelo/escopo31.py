@@ -9,6 +9,18 @@ from . import grupos31, pressao31, conferencia31
 from .ancoragem import conferir_fuste, dados_fuste
 
 
+def aviso_detalhe(args):
+    """As novas medidas não herdam a classificação dos ensaios arquivados."""
+    modo = args.get("solda", "filetes")
+    if (args["t"] not in (19,22,25,32,38,44.5,50,63) or
+            args["tipo"] not in ("D32","D38","D44") or
+            (modo == "filetes" and args["d"] not in (6,8,9,10,11,12)) or
+            (modo != "total" and args.get("alma", 6) not in (6,7,8))):
+        return ("Detalhe fora da campanha de referência. Verifique a chapa, os filetes e a "
+                "ancoragem de forma independente antes de usar em projeto.")
+    return None
+
+
 def registrar(obj, anc, fator):
     """Aplicar no mesmo apoio, depois de conferir o campo e o equilíbrio."""
     d = obj["r29"]
@@ -69,8 +81,12 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
     excedidos = [k for k,u in maximos.items() if u is not None and u > 1.]
     pendencias = list(dict.fromkeys(t for l in linhas for t in l["pendencias"]))
     adicional = r.get("perfil") is not None
+    aviso = aviso_detalhe(r)
+    if aviso:
+        pendencias.insert(0, aviso)
     if adicional:
         pendencias.insert(0, AVISO)
+    if adicional or aviso:
         if any(c["compr_mm"] + 1e-7 < max(40., 4*c["perna"]) for c in obj["cordoes"]):
             pendencias.append("Há filetes curtos. Rever os comprimentos efetivos antes de usar a perna integral.")
     limite = anc["apoio"]["limite_MPa"]
@@ -106,6 +122,8 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
         escopo = "fora"
     elif adicional:
         escopo = "secao"
+    elif aviso:
+        escopo = "detalhe"
     elif pt:
         escopo = "experimental"
     elif not estudo or condicao == "historico":
@@ -117,7 +135,7 @@ def avaliar(obj, anc, *, montagem=False, documento=""):
     else:
         escopo = "sem_corte"
     codigo = conferencia31.chave(a["identificacao"], dados_fuste(anc))
-    cobertura = conferencia31.comparar(codigo, maximos) if estudo and not adicional else "externa"
+    cobertura = conferencia31.comparar(codigo, maximos) if estudo and not adicional and not aviso else "externa"
     if cobertura in ("diverge", "indisponivel"):
         pendencias.append("Não foi possível reproduzir a referência. Conferir os dados da campanha R31.")
     return dict(chave=codigo, cobertura=cobertura, escopo=escopo, transferencia=corte, condicao=condicao, declarada=declarada,

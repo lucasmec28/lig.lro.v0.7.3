@@ -30,7 +30,7 @@ def grade(i,d,seg,mirror,alma=6.):
     if i in [14,15,16]:ys=mirror(list(ys[ys>=0])+[107.5,108.25,108.625])
     if i in [17,18]:ys=mirror(list(ys[ys>=0])+[107.5,108.25,108.625,108.8125])
     return xs,ys
-def grade_perfil(g, i, leg, alma, pad, seg, mirror):
+def grade_perfil(g, i, leg, alma, pad, seg, mirror, *, estender_alma=False):
     """Mantém a densidade junto às pontas e as divisões nas faces dos filetes."""
     _,h,rec,_,k,_=configs[i]
     p=round(g.xf-rec,8)
@@ -41,10 +41,12 @@ def grade_perfil(g, i, leg, alma, pad, seg, mirror):
     d=perna_grade(leg,g.s)
     # Em cada transição, os dois lados da malha têm as mesmas subdivisões.
     xs=([0.]+seg(g.xw,g.xw+alma,2*k)+[g.xw+(alma+g.s)/2,g.xw+g.s]
+        +([g.xw+g.s+.5] if alma==g.s else [])
         +seg(g.xi,trans,8)+[p-3.,p-1.5,p-h,p,g.xf,g.xf+h,(g.xf+px)/2]
         +seg(px,g.ax+pad,4)+[(g.ax+pad+g.B/2)/2,g.B/2])
     delta=min(.75,g.tf/4)
     ys=(seg(0.,g.ya-7.,7)+[g.ya-3.,g.ya,g.ya+1.]
+        +([g.ya+.5] if estender_alma else [])
         +(seg(g.ya+1.,g.yi-d,2) if d<g.s else [])
         +seg(g.yi-d,g.yi,2*k)+[g.yi+delta,g.ye-g.tf/2,g.ye-delta]
         +seg(g.ye,g.ye+leg,2*k)+[(g.ye+leg+py)/2]
@@ -55,6 +57,37 @@ def grade_perfil(g, i, leg, alma, pad, seg, mirror):
 def perna_grade(leg,s):
     # Para uma folga residual muito pequena, acomodar a diferença só depois do arco.
     return s if leg>=s-.25 else leg
+
+
+def ajustar_pernas(xy,g,leg,alma):
+    """Mapeia as faces expostas sem deslocar a raiz ou a concordância.
+
+    O prolongamento ocorre no trecho reto da parede. A primeira fileira
+    após cada pé permanece ortogonal para os cortes de metal-base.
+    """
+    x,y=np.abs(xy).T
+    if leg!=perna_grade(leg,g.s):
+        d=leg-g.s
+        if alma>g.s:
+            # Neste ramo, a mesa pode apenas encurtar a perna da grade.
+            lim=g.ya
+            pontos=[lim,lim+.5,lim+1.,g.yi]
+        elif d<=5.:
+            # Inclui as transições de 11 e 12 mm da campanha original.
+            lim=g.ya-7.
+            pontos=[lim,g.ya,g.ya+1.,g.yi]
+        else:
+            lim=0.
+            pontos=[0.,g.ya,g.ya+1.,g.yi]
+        mask=(x>=g.xi)&(y>lim)&(y<g.yi)
+        delta=np.interp(y[mask],pontos,[0.,d,d,0.])
+        xy[mask,1]=np.sign(xy[mask,1])*(y[mask]-delta)
+    if alma>g.s:
+        d=alma-g.s
+        mask=(y<=g.ya)&(x>g.xw)&(x<g.xf)
+        pontos=[g.xw,g.xw+g.s,g.xw+g.s+.5,g.xf]
+        delta=np.interp(x[mask],pontos,[0.,d,d,0.])
+        xy[mask,0]=np.sign(xy[mask,0])*(x[mask]+delta)
 
 
 def _lado(perna,k,s,r):
@@ -73,7 +106,7 @@ def tangencias(xy,g,leg,alma,k):
         return
     x,y=np.abs(xy).T
     for i,perna,origem,sinal,faixa in (
-            (0,alma,g.xw,1,y>=g.yi),(1,min(leg,g.s),g.yi,-1,x<=g.xw)):
+            (0,alma,g.xw,1,y>=g.yi),(1,perna_grade(leg,g.s),g.yi,-1,x<=g.xw)):
         ext,interno=_lado(perna,k,g.s,g.r)
         def bissetar(l):
             return sorted(l+[(a+b)/2 for a,b in zip(l,l[1:])])

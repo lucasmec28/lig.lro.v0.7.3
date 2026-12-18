@@ -114,13 +114,14 @@ def _secao(nome, grupo, aco, n, vertices, pos, forcas):
 
 def _perfil(q, fk, aco):
     """No corpo acima do corte o sinal da ação da base é oposto ao de q.applied."""
-    z = q.t/2 + 16.
+    altura = getattr(q, "corte_z", 16.)
+    z = q.t/2 + altura
     zz = q.xyz[q.hexes, 2]
     i = np.flatnonzero((np.abs(zz[:, :4]-z).max(axis=1) < _TOL)
                        & (zz[:, 4:].min(axis=1) > z+_TOL))
     p = q.xyz[q.hexes[i, :4]]
     _exigir(len(i) and np.array_equal(p[:, :, :2], q.xy[q.c[q.W]]),
-            "O perfil não possui o corte conforme esperado a 16 mm.")
+            f"O perfil não possui o corte conforme esperado a {altura:g} mm.")
     f = -fk[i, :4]
     df = norm(f.sum((0, 1)) - q.applied[:3])
     dm = norm(np.cross(p, f).sum((0, 1)) - q.applied[3:])

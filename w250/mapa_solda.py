@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from matplotlib import get_data_path
 
-from .vistas import _medidas, _perfil
+from .vistas import _medidas, _perfil, fmt
 
 _INK, _TEAL, _RUST = "#132F41", "#006B67", "#B64D20"
 _MUTED, _GRID, _BLUE = "#425F70", "#D4E1E6", "#2059A5"
@@ -268,7 +268,7 @@ def _grafico(t, escolhido, faixas, dados, partes):
         rodape = f"Máximo afim em X = {_f(p['x_mm'], 2)} mm   •   Y = {_f(p['y_mm'], 2)} mm"
     else:
         c = dados[escolhido]
-        titulo = f"Filete de {_f(c['perna'], 0)} mm"
+        titulo = f"Filete de {fmt(c['perna'], 3)} mm"
         subtitulo = "Índices elásticos por estação ao longo do cordão"
         curvas = [("Uq", _BLUE, "Uq por comprimento"), ("Umax", _TEAL, "Uloc na garganta")]
         destaques = [("Pico de Uq", _indice(c["Uq"]), _BLUE),

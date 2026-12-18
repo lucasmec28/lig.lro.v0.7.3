@@ -7,6 +7,7 @@ Os 50 mm de cobrimento são a referência de estudo em modelo.tracao.
 from math import isfinite
 
 from .modelo import arruela29, tracao
+from .modelo.bitolas import BITOLAS
 from .modelo.geometria import geometria
 
 
@@ -46,9 +47,9 @@ def avisos(r, p, soldada=False, perna=None):
     A espessura do graute vem de r. Em p, graute é uma resistência (MPa).
     """
     alertas = _arruela(r, soldada, perna)
-    if r["tipo"] not in arruela29._SERIE:
+    if r["tipo"] not in BITOLAS:
         return alertas
-    db = arruela29._SERIE[r["tipo"]][0]
+    bitola = BITOLAS[r["tipo"]]
     g = geometria(r.get("perfil"), r["tipo"])
     b, l, x, y = g.B, g.L, g.ax, g.ay
     if not all(isfinite(p[k]) for k in ("bx", "by", "h", "ex", "ey")):
@@ -65,10 +66,8 @@ def avisos(r, p, soldada=False, perna=None):
         if falta:
             alertas.append("A projeção do graute a 45° ultrapassa o fuste em " +
                            ", ".join(falta) + f". Reservar {_mm(g)} a partir de cada borda da placa.")
-    # Mesmas porcas pesadas dos três detalhes do modelo. O raio aos vértices
-    # governa sobre o raio circular equivalente em D32, D38 e D44.
-    vertices, altura = tracao._PORCAS[round(db/tracao.IN, 8)]
-    ponta = r["hef"] + altura*tracao.IN + tracao._PONTA
+    # Mesma porca pesada da verificação da haste, com dimensões em polegadas.
+    ponta = r["hef"] + bitola.altura*tracao.IN + tracao._PONTA
     cob = tracao._COB
     inferior = p["h"] - ponta
     if inferior < -1.e-9:
@@ -80,7 +79,7 @@ def avisos(r, p, soldada=False, perna=None):
                        f"Para o cobrimento de referência de {_mm(cob)}, "
                        f"considerar altura de {_mm(ponta+cob)}.")
     if not fora:
-        lateral = min(mx-abs(p["ex"])+b/2-x, my-abs(p["ey"])+l/2-y) - vertices*tracao.IN/2
+        lateral = min(mx-abs(p["ex"])+b/2-x, my-abs(p["ey"])+l/2-y) - bitola.vertices*tracao.IN/2
         if lateral < cob - 1.e-9:
             alertas.append(f"Entre o vértice da porca enterrada e a face lateral do fuste "
                            f"restam {_mm(lateral)}. A referência do estudo é {_mm(cob)}. "

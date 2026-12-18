@@ -337,6 +337,10 @@ def premissas(obj,anc):
                       f"espessuras da alma e mesas de {_med(g.tw, '.10g')} e {_med(g.tf, '.10g')} mm.")
         textos[0] += (f" Trecho de pilar modelado de {_med(g.H, '.10g')} mm. "
                       "Entrada fora da campanha original. Conferir a malha e o detalhamento para esta seção.")
+    if r["tipo"] not in ("D32","D38","D44"):
+        textos.append("Bitola fora da campanha de referência. Conferir a rosca UNC e as porcas pesadas. "
+                      "A profundidade efetiva do modelo vai de 100 a 635 mm e difere de h₁ da Tabela 18. "
+                      "Verificar o detalhe efetivo da haste F1554 Gr. 55 independentemente da referência A36.")
     textos.append(resumo_apoio(obj))
     textos.extend(criterios_soldas(r))
     return textos

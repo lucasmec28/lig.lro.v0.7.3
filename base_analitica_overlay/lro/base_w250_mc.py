@@ -8,6 +8,8 @@ from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
 from .base_medidas import a11, conferencia_solda, linhas, notas
+from w250.modelo.bitolas import BITOLAS
+from w250.modelo.escopo31 import aviso_detalhe
 from w250.modelo.geometria import geometria
 from w250.modelo.soldas import incorporar
 from w250.modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios, excessos_fora_do_nominal
@@ -200,14 +202,17 @@ def _compactar(paragrafos):
 
 def _identificar_secao(doc, r, secao):
     """Identifica a geometria do cálculo nas duas versões da memória."""
-    if r.get("perfil") is not None:
+    adicional = r.get("perfil") is not None
+    detalhe = aviso_detalhe(r)
+    if adicional or detalhe:
         aviso = doc.add_paragraph()
         aviso.paragraph_format.keep_with_next = True
-        rotulo = aviso.add_run("Estudo sem liberação para projeto. Esta seção exige verificação independente da malha e do detalhe.")
+        rotulo = aviso.add_run("Estudo sem liberação para projeto. " + (
+            "Esta seção exige verificação independente da malha e do detalhe." if adicional else detalhe))
         rotulo.bold = True
         rotulo.font.color.rgb = RGBColor.from_string("913C13")
     doc.add_paragraph(f"{secao.nome} A572 Gr. 50, placa A36 de {_med(secao.B)} × {_med(secao.L)} × {_med(r['t'])} mm e "
-                      f"4 hastes ASTM F1554 Gr. 55 de Ø {_med(r['diametro'])} mm. "
+                      f"4 hastes ASTM F1554 Gr. 55 de {BITOLAS[r['tipo']].nome} (Ø {_med(r['diametro'])} mm). "
                       f"Malha {r['malha']}. " + detalhe_soldas(r))
     if r.get("perfil"):
         dimensoes = doc.add_paragraph(
@@ -840,7 +845,8 @@ def word(obj, anc, alternativa=None, curta=False, projeto='', figuras=None):
     r = obj["resumo"]
     secao = geometria(r.get("perfil"), r["tipo"])
     codigo = r.get("id", "Livre")
-    doc = _doc(curta, f"{versao(obj)}   /   {codigo}", secao, em_estudo=r.get("perfil") is not None)
+    doc = _doc(curta, f"{versao(obj)}   /   {codigo}", secao,
+               em_estudo=r.get("perfil") is not None or bool(aviso_detalhe(r)))
     if figuras is None:
         from w250.figuras import gerar
         figuras=gerar(obj,anc)

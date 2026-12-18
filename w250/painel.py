@@ -3,6 +3,7 @@ import math
 import streamlit as st
 from lro.base_medidas import ajudas, a11, avisos_estudo, conferencia_solda, linhas, notas, minimos_bloco
 from .modelo.ancoragem import cenarios
+from .modelo.bitolas import BITOLAS
 from .modelo.geometria import geometria
 from .modelo.tracao import conferir_altura
 from .dados import ler, _indice, novos, novos_apoio
@@ -138,9 +139,8 @@ def acoes_livres():
 
 
 def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.,perfil=None):
-    # Parâmetros geométricos iguais aos de junta.detalhes e solidos.coordenadas.
-    db,df,lado,ta,g={"D32":(31.75,50.,75.,9.5,60.),"D38":(38.1,50.,75.,12.5,60.),
-                     "D44":(44.45,60.,100.,12.5,70.)}[tipo]
+    produto = BITOLAS[tipo]
+    db,df,lado,ta,g = produto.db, produto.furo, produto.lado, produto.ta, produto.gr
     geo=geometria(perfil,tipo)
     x,y=geo.ax,geo.ay
     r=dict(tipo=tipo,t=t,d=d,alma=alma,solda=solda,recuo=recuo,
@@ -149,7 +149,7 @@ def medidas_previas(tipo,t,d,hef,curta,p,alma=6,solda="filetes",recuo=0.,perfil=
         r["perfil"]=perfil
     v=a11(dict(resumo=r,hastes=[dict(x_mm=x,y_mm=y)]),dict(painel=p,graute_MPa=p['graute']))
     le=t+ta+g+(min(180,hef) if curta else hef)
-    st.markdown(f"**Placa {fmt(v['b'])} × {fmt(v['l'])} × {fmt(t)} mm**  ·  Hastes Ø{fmt(db)} mm a {fmt(2*x)} × {fmt(2*y)} mm  ·  "
+    st.markdown(f"**Placa {fmt(v['b'])} × {fmt(v['l'])} × {fmt(t)} mm**  ·  Hastes Ø{fmt(db, 3)} mm a {fmt(2*x)} × {fmt(2*y)} mm  ·  "
         f"Furo Ø{fmt(df)} mm  ·  Arruela {fmt(lado)} × {fmt(lado)} × {fmt(ta)} mm")
     st.caption(f"O modelo ajusta a planta e a posição das hastes à seção e à bitola. Graute de {fmt(g)} mm, comprimento elástico da haste de {fmt(le)} mm. "
                "O embutimento vai do topo do concreto ao apoio da porca enterrada. Exclui graute e placa.")

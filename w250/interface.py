@@ -6,14 +6,16 @@ from lro.base_w250_mc import word
 from . import recursos31, desenho31, interferencias31, escopo_ui, painel, mapa_solda, sensibilidade as sa
 from .modelo import arruela29
 from .modelo.geometria import geometria
-from . import secoes, importar
+from . import secoes, importar, lote_ui
 from .modelo.premissas import tabelas_apoio, leitura_apoio, hipoteses_rigidez
 from .modelo.premissas import resumo_armadura, tabela_armadura, resumo_ancoragem_apoios
 from .modelo.detalhe29 import aplicar
 from .modelo import leitura30
 from .modelo.leitura29 import tabelas as tabelas29, textos as textos29
 from .dados import acervo29, casos_integral, ler, correspondente, adicionais, novos, novos_apoio, comparaveis
-from .modelo.soldas import incorporar, MODOS, MESAS, ALMAS, malhas
+from .modelo.bitolas import BITOLAS
+from .modelo.escopo31 import aviso_detalhe
+from .modelo.soldas import incorporar, MODOS, malhas
 from .modelo.premissas import detalhe_soldas
 import streamlit as st
 import os, json, subprocess, sys
@@ -84,6 +86,10 @@ def _editar_caso(r):
     secoes.referencia()
     estado = st.session_state
     estado.pop("w250_origem_json", None)
+    for k in list(estado):
+        if k.startswith(("w250_linha_", "w250_ids_lote", "w250_seq_lote", "w250_cache_lote",
+                         "w250_nome_inicial", "w250_escolha_lote", "w250_guardar_lote")):
+            estado.pop(k, None)
     estado["w250_origem"] = "Nova combinação"
     estado["ultimo_w250_presets"] = "Livre"
     estado.pop("w250_calculado", None)
@@ -95,9 +101,9 @@ def _editar_caso(r):
                   curta=bool(r["curta"]), escala=r["escala"])
     opcoes[chave] = i
     if r["d"]:
-        opcoes["d"] = int(r["d"])
+        opcoes["d"] = float(r["d"])
     if r["alma"]:
-        opcoes["alma"] = int(r["alma"])
+        opcoes["alma"] = float(r["alma"])
     for k, v in opcoes.items():
         estado["ultimo_w250_"+k] = v
 
@@ -297,7 +303,7 @@ def _abrir_json():
 def _salvar_json(args, so_rigido, projeto, p, detalhe, origem):
     dados = args if so_rigido else dict(args, apoio_elastico=dict(h=p["h"], fck=p["fck"]))
     perfil = args.get("perfil")
-    if st.sidebar.checkbox("Incluir projeto, fuste e arruelas no JSON", key="w250_salvar_projeto"):
+    if "lote" in origem or st.sidebar.checkbox("Incluir projeto, fuste e arruelas no JSON", key="w250_salvar_projeto"):
         dados = importar.projeto(dados, projeto, p, detalhe, origem)
         titulo = "Salvar projeto da base"
         nome = secoes.prefixo(perfil) + "projeto.json"
@@ -305,7 +311,7 @@ def _salvar_json(args, so_rigido, projeto, p, detalhe, origem):
         titulo = "Salvar entradas do MEF"
         nome = "entrada_W250.json" if perfil is None else secoes.prefixo(perfil)+"entrada.json"
     try:
-        if dados.get("origem", {}).get("combinacoes"):
+        if dados.get("origem", {}).get("combinacoes") or "lote" in origem:
             texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         else:
             texto = json.dumps(dados, indent=2, allow_nan=False)
@@ -316,12 +322,25 @@ def _salvar_json(args, so_rigido, projeto, p, detalhe, origem):
     st.sidebar.download_button(titulo, texto, nome, "application/json", on_click="ignore")
 
 
-def _arruelas():
+def _perna(coluna, rotulo, chave, padrao):
+    # Na penetração total, zero indica ausência do filete. Ao voltar a filetes
+    # usa-se a última perna positiva ou o valor de partida.
+    valor = float(st.session_state.get("ultimo_"+chave) or padrao)
+    perna = coluna.number_input(rotulo, min_value=.1, value=valor, step=.5,
+                               format="%.2f", key=chave,
+                               help="Digite a perna em mm com até duas casas decimais. "
+                                    "Confira os limites de fabricação e o espaço para a solda.")
+    painel.guardar(chave)
+    return perna
+
+
+def _arruelas(tipo="D38"):
     soldada=st.checkbox("Arruelas superiores soldadas à placa",key="w250_arruela_soldada",
         help="Exige quatro arruelas especiais centradas e soldadas pelo perímetro. Não se solda a haste.")
     perna=None
     if soldada:
-        perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,st.session_state.get("ultimo_w250_arruela_perna",6.),.5,key="w250_arruela_perna")
+        inicial = st.session_state.get("ultimo_w250_arruela_perna", importar.perna_arruela_inicial(tipo))
+        perna=st.number_input("Perna do filete das arruelas (mm)",1.,15.,inicial,.5,key="w250_arruela_perna")
         st.caption("Com corte, V/4 depende do ajuste e da centragem das quatro arruelas e da solda perimetral em obra. "
                    "A solda de cada arruela deve desenvolver a resistência integral da haste ao corte.")
     else:
@@ -370,6 +389,7 @@ def render():
     if so_rigido:
         st.info("Consulta parcial com apoio rígido. Desmarque a opção no painel lateral para verificar as quatro rigidezes.")
     resolver_agora=False
+    pacote_lote=None
     if op == "Campanha calculada":
         st.markdown("**Campanha de referência · W 250 × 44,8**")
         st.caption("A indicação de 4 rigidezes vale para fck de 25 MPa e altura de 900 mm. "
@@ -391,6 +411,11 @@ def render():
         perfil = secoes.selecionar()
         secao = geometria(perfil)
         nome,acoes=painel.acoes_livres()
+        origem, casos, erro_lote = {}, None, None
+        if nome == "Livre":
+            origem, casos, erro_lote = lote_ui.entradas(acoes, st.session_state.get("w250_origem_json", {}))
+        else:
+            st.caption("Selecione Livre no painel lateral para adicionar combinações.")
         rotulos = {"filetes":"Filetes nas mesas e na alma",
                    "mista":"Penetração total nas mesas e filetes na alma",
                    "total":"Penetração total nas mesas e na alma"}
@@ -406,25 +431,26 @@ def render():
         c = st.columns(3)
         op_t=importar.ESPESSURAS
         t = c[0].selectbox(
-            "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,5),
+            "Espessura da chapa (mm)", op_t,index=painel.lembrar("w250_tp",op_t,op_t.index(44.5)),
+            format_func=painel.fmt,
             key="w250_tp",help="As espessuras disponíveis correspondem às malhas do estudo."
         )
         d = alma = 0
         if modo == "filetes":
-            d = c[1].selectbox("Perna nas mesas (mm)", MESAS, index=painel.lembrar("w250_d",MESAS,3),key="w250_d")
-            painel.guardar("w250_d")
+            d = _perna(c[1], "Perna nas mesas (mm)", "w250_d", 10.)
         else:
             c[1].metric("Mesas • PT", f"{painel.fmt(secao.tf)} mm")
         if modo != "total":
-            alma = c[2].selectbox("Perna na alma (mm)", ALMAS, index=painel.lembrar("w250_alma",ALMAS), key="w250_alma")
-            painel.guardar("w250_alma")
+            alma = _perna(c[2], "Perna na alma (mm)", "w250_alma", 6.)
         else:
             c[2].metric("Alma • PT", f"{painel.fmt(secao.tw)} mm")
         c = st.columns(2)
-        tipos = {"D38": "1½″", "D32": "1¼″", "D44": "1¾″ • placa ampliada"}
-        tipo = c[0].selectbox("Chumbadores", list(tipos), format_func=tipos.get,key="w250_tipo",index=painel.lembrar("w250_tipo",list(tipos)))
+        tipos = list(BITOLAS)
+        tipo = c[0].selectbox("Chumbadores", tipos, key="w250_tipo",
+                              format_func=lambda k: f"{BITOLAS[k].nome} · Ø{painel.fmt(BITOLAS[k].db, 3)} mm",
+                              index=painel.lembrar("w250_tipo",tipos,tipos.index("D38")))
         hef = c[1].number_input("Embutimento efetivo (mm)", 100.0, 635.0, st.session_state.get("ultimo_w250_hef",400.0), 10.0,key="w250_hef",help="Faixa numérica do estudo de 100 a 635 mm. Não é um intervalo normativo.")
-        detalhe29,caminho=_arruelas()
+        detalhe29,caminho=_arruelas(tipo)
         with st.sidebar.expander("Malha e hipóteses do modelo"):
             lista_malhas = malhas(modo,d)
             chave = "w250_terminacaoPT" if modo!="filetes" else ("w250_terminacao10" if d>=10 else "w250_terminacao6")
@@ -454,9 +480,15 @@ def render():
             args["perfil"]=perfil
         if any(acoes[3:]):
             args["caminho"]=caminho
+        try:
+            importar.validar_soldas(args)
+        except ValueError as exc:
+            st.warning(str(exc))
+            st.stop()
+        if aviso := aviso_detalhe(args):
+            st.warning(aviso)
         ri,detalhe=painel.medidas_previas(tipo,t,d,hef,curta,p,alma=alma,solda=modo,recuo=5. if i==10 else 0.,perfil=perfil)
         png,avisos=_previa(ri,p,detalhe29,acoes)
-        origem = st.session_state.get("w250_origem_json", {}) if nome == "Livre" else {}
         for aviso in importar.avisos(origem, acoes):
             st.warning(aviso)
             avisos.append(aviso)
@@ -464,25 +496,44 @@ def render():
         impedimento=painel.validar(args,p,detalhe)
         if impedimento:
             (st.warning if any(acoes) else st.caption)(impedimento)
+        if casos is not None:
+            if so_rigido:
+                st.warning("Desmarque a consulta exclusiva ao apoio rígido para verificar o lote.")
+                erro_lote = "A envoltória requer as quatro rigidezes do concreto."
+            st.sidebar.caption("O JSON do lote inclui todas as combinações, o projeto, o fuste e as arruelas.")
         _salvar_json(args, so_rigido, projeto, p, detalhe29, origem)
         titulo_mc = importar.titulo_mc(projeto, origem, acoes)
-        st.caption(
-            "A resolução de uma nova combinação pode levar alguns minutos. O fck e a altura do fuste afetam a rigidez. Após editá-los, recalcule o apoio."
-        )
-        if st.button("Resolver pelo MEF", type="primary",disabled=bool(impedimento)) and not impedimento:
-            resolver_agora=True
-            st.session_state.pop("w250_calculado", None)
-            try:
-                with st.spinner("Calculando a distribuição das forças e os contatos…"):
-                    st.session_state.w250_calculado = (args, mef(args))
-            except ValueError as e:
-                st.error(str(e))
-        if impedimento or "w250_calculado" not in st.session_state:
-            st.stop()
-        ant, obj = st.session_state.w250_calculado
-        if ant != args:
-            st.info("Entradas modificadas. Recalcule a combinação.")
-            st.stop()
+        if casos is not None:
+            if erro_lote and not casos:
+                st.stop()
+            rotulo, obj, pacote_lote = lote_ui.verificar(
+                args, p, detalhe29, casos, projeto, impedimento or erro_lote, mef)
+            editada = rotulo == origem.get("combinacao") and importar.alterada(origem, acoes)
+            titulo_mc = " · ".join(filter(None, [projeto, rotulo])) + (" (ações editadas)" if editada else "")
+            avisos = interferencias31.avisos(ri,p,**detalhe29)
+            if detalhe29["soldada"]:
+                avisos.extend(interferencias31.transicoes(ri,p,casos[rotulo][3:5]))
+            avisos.extend(importar.avisos(dict(detalhe_preliminar=origem.get("detalhe_preliminar", False),
+                                               Mz_kNm=casos[rotulo][5]), casos[rotulo][:5]))
+            st.text("Resultado individual · " + titulo_mc)
+        else:
+            st.caption(
+                "A resolução de uma nova combinação pode levar alguns minutos. O fck e a altura do fuste afetam a rigidez. Após editá-los, recalcule o apoio."
+            )
+            if st.button("Resolver pelo MEF", type="primary",disabled=bool(impedimento)) and not impedimento:
+                resolver_agora=True
+                st.session_state.pop("w250_calculado", None)
+                try:
+                    with st.spinner("Calculando a distribuição das forças e os contatos…"):
+                        st.session_state.w250_calculado = (args, mef(args))
+                except ValueError as e:
+                    st.error(str(e))
+            if impedimento or "w250_calculado" not in st.session_state:
+                st.stop()
+            ant, obj = st.session_state.w250_calculado
+            if ant != args:
+                st.info("Entradas modificadas. Recalcule a combinação.")
+                st.stop()
         n = obj["resumo"]["id"]
         if n=="Livre":
             n="Nova_"+nome
@@ -491,7 +542,10 @@ def render():
     try:
         referencia=incorporar(obj)
         avaliar(referencia,**p)
-        obj=_apoio(referencia,p,so_rigido,detalhe29,resolver_agora)
+        if pacote_lote is not None:
+            obj=sa.integrar(referencia,pacote_lote,p,detalhe=detalhe29)
+        else:
+            obj=_apoio(referencia,p,so_rigido,detalhe29,resolver_agora)
         sol = obj["soldas"]
         pt = obj.get("penetracao")
     except (ValueError, ArithmeticError, KeyError) as exc:
@@ -856,7 +910,7 @@ def render():
                "O nome do projeto é editável no painel lateral.")
     exp = dict(
         obj,
-        ancoragem=anc, projeto=projeto, revisao="R31", mapa_chapa=bool(figs["mef"]),
+        ancoragem=anc, projeto=titulo_mc if pacote_lote else projeto, revisao="R31", mapa_chapa=bool(figs["mef"]),
         armadura_alternativa=alt,
         premissas=premissas(obj, anc),
         medidas=medidas,

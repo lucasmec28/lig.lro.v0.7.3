@@ -7,6 +7,7 @@ from soldas import incorporar, validar_detalhe
 from placa import leitura_placa
 from campos import extrair, assinatura
 from rigidez import estimar, FATORES
+from bitolas import BITOLAS
 from pathlib import Path
 import sys
 from contextlib import redirect_stdout
@@ -20,7 +21,7 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
     if any(isinstance(x,bool) or not isinstance(x,(float,int,np.number)) for x in [*acoes,t,d,alma,hef,i,escala]):
         raise ValueError('São necessários valores numéricos.')
     if not all(map(np.isfinite,[*acoes,escala,hef])) or not any(acoes) or len(acoes)!=5:raise ValueError("Ações não finitas ou nulas.")
-    if not (100<=hef<=635 and .5<=escala<=2. and t in [19,22,25,32,38,44.5,50,63] and tipo in ['D32','D38','D44']):raise ValueError('Parâmetros fora do intervalo de estudo.')
+    if not (100<=hef<=635 and .5<=escala<=2. and t in [9.5,12.7,16,19,22,25,32,38,44.5,50,63] and tipo in BITOLAS):raise ValueError('Parâmetros fora do intervalo de estudo.')
     if caminho is not None and (caminho not in ('solta','soldada') or ct):
         raise ValueError('O caminho de corte exige solta ou soldada e transferência integral pelas soldas.')
     c='B' if any(acoes[1:]) else ('C1' if acoes[0]>0 else 'T1')
@@ -35,9 +36,11 @@ def calcular(acoes,t=32,d=10,tipo='D38',hef=400.,i=8,escala=1.,curta=False,ct=0,
     padrao=f'{c}_{tipo}_{i}_{int(d) if 0<d<10 else 10}'
     f=pasta/'inicios'/(padrao+'.npz')
     seed=None
-    if perfil is None and f.exists() and not os.getenv('FRIO'):
+    usar_inicio=(perfil is None and tipo in ('D32','D38','D44') and t>=19 and
+                 solda=='filetes' and d in (6,8,9,10,11,12) and alma in (6,7,8) and not os.getenv('FRIO'))
+    if usar_inicio and f.exists():
         seed=np.load(f)['active']
-    elif perfil is None and not os.getenv("FRIO") and (pasta.parent/"resultados.zip").is_file():
+    elif usar_inicio and (pasta.parent/"resultados.zip").is_file():
         from io import BytesIO
         from zipfile import ZipFile
         with ZipFile(pasta.parent/"resultados.zip") as pacote:

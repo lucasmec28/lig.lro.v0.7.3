@@ -5,6 +5,10 @@ no local, porca pesada como cabeça, sem contribuição de armadura. Hipóteses,
 limites e contas públicas em Tracao.md. Este módulo não aprova a ligação.
 """
 from itertools import combinations
+if __package__:
+    from .bitolas import BITOLAS
+else:
+    from bitolas import BITOLAS
 from math import fsum, hypot, isfinite, pi, sqrt
 
 IN = 25.4                         # mm
@@ -14,8 +18,7 @@ PHI = 0.70                        # tabelas 17.5.3(b) e (c)
 FACES = ('-X', '+X', '-Y', '+Y')
 # Envoltória de verificação de montagem, em polegadas. Porca heavy hex.
 # Chaves = diâmetro. Valores = distância entre vértices e altura máximas.
-_PORCAS = {.875: (1.660, .885), 1.25: (2.309, 1.251),
-           1.50: (2.742, 1.505), 1.75: (3.175, 1.759)}
+_PORCAS = {round(b.db/IN,8): (b.vertices, b.altura) for b in BITOLAS.values()}
 _PONTA = 10.   # mm abaixo da porca. Hipótese de estudo
 _COB = 50.     # mm. Referência de estudo, sujeita ao projeto de durabilidade
 

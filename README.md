@@ -1,5 +1,6 @@
-# Ligações LRO · revisão de 16/12/2026
+# Ligações LRO · revisão de 17/12/2026
 
+- [Base I/H 3D com várias combinações](docs/BASE_IH_COMBINACOES.md). Importação e exportação em JSON, espessuras adicionais, filetes digitados e envoltória por critério.
 - [Base W biaxial • R31](docs/BASE_W250_R31.md). Entrada direta pelo modelo 3D do W 250 × 44,8, sem enrijecedores. Moldura verde no escopo local, com filetes e apoio deformável. Arruelas soltas com corte ficam em triagem. A prancha cotada e os alertas acompanham as duas memórias Word.
 - [Base W biaxial • R30](docs/BASE_W250_R30.md). Verificação por fileira, sensibilidade da raiz das hastes, controle do fuste e memórias Word atualizadas. Moldura laranja.
 

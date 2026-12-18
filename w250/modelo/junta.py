@@ -2,17 +2,15 @@
 import os
 for _k in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):os.environ[_k]='1'
 from solidos import *
+from bitolas import BITOLAS
 from simetria import simetria,meia
 from numpy.linalg import norm
 from scipy.spatial import cKDTree
 tau=0.6*485/1.35
 def detalhes(tipo,t,hef=400.,ancora_curta=False):
-    # UNC. Referências de rosca Portland Bolt e área de apoio heavy hex DG1 tabela 4-2.
-    db,At,Ar,Abr,ta,gr,pad,rad={
-        'D32':(31.75,.969,.890,2.24,9.5,60.,37.5,25.),
-        'D38':(38.10,1.405,1.294,3.12,12.5,60.,37.5,25.),
-        'D44':(44.45,1.90,1.74,4.14,12.5,70.,50.,30.)}[tipo]
-    return Obj(db=db,pad=pad,rad=rad,ta=ta,At=At*645.16,Ar=Ar*645.16,Abr=Abr*645.16,
+    b=BITOLAS[tipo]
+    db,gr,ta=b.db,b.gr,b.ta
+    return Obj(db=db,pad=b.lado/2,rad=b.furo/2,ta=ta,At=b.At*645.16,Ar=b.Ar*645.16,Abr=b.Abr*645.16,
         gr=gr,hef=hef,soldada=False,fy=379.,fu=517.,arm=t/2+gr+db/2,
         Le=t+ta+gr+(min(hef,180.) if ancora_curta else hef))
 def cortar(q):
@@ -44,7 +42,7 @@ def cortar(q):
     q.lo=lo;q.up=up;q.aw=np.array(k);q.areas=np.array(a);q.ords=ords
 def montar(c,t,d,i,tipo,ct,acoes=None,hef=400.,ancora_curta=False,alma=6.,solda='filetes',perfil=None):
     p=detalhes(tipo,t,hef,ancora_curta)
-    q=mesh(c,i,t,d,pad=p.pad,rad=p.rad,alma=alma,solda=solda,perfil=perfil)
+    q=mesh(c,i,t,d,pad=p.pad,rad=p.rad,alma=alma,solda=solda,perfil=perfil,tipo=tipo)
     q.par=p;q.tipo=tipo
     if acoes is not None:
         N,Mx,My,Vx,Vy=acoes

@@ -58,7 +58,7 @@ def test_criterios_separados():
 
 @pytest.mark.parametrize("modo,d,alma,i,e", [
     ("total",0,6,8,1.), ("mista",10,6,8,1.), ("total",0,0,8,.5),
-    ("mista",0,8,10,1.), ("filetes",11,0,8,1.), ("filetes",10,9,8,1.),
+    ("mista",0,8,10,1.), ("filetes",11,0,8,1.), ("filetes",10,-1,8,1.),
     ("filetes",9,6,8,1.), ("ignorado",0,0,8,1.)])
 def test_detalhe_incoerente(modo,d,alma,i,e):
     with pytest.raises(ValueError):
@@ -96,21 +96,21 @@ def test_editar_e_recalcular():
     assert not a.exception
     assert a.radio(key="w250_presets").value == "Livre"
     assert a.number_input(key="w250_LivreN").value == -160
-    assert a.selectbox(key="w250_d").value == 11
-    assert a.selectbox(key="w250_alma").value == 6
+    assert a.number_input(key="w250_d").value == 11
+    assert a.number_input(key="w250_alma").value == 6
     for modo, nome in (("filetes","T1_11_6"), ("mista","T1_Mista"), ("total","T1_PT")):
         a.radio(key="w250_solda").set_value(modo).run()
         assert not a.exception
         assert len(a.get("download_button")) == 1
-        assert ("w250_d" in [x.key for x in a.selectbox]) == (modo == "filetes")
-        assert ("w250_alma" in [x.key for x in a.selectbox]) == (modo != "total")
+        assert ("w250_d" in [x.key for x in a.number_input]) == (modo == "filetes")
+        assert ("w250_alma" in [x.key for x in a.number_input]) == (modo != "total")
         assert ("w250_escala" in [x.key for x in a.selectbox]) == (modo != "total")
         next(x for x in a.button if x.label=="Resolver pelo MEF").click().run()
         assert not a.exception
         assert len(a.get("download_button")) == 5
         assert a.session_state["w250_calculado"][1]["resumo"]["id"] == nome
     a.radio(key="w250_solda").set_value("filetes").run()
-    assert a.selectbox(key="w250_d").value == 11
-    a.selectbox(key="w250_alma").select(7).run()
+    assert a.number_input(key="w250_d").value == 11
+    a.number_input(key="w250_alma").set_value(7.).run()
     assert not a.exception and len(a.get("download_button")) == 1
     assert any("Recalcule" in x.value for x in a.info)

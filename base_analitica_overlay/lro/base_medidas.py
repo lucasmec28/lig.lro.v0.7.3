@@ -84,9 +84,10 @@ def a03(d, p, det):
 def a11(obj, anc):
     """Usa a mesma geometria na prévia, no resultado do MEF e na memória."""
     from w250.modelo.geometria import geometria
+    from w250.modelo.bitolas import BITOLAS
 
     r, p = obj["resumo"], anc["painel"]
-    bitola = {"D32": "1 1/4″", "D38": "1 1/2″", "D44": "1 3/4″"}[r["tipo"]]
+    bitola = BITOLAS[r["tipo"]].nome
     g = geometria(r.get("perfil"), r["tipo"])
     b, l = g.B, g.L
     x, y = abs(obj["hastes"][0]["x_mm"]), abs(obj["hastes"][0]["y_mm"])

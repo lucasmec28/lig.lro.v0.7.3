@@ -2,11 +2,12 @@
 import json
 from math import isfinite
 
-from .modelo.geometria import perfil
-from .modelo.soldas import validar_detalhe
+from .modelo.bitolas import BITOLAS
+from .modelo.geometria import geometria, perfil
+from .modelo.soldas import validar_detalhe, validar_espaco
 
 FAMILIA = "lro_base_ih_3d"
-ESPESSURAS = (19, 22, 25, 32, 38, 44.5, 50, 63)
+ESPESSURAS = (9.5, 12.7, 16, 19, 22, 25, 32, 38, 44.5, 50, 63)
 LIMITE = 256 * 1024
 
 
@@ -30,6 +31,18 @@ def _numero(valor, nome):
     return float(valor)
 
 
+def validar_soldas(a):
+    """Aplica ao JSON e à tela os mesmos limites de representação da malha."""
+    validar_detalhe(a["solda"], a["d"], a["alma"], a["i"], a["escala"])
+    geo = geometria(a.get("perfil"), a["tipo"])
+    validar_espaco(a["solda"], a["d"], a["alma"], geo, BITOLAS[a["tipo"]].lado/2)
+
+
+def perna_arruela_inicial(tipo):
+    """Valor de partida editável quando o arquivo não especifica a perna."""
+    return 4. if tipo in ("D19", "D22") else 6.
+
+
 def _entradas(a):
     _campos(a, "entradas do MEF", "acoes t d tipo i hef escala curta",
             "alma solda perfil caminho apoio_elastico")
@@ -40,17 +53,17 @@ def _entradas(a):
     a.setdefault("alma", 6)
     for k in ("t", "d", "i", "hef", "escala", "alma"):
         _numero(a[k], k)
-    if a["t"] not in ESPESSURAS or a["tipo"] not in ("D32", "D38", "D44"):
+    if a["t"] not in ESPESSURAS or not isinstance(a["tipo"], str) or a["tipo"] not in BITOLAS:
         raise ValueError("Chapa ou chumbador indisponível no formulário.")
     if not 100 <= a["hef"] <= 635 or type(a["curta"]) is not bool:
         raise ValueError("Confira o embutimento de 100 a 635 mm e a opção de trecho curto.")
     if a["escala"] not in (.5, 1., 2.):
         raise ValueError("Rigidez dos filetes indisponível no formulário.")
-    validar_detalhe(a["solda"], a["d"], a["alma"], a["i"], a["escala"])
     if "perfil" in a:
         if a["perfil"] is None:
             raise ValueError("Omita o perfil para usar a seção de referência.")
         a["perfil"] = perfil(a["perfil"])
+    validar_soldas(a)
     if "caminho" in a and a["caminho"] not in ("solta", "soldada"):
         raise ValueError("Caminho de corte desconhecido.")
     if "apoio_elastico" in a:
@@ -97,6 +110,33 @@ def para_painel(conteudo):
     return _normalizar(obj), completo
 
 
+def validar_lote(origem):
+    if "lote" not in origem:
+        return
+    dados = origem["lote"]
+    _campos(dados, "lote", "principal linhas selecao")
+    linhas, selecao = dados["linhas"], dados["selecao"]
+    if not isinstance(linhas, list) or not isinstance(selecao, list):
+        raise ValueError("Confira as linhas do lote e a seleção de combinações.")
+    if len(linhas) > 1999:
+        raise ValueError("O arquivo permite até 2.000 linhas de esforços digitadas.")
+    serie = origem.get("combinacoes", {})
+    if any(not isinstance(k, str) or k not in serie for k in selecao):
+        raise ValueError("O lote contém combinação ausente na série.")
+    nomes = [dados["principal"], *selecao]
+    for linha in linhas:
+        if not isinstance(linha,list) or len(linha) != 6:
+            raise ValueError("Informe nome, N, Mx, My, Vx e Vy em cada linha.")
+        nomes.append(linha[0])
+        for valor in linha[1:]:
+            _numero(valor, "esforços do lote")
+    if any(not isinstance(k,str) or not k.isprintable() or not k.strip() or
+           k != k.strip() or len(k)>80 for k in nomes):
+        raise ValueError("Use nomes de combinação de 1 a 80 caracteres.")
+    if len(set(nomes)) != len(nomes):
+        raise ValueError("Use um nome diferente para cada combinação do lote.")
+
+
 def _serie(origem):
     if "combinacoes" not in origem:
         if "combinacao" in origem:
@@ -141,6 +181,7 @@ def _normalizar(obj):
     if "Mz_kNm" in origem:
         _numero(origem["Mz_kNm"], "Mz_kNm")
     _serie(origem)
+    validar_lote(origem)
     if "detalhe_preliminar" in origem and type(origem["detalhe_preliminar"]) is not bool:
         raise ValueError("Indique detalhe_preliminar como verdadeiro ou falso.")
     if completo:
@@ -165,7 +206,7 @@ def _normalizar(obj):
         p = dict(bx=700., by=800., ex=0., ey=0., h=apoio.get("h", 900.),
                  fck=fck, fc_aci=fck, graute=2*fck)
         soldada = a.get("caminho") == "soldada"
-        arr = dict(soldada=soldada, perna=6. if soldada else None)
+        arr = dict(soldada=soldada, perna=perna_arruela_inicial(a["tipo"]) if soldada else None)
 
     for k in p:
         p[k] = _numero(p[k], k)

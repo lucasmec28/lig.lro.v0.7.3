@@ -21,8 +21,8 @@ ADDON_SHA256 = '78ea4b63bfaa46b4109e78ece78f8c5b34240045584fc6eb2b01742fbddb03ab
 
 # Os módulos versionados do checkout já estão incluídos na distribuição compacta.
 BIAXIAL_FILES = {
-    'lro/base_medidas.py': 'ee0cf49deb4c5d3b9d833db9120ea4c86be8ffa22137946caa83e11b13ef3c39',
-    'lro/base_w250_mc.py': '19143bf76f261d7999dd403b94fea33161eefd7a6e35c89edfb95037ef54b99b',
+    'lro/base_medidas.py': '0ff83111d9fad77e2f0ee4f52003e3cca246237e9b1ce1be10514e9681f1edf9',
+    'lro/base_w250_mc.py': '2cd27a117be2c2dabd478445a15fced7ac5bd0e770d512029f0da63facbd3eec',
     'lro/base_analitica.py': '7f7c0ba8abe5292cf4cd45277c04d6fe21d71640aa2e0e731da3c92bfa2379fd',
     'lro/base_analitica_componentes.py': '2af724084e33dffd950d31aecff3d876ba193d3602d19309ea880581fcbf20cc',
     'lro/base_analitica_desenho.py': '336eb0e163d373621fad0c31574035c818ed81881e8a1e04f0f47eadace2b79d',

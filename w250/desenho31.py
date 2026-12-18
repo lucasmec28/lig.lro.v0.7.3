@@ -181,7 +181,7 @@ def _corte(c,geo,t,g,db,df,lado,ta,soldada,perna,hef,bx,ex,h,mesa,modo,recuo):
         for k in (1,2,3):
             yy=y-.075*db*s*k
             c.linha([(x-raio,yy),(x+raio,yy)],_AZ,1)
-    # Cotas compactas à direita. As legendas não se sobrepõem para t = 19 mm.
+    # Deslocar o rótulo de t quando a chapa fina deixar as duas cotas próximas.
     u = 1190
     for v,ref in [(placa,centro+a),(fundo,centro+a),(concreto,centro+a+g*s),(apoio,centro+hx*s+an)]:
         c.linha([(ref+4,v),(u+6,v)], _EIXO, 1)
@@ -228,7 +228,10 @@ def _locacao(c,b,l,hx,hy,bx,by,ex,ey,h):
 
 def _arruela(c,lado,ta,db,df,soldada,perna):
     c.texto(1511,536,"Arruela superior",27,AZUL,bold=True)
-    x,y,m=1511,665,80
+    # Nas bitolas menores, limitar a largura total do detalhe, incluindo o
+    # filete digitado. O desenho mantém a razão entre lado, furo e solda.
+    x,y=1511,665
+    m=min(80., 101.*lado/(lado+2*perna)) if soldada else 80.
     if soldada:
         d = 2*m*perna/lado
         c.ret(x-m-d,y-m-d,x+m+d,y+m+d,COBRE)
@@ -241,7 +244,7 @@ def _arruela(c,lado,ta,db,df,soldada,perna):
     c.linha([(x-9,y),(x+9,y)],COTA,2)
     c.linha([(x,y-9),(x,y+9)],COTA,2)
     c.texto(x,803,f"{fmt(lado)} × {fmt(lado)} × {fmt(ta)}",25,AZUL,bold=True)
-    c.texto(x,846,f"Furo Ø{fmt(db+1.5)}",22,COTA)
+    c.texto(x,846,f"Furo Ø{fmt(db+1.5,3)}",22,COTA)
     rot=f"Soldada · perna {fmt(perna)}" if soldada else "Solta"
     c.texto(x,884,rot,23,COBRE if soldada else COTA,bold=True)
 
@@ -272,7 +275,7 @@ def _gerar(tipo,t,mesa,alma,modo,recuo,db,df,lado,ta,g,hef,bx,by,h,ex,ey,soldada
     for x0,x1 in [(24,588),(637,1303)]:
         c.ret(x0,767,x1,905,CLARO)
     c.texto(306,799,f"Chapa {fmt(b)} × {fmt(l)} × {fmt(t)}",25,AZUL,bold=True)
-    c.texto(306,843,f"4 hastes Ø{fmt(db)}   ·   4 furos Ø{fmt(df)}",23,COTA)
+    c.texto(306,843,f"4 hastes Ø{fmt(db,3)}   ·   4 furos Ø{fmt(df,3)}",23,COTA)
     a="PT" if modo=="total" else fmt(alma)
     m="PT" if modo!="filetes" else fmt(mesa)
     soldas = f"Soldas   ·   Mesas {m}   /   Alma {a}"

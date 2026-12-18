@@ -1,6 +1,10 @@
 """Geometria em mm de uma seção I/H centrada, com mesas iguais e paralelas."""
 from math import ceil, isfinite
 from types import SimpleNamespace
+if __package__:
+    from .bitolas import BITOLAS
+else:
+    from bitolas import BITOLAS
 
 REFERENCIA = dict(nome="W 250 × 44,8", d=266., bf=148., tw=7.6, tf=13., r=10.)
 MEDIDAS = ("d", "bf", "tw", "tf", "r")
@@ -34,7 +38,7 @@ def perfil(p=None):
 
 def geometria(p=None, tipo="D38"):
     """Mantém o detalhe de referência e amplia a chapa e a furação se necessário."""
-    if tipo not in ("D32", "D38", "D44"):
+    if not isinstance(tipo, str) or tipo not in BITOLAS:
         raise ValueError("Verifique o tipo de haste.")
     v = perfil(p)
     xw, xf, ye = v["tw"]/2, v["bf"]/2, v["d"]/2
@@ -42,10 +46,10 @@ def geometria(p=None, tipo="D38"):
     # Reserva mínima de 10 mm e mais 1 mm até a ponta de cada cordão.
     s = max(v["r"], 10.)
     xi, ya = round(xw+s+1., 8), round(yi-s-1., 8)
-    grande = tipo == "D44"
-    ax = max(140. if grande else 120., 5.*ceil((xf + (66 if grande else 46))/5))
-    ay = max(210. if grande else 185., 5.*ceil((ye + (77 if grande else 52))/5))
-    borda = 65. if grande else 50.
+    b = BITOLAS[tipo]
+    ax = max(b.ax_min, 5.*ceil((xf + b.dx)/5))
+    ay = max(b.ay_min, 5.*ceil((ye + b.dy)/5))
+    borda = b.borda
     return SimpleNamespace(**v, perfil=v, xw=xw, xf=xf, yi=yi, ye=ye,
                            xi=xi, ya=ya, s=s, ax=ax, ay=ay, borda=borda,
                            B=2*(ax+borda), L=2*(ay+borda), H=max(1330.,5*v["d"]),

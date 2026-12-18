@@ -4,6 +4,7 @@ from io import BytesIO
 from math import sin, cos, pi, hypot
 from PIL import Image, ImageDraw, ImageFont
 from matplotlib.font_manager import FontProperties, findfont
+from .modelo.bitolas import BITOLAS
 from .modelo.geometria import geometria as medidas
 from .modelo.premissas import indice_solda
 
@@ -123,11 +124,14 @@ def _iso(c,obj):
     """Projeção ortográfica. Porcas e altura visível da coluna são ilustrativas."""
     r=obj['resumo']; b,l=_dim(obj);t=r['t']; g=r['graute']
     geo=_medidas(obj)
+    bitola=BITOLAS[r["tipo"]]
+    raio, espessura = 25.4*bitola.vertices/2, 25.4*bitola.altura
+    ponta = .33*r["diametro"]
     altura=max(218.,min(365.,.6*geo.d))
     # Limites projetados do pilar, conjunto de fixação e graute.
     dist=.27*b/2+.41*l/2
     topo=min(-.27*geo.xf-.41*geo.ye-.87*(t+altura),
-             -dist-.87*(t+r["ta"]+1.13*r["diametro"]))
+             -dist-.87*(t+r["ta"]+espessura+ponta))
     fundo=dist+.87*g
     s=min(760/(.84*b+.55*l),534/(fundo-topo))
     def pr(x,y,z):
@@ -149,8 +153,8 @@ def _iso(c,obj):
     def haste(h):
         x,y=h['x_mm'],h['y_mm'];a=r['arruela']/2;d=r["diametro"];z=t+r['ta']
         bloco(rect(x,y,a,a),t,z,'#F1F6F9','#BACDD6','#8EABB8')
-        bloco(disco(x,y,d*.83,6),z,z+.8*d,'#63B6AC','#087671','#005C5B')
-        bloco(disco(x,y,d*.50,32),z+.8*d,z+1.13*d,'#D0E6E4','#8CB7B8','#568687')
+        bloco(disco(x,y,raio,6),z,z+espessura,'#63B6AC','#087671','#005C5B')
+        bloco(disco(x,y,d*.50,32),z+espessura,z+espessura+ponta,'#D0E6E4','#8CB7B8','#568687')
     for h in obj["hastes"]:
         if h['y_mm']>0:haste(h)
     # Peças da seção apresentadas por ordem de profundidade.
@@ -219,7 +223,7 @@ def geometria(obj,anc):
     dim(p(0,hy)[1],p(0,-hy)[1],u+4,u+79,2*hy,True)
     c.seta(51,408,104,408);c.seta(51,408,51,327)
     c.texto(85,442,'+X',26,VERDE,bold=True);c.texto(51,300,'+Y',26,VERDE,bold=True)
-    c.texto(409,683,f"Bordas   X {fmt(w/2-hx)}   /   Y {fmt(h/2-hy)}    •    Furos Ø{fmt(r['furo'])}",29,COTA)
+    c.texto(409,683,f"Bordas X {fmt(w/2-hx)} / Y {fmt(h/2-hy)}  •  Hastes Ø{fmt(r['diametro'],3)}  •  Furos Ø{fmt(r['furo'])}",26,COTA)
     _iso(c,obj)
     c.texto(1268,639,f"Chapa {fmt(r['t'])} mm    •    Graute {fmt(r['graute'])} mm",31,AZUL,bold=True)
     junta="soldadas" if obj.get("r29",{}).get("soldada") else "soltas"

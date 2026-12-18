@@ -6,17 +6,14 @@ da fixação da borda na verificação de tração da arruela soldada.
 """
 from math import hypot, isfinite, log, pi, sqrt
 from .geometria import geometria
+from .bitolas import BITOLAS
 
 # ASTM A572 Gr.50, A36, E70 e F1554 Gr.55 com rosca no plano de corte.
 _FY, _FU, _FYP, _FUP, _FW, _FUB = 345., 450., 250., 400., 485., 517.
 _G1, _G2, _NU = 1.10, 1.35, .30
 # db, Fmín e Fmáx da porca heavy hex em polegadas e posição do furo por Fmáx.
 # ASME B18.2.2-2010, §§ 3.3, 3.4, 3.6, 3.8.1.
-_SERIE = {
-    "D32": (31.75, 1.938, 2.000, .04),
-    "D38": (38.10, 2.300, 2.375, .04),
-    "D44": (44.45, 2.662, 2.750, .06),
-}
+_SERIE = {t: (b.db, b.fmin, b.fmax, b.k) for t, b in BITOLAS.items()}
 
 
 def _positivo(x, *, zero=False):
@@ -55,7 +52,7 @@ def calcular(r, T_N, V_N, *, soldada=False, perna=6.):
     compara o furo com a capacidade plena da haste apenas para informação.
     """
     if type(soldada) is not bool or r["tipo"] not in _SERIE:
-        raise ValueError("Use uma das três bitolas disponíveis e indique se a arruela é soldada.")
+        raise ValueError("Use uma das bitolas disponíveis e indique se a arruela é soldada.")
     db, fmin, fmax, k = _SERIE[r["tipo"]]
     geo = geometria(r.get("perfil"), r["tipo"])
     x, y = geo.ax, geo.ay
