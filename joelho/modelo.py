@@ -56,8 +56,8 @@ class Caso:
     n: float = 60.0
     v: float = 12.0
     m: float = 6.0
-    nv: float = 0.0
-    vv: float = 0.0
+    nv: float | None = 0.0
+    vv: float | None = 0.0
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,11 @@ class Entrada:
     pilar: Perfil = field(default_factory=_w200)
     viga: Perfil = field(default_factory=_w200)
     i: float = 10.0
-    balanco: float = 220.0
+    zona_e: int = 0
+    zona_d: int = 0
+    lb: float = 0.0
+    rotacao: str = "incerta"
+    abaixo_mr: bool = False
     enrijecer: bool = True
     t: float = 6.3
     b: float = 45.0
@@ -78,7 +82,7 @@ class Entrada:
     aco_chapa: str = "ASTM A36"
     eletrodo: str = "E70"
     travado: bool = False
-    casos: tuple[Caso, ...] = (Caso(),)
+    casos: tuple[Caso, ...] = (Caso(nv=30.0, vv=-20.0),)
 
     @property
     def alfa(self):
@@ -112,6 +116,8 @@ class Resultado:
     itens: list[Item]
     passos: list[tuple[str, str]]
     avisos: list[str]
+    entrada: Entrada
+    pendencias: list[str] = field(default_factory=list)
 
     @property
     def pior(self):
@@ -122,6 +128,7 @@ def envoltoria(resultados):
     picos = {}
     for r in resultados:
         for j in r.itens:
-            if j.nome not in picos or j.u > picos[j.nome][1].u:
-                picos[j.nome] = (r.caso.nome, j)
+            chave = (j.info, j.nome)
+            if chave not in picos or j.u > picos[chave][1].u:
+                picos[chave] = (r.caso.nome, j)
     return list(picos.values())

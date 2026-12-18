@@ -10,7 +10,7 @@ from math import atan, cos, degrees, hypot, isfinite, pi, sqrt
 import pytest
 
 from joelho.calculo import beta, calcular, forcas
-from joelho.geometria import abrir, alertas, d_borda, d_min, rec, salvar, validar
+from joelho.geometria import abrir, alertas, d_borda, d_min, rec, salvar, validar, zona
 from joelho.modelo import Caso, Entrada, envoltoria, perfis
 
 
@@ -22,8 +22,8 @@ def test_geometria_de_corte_10_por_cento():
     # Projeção na mesa inferior. Chapas alinhadas pelas faces externas.
     assert r["espacamento"] == pytest.approx(194.697512422)
     assert p.z == pytest.approx(195.771577099)
-    assert p.balanco - p.z / 2 == pytest.approx(122.11421145)
-    assert p.balanco + p.z / 2 == pytest.approx(317.88578855)
+    assert 220 - p.z / 2 == pytest.approx(122.11421145)
+    assert 220 + p.z / 2 == pytest.approx(317.88578855)
     assert r["li"] == pytest.approx(38.05)
     assert r["la"] == pytest.approx(170.84788556)
     assert r["bmin"] == pytest.approx(31.18333333)
@@ -114,7 +114,7 @@ def test_equilibrio_por_reconstrucao_das_forcas_globais(k, i):
 
 
 def test_w200_controles_locais_conferidos_a_mao():
-    p = Entrada(enrijecer=False, casos=(Caso("ELU", 60, 12, 6),))
+    p = Entrada(enrijecer=False, zona_d=1, casos=(Caso("ELU", 60, 12, 6),))
     j = itens(p)
     assert forcas(p, p.casos[0]) == pytest.approx((58.508186784, 17.910669424, -1.393869345, 59.902056130))
     assert j["Esq. · escoamento da alma"].sd == pytest.approx(1.393869345)
@@ -132,7 +132,7 @@ def test_hp_limite_proximo_a_extremidade_e_inclinacao_negativa():
         enrijecer=False,
         pilar=hp,
         viga=hp,
-        balanco=175,
+        zona_d=7,
         dm=6,
         da=6,
         i=-10,
@@ -160,7 +160,7 @@ def test_hp_limite_proximo_a_extremidade_e_inclinacao_negativa():
     ],
 )
 def test_limites_junto_a_extremidade(e, modo, forca, capacidade):
-    p = Entrada(i=0, balanco=e + 97.4, enrijecer=False, casos=(Caso("N", forca, 0, 0),))
+    p = Entrada(i=0, zona_d=zona(Entrada().viga, e), enrijecer=False, casos=(Caso("N", forca, 0, 0),))
     assert itens(p)["Dir. · " + modo].rd == pytest.approx(capacidade)
 
 
@@ -194,14 +194,23 @@ def test_soldas_por_integracao_independente_dos_8_cordoes():
         21e6
     )
     forca = abs(normal) / 2 + 21e3 / (194.8 * escala)
+    # Integração da alma reta da seção projetada com a mesma quadratura de Gauss.
+    blocos = [(u * 97.4 * escala, 520 * escala) for u in [-1, 1]]
+    blocos += [(u * 85 * escala / sqrt(3), 85 * escala * 4.3) for u in [-1, 1]]
+    ac = sum(a for x, a in blocos)
+    ic = sum(x * x * a for x, a in blocos)
+
+    def sigma(x):
+        return 1e3 * abs(normal) / ac + 21e6 * escala * x / ic
+
     for nome, x, comprimento in [("Mesa externa", 100, 100), ("Mesa interna", 94.8, 2 * 38.05)]:
         binario = 1000 * forca / (2 * comprimento)
         elast = a * max(elastico(x * escala), elastico(-x * escala))
-        assert j[nome + " · garganta"].sd == pytest.approx(max(binario, elast))
+        assert j[nome + " · garganta"].sd == pytest.approx(max(binario, elast, 2.6 * escala * sigma(100)))
         assert j[nome + " · garganta"].rd == pytest.approx(a * 0.6 * 485 / 1.35)
     qn = aw * max(elastico(85 * escala), elastico(-85 * escala))
     qt = 1e3 * tangencial / (2 * 170 * escala)
-    assert j["Alma · garganta"].sd == pytest.approx(hypot(qn, qt))
+    assert j["Alma · garganta"].sd == pytest.approx(max(hypot(qn, qt), hypot(2.15 * sigma(85), qt)))
     assert j["Alma · garganta"].rd == pytest.approx(aw * 0.6 * 485 / 1.35)
 
 
@@ -262,7 +271,8 @@ def test_pares_com_forca_integral_sem_somar_resistencias():
     # Um único par suporta a força da mesa correspondente, descontando o
     # recorte no comprimento útil de cada um dos quatro cordões da interface.
     for nome, comp in (("Par · filetes nas mesas", 32), ("Par · filetes na alma", 163.6)):
-        assert com[nome].sd == pytest.approx(59.902056130)
+        multiplicador = hypot(1, 27 / 176.6) if comp == 32 else 1.0
+        assert com[nome].sd == pytest.approx(59.902056130 * multiplicador)
         assert com[nome].rd == pytest.approx(4 * comp * (5 / sqrt(2)) * (0.6 * 485 / 1.35) / 1000)
     assert com["Enrijecedores · tração"].rd == pytest.approx(2 * 32 * 6.3 * 400 / 1350)
     # Na mesa conferem-se as quatro faces de fusão. Junto à alma também se
@@ -291,7 +301,7 @@ def test_varredura_numerica_do_catalogo_com_e_sem_enrijecedores():
     for viga in perfis().values():
         for pilar in (Entrada().pilar, viga):
             for reforco in (True, False):
-                p = Entrada(viga=viga, pilar=pilar, balanco=500, i=-15, enrijecer=reforco, casos=casos)
+                p = Entrada(viga=viga, pilar=pilar, i=-15, enrijecer=reforco, casos=casos)
                 r = rec(p)
                 q = replace(p, t=r["t"], b=r["b"], c=r["c"], dm=r["dm_rec"], de=r["de_rec"], da=r["da_rec"])
                 resultados = calcular(q)

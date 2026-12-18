@@ -1,4 +1,4 @@
-# Deployment revision: base I/H R34 e topo de pilar W/HP soldado R01.
+# Deployment revision: base I/H R34 e topo de pilar W/HP soldado R02.
 streamlit==1.65.0
 Jinja2>=3.1.6,<4
 pandas==2.2.3

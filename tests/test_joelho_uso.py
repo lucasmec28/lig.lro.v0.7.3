@@ -52,7 +52,7 @@ def test_incluir_remover_e_importar():
 
 def test_aviso_nao_impede_visualizacao():
     t = _tela()
-    t.number_input(key="jw_0_balanco").set_value(75.0).run()
+    t.number_input(key="jw_0_i").set_value(25.0).run()
     assert not t.exception and t.dataframe
     assert any("diagnóstico" in x.value for x in t.error)
     assert len(t.get("download_button")) == 4
@@ -68,7 +68,7 @@ def test_memoria_identica_ao_calculo(enrijecer):
         doc = gerar(p, r, imagem, detalhada, projeto="Exemplo")
         d = Document(BytesIO(doc))
         assert len(d.tables) == 2 and len(d.inline_shapes) == 1
-        assert len(d.tables[1].rows) == 1 + len(envoltoria(r))
+        assert len(d.tables[1].rows) == 1 + sum(not j.info for _, j in envoltoria(r))
         with ZipFile(BytesIO(doc)) as z:
             xml = z.read("word/document.xml").decode()
             assert "ELU B · 45 kN" in xml
@@ -96,9 +96,30 @@ def test_reserva_nome_piso_e_tipo():
         abrir(salvar(Entrada()).replace(b'"lro_joelho_w"', b'"outra"'))
 
 
-def test_sem_acao_no_balanco_usa_t_e_conserva_controle():
+def test_controles_do_no_sem_repetir_secoes_das_barras():
     p = Entrada()
     r = calcular(p)
     indices = {j.nome: j for j in r[0].itens}
-    assert indices["Viga · axial de referência"].sd == pytest.approx(17.910669, abs=1e-5)
+    assert "Viga · axial de referência" not in indices
+    assert "Pilar · tensão normal" not in indices
+    assert "Painel · cisalhamento" in indices
     assert not fora_do_dominio(p)
+
+
+def test_troca_de_configuracao_reclassifica_o_excesso():
+    t = _tela()
+    assert not any("balanço" in x.label.lower() for x in t.number_input)
+    assert t.button(key="jw_0_importar").disabled
+    assert "Baixar JSON" in [x.label for x in t.get("download_button")]
+    p = Entrada(casos=(Caso("B", -85, 22, -4, 90, 40),))
+    t.file_uploader[0].set_value(("sim.json", salvar(p), "application/json")).run()
+    t.button(key="jw_0_importar").click().run()
+    assert not t.exception and not t.error and len(t.dataframe) == 2
+    assert t.metric[0].value == "73,97%"
+    assert any("SEM REFORÇO EXCEDE" in y.value for y in t.warning)
+    assert t.dataframe[0].value["Uso (%)"].max() < 100
+    t.checkbox(key="jw_1_enrijecer").uncheck().run()
+    assert not t.exception and len(t.dataframe) == 1
+    assert t.metric[0].value == "120,40%"
+    assert any("EXCEDE" in y.value for y in t.error)
+    assert t.dataframe[0].value["Uso (%)"].max() > 120

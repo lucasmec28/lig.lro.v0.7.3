@@ -10,6 +10,24 @@ def fmt(x, n=2):
     return f"{x:.{n}f}".replace(".", ",").rstrip("0").rstrip(",") if n else f"{x:.0f}"
 
 
+def zona(g, e):
+    """Faixa local por linha de força. As três fronteiras têm desigualdades distintas."""
+    return int(e <= g.d) + 2 * int(e < g.d / 2) + 4 * int(e < 10 * g.tf)
+
+
+def zonas_validas(g):
+    limites = sorted({0.0, g.d / 2, g.d, 10 * g.tf})
+    return {0} | {zona(g, e) for e in limites} | {zona(g, (a + b) / 2) for a, b in zip(limites, limites[1:])}
+
+
+def descricao_zona(z):
+    if not z:
+        return "Interna"
+    return "Redução de " + ", ".join(
+        nome for bit, nome in [(1, "escoamento"), (2, "enrugamento"), (4, "flexão da mesa")] if z & bit
+    )
+
+
 def d_min(t):
     return 3 if t <= 6.3 else 5 if t <= 12.5 else 6 if t <= 19 else 8
 
@@ -50,7 +68,6 @@ def rec(p):
         dm_rec=max(5, dm),
         da_rec=max(5, da),
         de_rec=max(5, d_min(min(g.tf, t)), d_min(min(g.tw, t))),
-        fim=p.pilar.d / (2 * math.cos(p.alfa)) + p.dm,
         espacamento=p.pilar.d / math.cos(p.alfa) - p.t,
         sobra=(g.bf - a.bf) / 2,
         li=(a.bf - a.tw) / 2 - a.r,
@@ -63,7 +80,6 @@ def fora_do_dominio(p):
     r = rec(p)
     return (
         r["sobra"] < 0
-        or p.balanco < r["fim"]
         or abs(math.degrees(p.alfa)) > 10 + 1e-9
         or r["li"] <= p.dm + p.da
         or p.pilar.h <= 2 * p.dm
@@ -91,10 +107,6 @@ def alertas(p):
     elif r["sobra"] < p.dm:
         avisos.append(
             "Bordas próximas ou coincidentes. Conferir o acesso e o retorno do filete nas pontas das mesas. Os retornos não participam da resistência."
-        )
-    if p.balanco < r["fim"]:
-        avisos.append(
-            f"A solda externa exige pelo menos {fmt(r['fim'])} mm até a ponta. O detalhe ultrapassa a extremidade da viga."
         )
     if abs(p.i) > 100 * math.tan(math.radians(10)) + 1e-9:
         avisos.append(
@@ -149,12 +161,16 @@ def validar(p):
         raise ValueError("Selecione perfis do catálogo W ou HP.")
     if any(v not in ACOS for v in (p.aco_pilar, p.aco_viga, p.aco_chapa)) or p.eletrodo not in ELETRODOS:
         raise ValueError("Aço ou eletrodo desconhecido.")
-    if type(p.enrijecer) is not bool or type(p.travado) is not bool:
+    if type(p.enrijecer) is not bool or type(p.travado) is not bool or type(p.abaixo_mr) is not bool:
         raise ValueError("Opções de montagem inválidas.")
 
     def num(x):
         return type(x) in (int, float) and abs(x) <= 1e7 and math.isfinite(x)
 
+    if not num(p.lb) or not 0 <= p.lb <= 1000000 or p.rotacao not in ("livre", "impedida", "incerta"):
+        raise ValueError("Confira o comprimento destravado e a rotação da mesa.")
+    if any(type(z) is not int or z not in zonas_validas(p.viga) for z in (p.zona_e, p.zona_d)):
+        raise ValueError("Faixa de extremidade incompatível com a viga.")
     if not num(p.i) or abs(p.i) > 100:
         raise ValueError("Informe a inclinação em porcentagem entre −100 e +100.")
     if any(
@@ -163,7 +179,6 @@ def validar(p):
             (p.dm, 60),
             (p.da, 60),
             (p.de, 60),
-            (p.balanco, 100000),
             (p.t, 100),
             (p.b, 500),
             (p.c, 500),
@@ -193,8 +208,9 @@ def validar(p):
             )
         nomes.add(k.nome.strip().casefold())
         if (
-            not all(num(x) for x in (k.n, k.v, k.m, k.nv, k.vv))
-            or k.nv < 0
+            not all(num(x) for x in (k.n, k.v, k.m))
+            or any(x is not None and not num(x) for x in (k.nv, k.vv))
+            or (k.nv is not None and k.nv < 0)
             or 0 < math.hypot(k.n, k.v) < 1e-12
         ):
             raise ValueError("Confira as ações. Informe a força axial da viga em módulo.")
@@ -211,7 +227,7 @@ def salvar(p, projeto=""):
     dados = asdict(p)
     dados.update(viga=p.viga.nome, pilar=p.pilar.nome)
     return json.dumps(
-        dict(family="lro_joelho_w", version=1, projeto=projeto, inputs=dados),
+        dict(family="lro_joelho_w", version=2, projeto=projeto, inputs=dados),
         allow_nan=False,
         ensure_ascii=False,
         indent=2,
@@ -223,16 +239,44 @@ def abrir(blob):
         if len(blob) > 2_000_000:
             raise ValueError("Arquivo maior que 2 MB.")
         obj = json.loads(blob)
-        if obj["family"] != "lro_joelho_w" or type(obj["version"]) is not int or obj["version"] != 1:
-            raise ValueError("Use um JSON de topo de pilar W/HP, versão 1.")
+        if (
+            obj["family"] != "lro_joelho_w"
+            or type(obj["version"]) is not int
+            or obj["version"] not in (1, 2)
+        ):
+            raise ValueError("Use um JSON de topo de pilar W/HP, versão 1 ou 2.")
         d = obj["inputs"]
-        if set(d) != set(Entrada.__dataclass_fields__) or any(
-            set(k) != set(Caso.__dataclass_fields__) for k in d["casos"]
+        campos = set(Entrada.__dataclass_fields__)
+        if obj["version"] == 1:
+            campos = (campos - {"zona_e", "zona_d", "lb", "rotacao", "abaixo_mr"}) | {"balanco"}
+        if (
+            not isinstance(d, dict)
+            or set(d) != campos
+            or not isinstance(d["casos"], list)
+            or any(set(k) != set(Caso.__dataclass_fields__) for k in d["casos"])
         ):
             raise ValueError("Há dados faltantes ou campos não reconhecidos.")
         d.update(
             pilar=perfis()[d["pilar"]], viga=perfis()[d["viga"]], casos=tuple(Caso(**k) for k in d["casos"])
         )
+        if obj["version"] == 1:
+            B = d.pop("balanco")
+            i = d["i"]
+            if (
+                type(B) not in (int, float)
+                or not 0.1 <= B <= 100000
+                or type(i) not in (int, float)
+                or not -100 <= i <= 100
+                or any(k.nv is None or k.vv is None for k in d["casos"])
+            ):
+                raise ValueError("Geometria ou esforços inválidos no arquivo antigo.")
+            a = d["pilar"]
+            x = (a.d - a.tf) * math.hypot(1, i / 100) / 2
+            if type(d["dm"]) not in (int, float) or B < x + a.tf * math.hypot(1, i / 100) / 2 + d["dm"]:
+                raise ValueError(
+                    "O arquivo antigo não tem espaço para a solda externa. Confira a configuração da viga."
+                )
+            d.update(zona_e=zona(d["viga"], B + x), zona_d=zona(d["viga"], B - x))
         p = Entrada(**d)
         validar(p)
         projeto = obj.get("projeto", "")

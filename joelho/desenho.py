@@ -83,7 +83,7 @@ class _Folha:
             parse_math=False,
         )
 
-    def cota(self, a, b, dist, legenda, fundo=False):
+    def cota(self, a, b, dist, legenda):
         """Cota paralela a AB. Distância positiva para a esquerda de AB."""
         dx, dy = b[0] - a[0], b[1] - a[1]
         l = hypot(dx, dy)
@@ -99,14 +99,6 @@ class _Folha:
             self.linha(ponto(x, 4 * s), ponto(x, dist + 8 * s), EIXO, 1)
             self.linha(ponto(x - 4, dist - 5), ponto(x + 4, dist + 5), COTA, 1.8)
         self.linha(ponto(-6, dist), ponto(l + 6, dist), COTA, 1.2)
-        if fundo:
-            r = len(legenda) * 6.3
-            self.pol(
-                [ponto(l / 2 + x, dist + y * s) for x, y in [(-r, 3), (r, 3), (r, 28), (-r, 28)]],
-                ALMA,
-                ALMA,
-                0,
-            )
         self.texto(*ponto(l / 2, dist + 16 * s), legenda, 19, COTA, negrito=True, ang=degrees(atan2(v, u)))
 
     def titulo(self, x, t, fim, sub):
@@ -125,18 +117,14 @@ class _Folha:
 
 def _elevacao(f, p, a):
     v, col = p.viga, p.pilar
-    f.titulo(18, "Elevação", 478, f"i = {_f(p.i)} %   ·   {_f(degrees(a))}°")
-    # O balanço parte da interseção do eixo do pilar com a face inferior.
+    f.titulo(18, "Viga contínua", 478, f"i = {_f(p.i)} %   ·   {_f(degrees(a))}°")
+    # A largura da vista é meramente gráfica. A viga continua nos dois sentidos.
     largura = col.d / cos(a)
     base = max(v.d, largura)
-    esq = -largura / 2 - 0.51 * base
-    limite = largura / 2 + 0.96 * base
-    direita = min(limite, p.balanco)
-    interromper = p.balanco > limite
-    fim = max(direita, largura / 2)
+    limite = largura / 2 + 0.52 * base
     altura = max(0.62 * base, 0.5 * abs(p.i / 100) * col.d + 0.29 * base)
     tr = _transformar(0, 0, 1, a)
-    pontos = [tr(x, y) for x in (esq, fim) for y in (0, v.d)]
+    pontos = [tr(x, y) for x in (-limite, limite) for y in (0, v.d)]
     pontos += [(-col.d / 2, -altura), (col.d / 2, -altura)]
     xs, ys = zip(*pontos)
     k = min(430 / (max(xs) - min(xs)), 312 / (max(ys) - min(ys)))
@@ -158,53 +146,53 @@ def _elevacao(f, p, a):
     def ret(u, w, inf, sup, cor, borda=AZUL):
         f.pol([q(u, inf), q(w, inf), q(w, sup), q(u, sup)], cor, borda)
 
-    ret(esq, direita, 0, v.d, ALMA)
-    ret(esq, direita, 0, v.tf, ACO)
-    ret(esq, direita, v.d - v.tf, v.d, ACO)
-    # Chapa perpendicular à viga. Faces externas alinhadas com as faces
-    # externas das mesas do pilar no corte inclinado.
+    # Interrupção gráfica em zigue-zague em cada lado, longe das chapas.
+    meio = v.d / 2
+    r = min(9 / k, (meio - v.tf) / 2.3)
+
+    def corte(x):
+        return [
+            q(x + u, meio + w) for u, w in [(0, -meio), (0, -r), (r, -r / 2), (-r, r / 2), (0, r), (0, meio)]
+        ]
+
+    f.pol(corte(-limite) + corte(limite)[::-1], ALMA)
+    ret(-limite, limite, 0, v.tf, ACO)
+    ret(-limite, limite, v.d - v.tf, v.d, ACO)
+    for x in (-limite, limite):
+        f.linha(q(x, -7 / k), q(x, 0))
+        f.linha(q(x, v.d), q(x, v.d + 7 / k))
+
+    # Os eixos dos enrijecedores podem diferir dos eixos das mesas do pilar.
     if p.enrijecer:
+        entre = largura - p.t
+        fora = entre <= p.t + 2 * p.de
         for u in (-largura / 2, largura / 2 - p.t):
-            fora = u + p.t > direita + 1e-8
             ret(u, u + p.t, v.tf, v.d - v.tf, "#FFE3DE" if fora else CHAPA, FORA if fora else BORDA)
-    f.linha(q(esq - 8 / k, v.d / 2), q(direita + 8 / k, v.d / 2), EIXO, 1, True)
+    f.linha(q(-limite - 8 / k, meio), q(limite + 8 / k, meio), EIXO, 1, True)
     f.linha(q(0, 0), q(0, v.d), EIXO, 1, True)
-    # No alçado, destacar as projeções dos trechos soldados, sem atribuir
-    # cordão contínuo ao raio de concordância entre mesa e alma.
+
+    # Linhas de ação reais das forças normais das mesas no plano da ligação.
+    braco = p.z
+    for centro in (-braco / 2, braco / 2):
+        f.linha(q(centro, v.d), q(centro, -7 / k), COTA, 1, True)
     for x in (-h, h):
         f.linha(q(x / cos(a), 0), q((x - col.tf * (1 if x > 0 else -1)) / cos(a), 0), MESA, 4)
     reta = (h - col.tf - col.r) / cos(a)
     f.linha(q(-reta, 0), q(reta, 0), WEB, 3.5)
-    if direita < largura / 2:
-        f.linha(q(direita, 0), q(largura / 2, 0), FORA, 4)
-    # Interrupções de desenho nos trechos sem extremidade visível.
-    for x in [esq] + ([direita - 0.2 * base] if interromper else []):
-        if x == esq:
-            f.linha(q(x, -10 / k), q(x, v.d + 10 / k), AZUL, 2)
-        else:
-            for j in (-1, 1):
-                f.linha(q(x + 5 * j / k, 0), q(x + 5 * j / k, v.d), "white", 11)
-                f.linha(q(x + 5 * j / k, -7 / k), q(x + 5 * j / k, v.d + 7 / k), AZUL, 1.5)
     f.linha(z(-h - 10 / k, -altura), z(h + 10 / k, -altura), AZUL, 2)
-    f.cota(q(0, v.d), q(direita, v.d), 22, "B = " + _f(p.balanco))
+    f.cota(q(-braco / 2, v.d), q(braco / 2, v.d), 22, "z = " + _f(braco))
     f.cota(z(-h, -altura), z(h, -altura), -24, "d = " + _f(col.d))
-    entre = largura - p.t
-    if p.enrijecer and (entre - p.t) * k > 113 and (v.d - 2 * v.tf) * k > 110 and direita >= largura / 2:
-        f.cota(
-            q(-entre / 2, v.d - v.tf), q(entre / 2, v.d - v.tf), -0.2 * (v.d - 2 * v.tf) * k, _f(entre), True
-        )
     f.texto(18, 133, "Viga", 19, COTA, "left")
     f.texto(108, 133, v.nome.replace(" x ", " × "), 20, AZUL, "left", True)
     f.texto(18, 96, "Pilar", 19, COTA, "left")
     f.texto(108, 96, col.nome.replace(" x ", " × "), 20, AZUL, "left", True)
-    if direita < largura / 2:
-        f.texto(18, 59, "Balanço insuficiente para o pilar", 18, FORA, "left", True)
-    elif p.balanco < largura / 2 + p.dm:
-        f.texto(18, 59, "Balanço insuficiente para o filete", 18, FORA, "left", True)
-    elif interromper:
-        f.texto(18, 59, "Balanço com interrupção gráfica", 18, COTA, "left")
+    if p.enrijecer:
+        if fora:
+            f.texto(18, 59, "Rever espaço entre chapas e filetes", 18, FORA, "left", True)
+        else:
+            f.legenda(18, 59, BORDA, f"Entre eixos das chapas   ·   {_f(entre)} mm")
     else:
-        f.texto(18, 59, "B medido na inclinação da viga", 18, COTA, "left")
+        f.texto(18, 59, "Ligação direta à mesa inferior da viga", 18, COTA, "left")
 
 
 def _transversal(f, p):
@@ -262,14 +250,11 @@ def _corte(f, p, a):
     for s in (-1, 1):
         for x, inicio in [(s * h / c, 0), (s * u / c, w + col.r)]:
             for j in (-1, 1):
-                cor = FORA if x > p.balanco else MESA
-                f.linha(q(x, j * inicio), q(x, j * b), cor, 4)
+                f.linha(q(x, j * inicio), q(x, j * b), MESA, 4)
                 if b > vp:
                     f.linha(q(x, j * max(vp, inicio)), q(x, j * b), FORA, 4)
         reta = (u - col.r) / c
         f.linha(q(-reta, s * w), q(reta, s * w), WEB, 4)
-        if reta > p.balanco:
-            f.linha(q(p.balanco, s * w), q(reta, s * w), FORA, 4)
     f.cota(q(-h / c, b), q(h / c, b), 21 + k * (max(vp, b) - b), _f(2 * h / c))
     f.cota(q(h / c, -b), q(h / c, b), -26, _f(2 * b))
     f.cota(
@@ -277,7 +262,7 @@ def _corte(f, p, a):
     )
     f.legenda(894, 133, MESA, f"Mesas   ·   perna {_f(p.dm)} mm")
     f.legenda(894, 96, WEB, f"Alma   ·   perna {_f(p.da)} mm")
-    if b > vp or h / c > p.balanco:
+    if b > vp:
         f.legenda(894, 59, FORA, "Fora da mesa da viga")
     else:
         f.linha((894, 59), (921, 59), EIXO, 1, True)
@@ -301,5 +286,11 @@ def _png(p):
     _elevacao(f, p, a)
     _transversal(f, p)
     _corte(f, p, a)
-    f.texto(L / 2, 17, "Cotas em mm   ·   Escalas independentes   ·   Cordões indicados por cor", 17, COTA)
+    f.texto(
+        L / 2,
+        17,
+        "Cotas em mm   ·   z = distância entre forças nas mesas do pilar   ·   Escalas independentes   ·   Cordões por cor",
+        17,
+        COTA,
+    )
     return f.png()

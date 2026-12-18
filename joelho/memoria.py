@@ -13,7 +13,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from .modelo import ACOS, ELETRODOS, envoltoria
-from .geometria import d_borda, rec, fora_do_dominio
+from .geometria import d_borda, descricao_zona, fora_do_dominio, rec
 
 _AZUL, _TEXTO, _COR, _ALERTA = "133A51", "213A48", "006E6A", "9A380B"
 _LARGURA = 17.4
@@ -111,7 +111,7 @@ def _documento(detalhada):
         par.style = "Normal"
         par.paragraph_format.tab_stops.add_tab_stop(Cm(_LARGURA), WD_TAB_ALIGNMENT.RIGHT)
     _run(top, "LRO   /   ENGENHARIA", 9, _COR, True)
-    _run(top, f"\tMemória de cálculo {tipo}", 10, _AZUL)
+    _run(top, f"\tMemória de cálculo {tipo}   /   R02", 10, _AZUL)
     _run(foot, "LRO Soluções de Engenharia Ltda.     /     Estudo analítico em validação", 9, _AZUL)
     _run(foot, "\tPágina ", 9, _AZUL)
     _pagina(foot, "PAGE")
@@ -130,7 +130,7 @@ def _tabela(doc, cab, linhas, larguras, direita=(), excedidos=()):
     for borda in ("top", "bottom", "left", "right", "insideH", "insideV"):
         _xml(bordas, "w:" + borda, val="single", sz=4, color="CCD8DE")
     margens = _xml(props, "w:tblCellMar")
-    for side, val in (("top", 40), ("bottom", 40), ("left", 74), ("right", 74)):
+    for side, val in (("top", 30), ("bottom", 30), ("left", 74), ("right", 74)):
         _xml(margens, "w:" + side, w=val, type="dxa")
     for i, values in enumerate([cab, *linhas]):
         row = tabela.add_row()
@@ -168,7 +168,17 @@ def _perfil(perfil, material):
 
 
 def _acoes(c):
-    return f"N = {_n(c.n)} kN, V = {_n(c.v)} kN, M = {_n(c.m)} kN·m, Nv = {_n(c.nv)} kN, Vv = {_n(c.vv)} kN"
+    nv = "não informado" if c.nv is None else "0 (usa |T|)" if c.nv == 0 else _n(c.nv) + " kN"
+    vv = "não informado" if c.vv is None else _n(c.vv) + " kN"
+    return f"N = {_n(c.n)} kN, V = {_n(c.v)} kN, M = {_n(c.m)} kN·m, Nv = {nv}, Vv = {vv}"
+
+
+def _contencao(p):
+    if p.travado:
+        return "Deslocamento lateral relativo das mesas impedido no nó, conforme informado."
+    vao = f"Lb = {_n(p.lb)} mm" if p.lb else "Lb não informado"
+    cr = "Cr = 32 E (|Mv| < Mr em todos os casos)" if p.abaixo_mr else "Cr = 16 E"
+    return f"Sem travamento confirmado. {vao}, rotação {p.rotacao}. {cr}."
 
 
 def _dados(doc, p, imagem, com_piso, rotulos):
@@ -177,8 +187,8 @@ def _dados(doc, p, imagem, com_piso, rotulos):
         ("Viga", _perfil(p.viga, p.aco_viga)),
         (
             "Geometria",
-            f"Inclinação de {_n(p.i)}% ({_n(degrees(p.alfa))}°). "
-            f"B = {_n(p.balanco)} do eixo do pilar à ponta direita, pela mesa inferior.",
+            f"Viga contínua, inclinação de {_n(p.i)}% ({_n(degrees(p.alfa))}°). "
+            f"Esq. · {descricao_zona(p.zona_e)}. Dir. · {descricao_zona(p.zona_d)}.",
         ),
         (
             "Solda de contorno",
@@ -197,20 +207,15 @@ def _dados(doc, p, imagem, com_piso, rotulos):
         )
     else:
         dados.append(("Enrijecedores", "Sem chapas transversais na alma da viga."))
-    dados.append(
-        (
-            "Travamento lateral",
-            "Declarado para o apoio." if p.travado else "Sem confirmação do travamento no apoio.",
-        )
-    )
+    dados.append(("Travamento lateral", _contencao(p)))
     dados.extend(((rotulos[c.nome] + " — " if rotulos else "") + c.nome, _acoes(c)) for c in p.casos)
     doc.add_heading("Entradas, materiais e geometria", 1)
     _tabela(doc, ("Elemento ou caso", "Dados adotados, dimensões em mm"), dados, (3.8, 13.6))
     _par(
         doc,
         "Na face inferior, N positivo comprime o pilar, V positivo atua à direita e M positivo é anti-horário. "
-        "Nv indica o maior módulo axial junto ao painel. Nv = 0 supõe o balanço livre de axial e o cálculo usa |T|, módulo da força tangencial. "
-        "Vv é o corte do balanço direito, positivo na normal local para cima.",
+        "Nv é o maior módulo axial adjacente ao painel, já com a transferência tangencial T. "
+        "Vv é a força cortante da parte direita da viga sobre o nó, positiva na normal local para cima.",
         10,
         antes=5,
     )
@@ -234,23 +239,39 @@ def _dados(doc, p, imagem, com_piso, rotulos):
         legenda.alignment = WD_ALIGN_PARAGRAPH.CENTER
     _par(
         doc,
-        "ELU normal segundo a ABNT NBR 8800:2024, com Errata 1 de 2025. Modelo em validação para almas coplanares "
-        "e ações no plano. Rigidez do nó, estabilidade global, torção, fadiga e execução das soldas exigem avaliação própria.",
+        "ELU normal · ABNT NBR 8800:2024, Errata 1 de 2025. Almas coplanares e ações no plano. "
+        "Verifique as barras e a estabilidade global no modelo estrutural. A rigidez do nó, a torção, a fadiga "
+        "e a execução das soldas exigem avaliação própria.",
         10,
         antes=4,
     )
 
 
-def _picos(doc, resultados, linhas, rotulos):
+def _avisos(doc, resultados, rotulos, atributo, titulo):
+    avisos = {}
+    for res in resultados:
+        for aviso in dict.fromkeys(getattr(res, atributo)):
+            avisos.setdefault(aviso, []).append(rotulos.get(res.caso.nome, res.caso.nome))
+    if not avisos:
+        return
+    h = doc.add_heading(titulo, 2)
+    h.paragraph_format.space_before = Pt(5)
+    h.paragraph_format.space_after = Pt(2)
+    for aviso, casos in avisos.items():
+        prefixo = "" if len(casos) == len(resultados) else ", ".join(casos) + " — "
+        _par(doc, prefixo + aviso, 10, _ALERTA, depois=2)
+
+
+def _picos(doc, resultados, ativos, rotulos):
     h = doc.add_heading("Aproveitamentos máximos por critério", 1)
     h.paragraph_format.page_break_before = True
     itens, acima = [], set()
-    for i, (caso, item) in enumerate(linhas):
-        if not item.info and item.u > 1:
+    for i, (caso, item) in enumerate(sorted(ativos, key=lambda par: -par[1].u)):
+        if item.u > 1:
             acima.add(i)
         itens.append(
             (
-                item.nome + (" *" if item.info else ""),
+                item.nome,
                 rotulos.get(caso, caso),
                 _n(item.sd),
                 _n(item.rd),
@@ -259,13 +280,11 @@ def _picos(doc, resultados, linhas, rotulos):
             )
         )
     nota = (
-        "Sd e Rd são a solicitação e a resistência ou limite na unidade indicada. "
-        "O aproveitamento U resulta de Sd/Rd. O limite de controle é 100%."
+        "Só entram os critérios calculados para a configuração escolhida. U = Sd/Rd, com limite de 100%. "
+        "Nas dimensões mínimas, Sd é o mínimo exigido e Rd é a medida adotada."
     )
-    if any(j.info for _, j in linhas):
-        nota += " O asterisco identifica comparações informativas."
     if len(resultados) > 1:
-        nota += " Em caso de empate, indica-se a primeira combinação."
+        nota += " Em empate, indica-se o primeiro caso."
     _par(doc, nota, 10, junto=True)
     _tabela(
         doc,
@@ -275,15 +294,70 @@ def _picos(doc, resultados, linhas, rotulos):
         direita=(2, 3, 5),
         excedidos=acima,
     )
-    avisos = {}
-    for r in resultados:
-        for aviso in dict.fromkeys(r.avisos):
-            avisos.setdefault(aviso, []).append(rotulos.get(r.caso.nome, r.caso.nome))
-    if avisos:
-        doc.add_heading("Pontos a conferir", 2)
-        for aviso, casos in avisos.items():
-            prefixo = "" if len(casos) == len(resultados) else ", ".join(casos) + " — "
-            _par(doc, prefixo + aviso, 10, _ALERTA, depois=3)
+    _avisos(doc, resultados, rotulos, "pendencias", "Pendências de cálculo")
+    _avisos(doc, resultados, rotulos, "avisos", "Pontos a conferir")
+
+
+def _resumo(doc, p, resultados, ativos, comparativos):
+    caso, item = max(ativos, key=lambda par: par[1].u)
+    fora = fora_do_dominio(p)
+    pendente = any(r.pendencias for r in resultados)
+    titulo = "COM ENRIJECEDORES" if p.enrijecer else "SEM ENRIJECEDORES"
+    titulo += "   /   EM VALIDAÇÃO"
+    if item.u > 1:
+        titulo += "   /   LIMITE EXCEDIDO"
+    if pendente:
+        titulo += "   /   HÁ PENDÊNCIAS"
+    critico = fora or pendente or item.u > 1
+    par = _par(doc, titulo, 10, _ALERTA if critico else _AZUL, True, junto=True, depois=4)
+    _xml(par._p.get_or_add_pPr(), "w:shd", fill="FDE8D8" if critico else "E7F1F5")
+    par = _par(doc, junto=True, depois=2)
+    _run(par, "Maior aproveitamento   ", 12, _AZUL, True)
+    _run(par, _uso(item.u), 13, _ALERTA if item.u > 1 else _AZUL, True)
+    _run(par, f"   {item.nome}  /  {caso}.", 11)
+    # Se um mínimo geométrico governar, preserve também o maior índice de resistência.
+    if item.unidade == "mm":
+        outro, j = max((par for par in ativos if par[1].unidade != "mm"), key=lambda par: par[1].u)
+        _par(
+            doc,
+            f"Maior índice resistente · {_uso(j.u)} em {j.nome}  /  {outro}.",
+            10,
+            _ALERTA if j.u > 1 else _TEXTO,
+            junto=True,
+            depois=2,
+        )
+    if fora:
+        _par(
+            doc,
+            "Geometria fora do domínio do modelo. Os índices servem apenas para diagnóstico.",
+            11,
+            _ALERTA,
+            True,
+            junto=True,
+            depois=2,
+        )
+    if pendente:
+        _par(
+            doc,
+            "Resultado parcial. Consulte as pendências após a tabela de aproveitamentos.",
+            10,
+            _ALERTA,
+            True,
+            junto=True,
+            depois=2,
+        )
+    if comparativos:
+        nome, j = max(comparativos, key=lambda par: par[1].u)
+        par = _par(doc, antes=3, depois=2)
+        label = "SEM REFORÇO EXCEDE" if j.u > 1 else "SEM REFORÇO · COMPARAÇÃO"
+        _run(par, label + "   " + _uso(j.u), 10, _ALERTA if j.u > 1 else _AZUL, True)
+        _run(par, f"   {j.nome}  /  {nome}. ", 10)
+        _run(
+            par,
+            "Este índice mostra a viga sem as chapas e fica fora da envoltória da ligação reforçada.",
+            10,
+        )
+        _xml(par._p.get_or_add_pPr(), "w:shd", fill="F5F4EF")
 
 
 def _hipoteses(doc, p):
@@ -291,7 +365,7 @@ def _hipoteses(doc, p):
     h.paragraph_format.page_break_before = True
     _par(
         doc,
-        "O pilar vertical termina em corte paralelo à mesa inferior da viga. A viga continua à esquerda. "
+        "O topo do pilar vertical é paralelo à mesa inferior da viga. Admite-se continuidade com espaço para executar os filetes externos. "
         "O eixo do pilar intercepta a face inferior no ponto de aplicação dos esforços de cálculo. "
         "O modelo transfere as ações pelo contorno soldado, sem descontar uma parcela por contato direto.",
     )
@@ -306,7 +380,36 @@ def _hipoteses(doc, p):
         "As expressões específicas e os respectivos itens aparecem em cada verificação. As resistências são de cálculo. "
         "Os índices usam valores sem arredondamento intermediário. A verificação de 5.7.6 pressupõe duas compressões opostas na mesma seção. Aqui não há carga localizada oposta na mesa superior. A recomendação de 6.1.5.3 depende das resistências globais do membro e deve ser avaliada à parte.",
     )
+    doc.add_heading("Soldas do pilar e painel de alma", 2)
+    _par(
+        doc,
+        "As solicitações dos filetes do pilar vêm da envoltória de três distribuições. "
+        "Comparam-se o binário das mesas, o grupo elástico de gargantas e a distribuição pela seção do perfil. "
+        "Esta última segue o exemplo 5.12 do CBCA, Ligações em estruturas metálicas (2017, p. 105–106). "
+        "A extensão à força axial e ao corte inclinado é uma hipótese deste modelo.",
+    )
+    _par(
+        doc,
+        "A força cortante no painel é Vv + Fd, com os sinais da combinação. "
+        "O valor explícito Nv = 0 aciona a estimativa |T|. Confirme a hipótese no modelo de barras. "
+        "Se Nv ou Vv não for informado, a verificação do painel fica pendente.",
+    )
+    doc.add_heading("Ações localizadas e contenção lateral", 2)
+    _par(
+        doc,
+        "A faixa de cada linha de força é independente. A distância e até a extremidade da viga "
+        "altera o escoamento da alma para e ≤ d, o enrugamento para e < d/2 e a flexão da mesa para e < 10 tf. "
+        "A faixa interna dispensa as três reduções. As dimensões d e tf são da viga.",
+    )
+    _par(
+        doc,
+        "A flambagem lateral da alma (5.7.5) interessa às forças localizadas de compressão. "
+        "O travamento se refere ao deslocamento lateral relativo entre as mesas no nó. "
+        "Lb (ℓ nas expressões) é o maior trecho destravado das duas mesas que contém o nó. A rotação é a da mesa carregada. "
+        "A adoção de Cr = 32 E depende de |Mv| < Mr em todas as combinações. Nos demais casos adota-se 16 E.",
+    )
     if p.enrijecer:
+        doc.add_heading("Transferência pelos enrijecedores", 2)
         _par(
             doc,
             "Cada par de chapas ocupa as duas faces da alma da viga, perpendicularmente às mesas. "
@@ -320,17 +423,25 @@ def _hipoteses(doc, p):
             "O AISC Design Guide 39 (2023, cap. 5, p. 148) ilustra essa diferença para uma ligação com chapa de topo. "
             "Aqui a comparação é informativa. O cálculo das chapas e dos filetes adota a força integral |Fi| em cada par.",
         )
+        _par(
+            doc,
+            "O modelo de chapa carregada de um lado adapta o estudo de Mashayekh e Uang, Experimental Verification of a Procedure for SMF Continuity Plate Weld Design (UC San Diego, 2017). "
+            "A Eq. (1.10) combina a flexão, o esforço normal e o corte na seção líquida. "
+            "Para apresentar essa interação como índice de carga, determina-se por bisseção o fator que leva a interação à unidade. "
+            "O aproveitamento é o inverso desse fator, ou zero na ausência de solicitação.",
+        )
+        _par(
+            doc,
+            "Para cada chapa, a Eq. (1.15) estima o corte. Os filetes da mesa recebem a resultante da Eq. (1.17) "
+            "e os da alma recebem o esforço da Eq. (1.21). Os picos das Eqs. (1.19) e (1.20) ficam fora do índice, "
+            "como no programa experimental. As resistências seguem a NBR 8800. Os ensaios de referência tratam de outro detalhe "
+            "e não validam diretamente esta ligação.",
+        )
     else:
         _par(
             doc,
             "A viga recebe as forças localizadas sem contribuição de chapas transversais. "
             "Cada estado-limite aplicável à mesa e à alma deve ser atendido pelo perfil.",
-        )
-    if not p.travado:
-        _par(
-            doc,
-            "O travamento lateral não foi confirmado. Sob compressão localizada, a avaliação depende da verificação da estabilidade lateral da alma e da contenção das mesas.",
-            cor=_ALERTA,
         )
     _par(
         doc,
@@ -373,7 +484,6 @@ def _limites(doc, p):
     )
     _par(
         doc,
-        f"Para acomodar o filete externo, B ≥ d/(2 cos α) + dm = {_n(r['fim'])} mm. "
         f"A folga transversal por lado é (bf,viga − bf,pilar)/2 = {_n(r['sobra'])} mm.",
     )
     if p.enrijecer:
@@ -446,7 +556,7 @@ def _conta(doc, j):
     un = "" if j.unidade in ("", "–", "-") else " " + j.unidade
     _fracao(eq, _n(j.sd, 5) + un, _n(j.rd, 5) + un)
     _termo(eq, " = ")
-    _run(par, _uso(j.u), 12, _ALERTA if j.u > 1 and not j.info else _AZUL, True)
+    _run(par, _uso(j.u), 12, _ALERTA if j.u > 1 else _AZUL, True)
 
 
 def _detalhes(doc, p, resultados):
@@ -462,10 +572,27 @@ def _detalhes(doc, p, resultados):
             _run(par, "   " + detalhe)
         anterior = None
         for j in res.itens:
+            if j.info:
+                continue
             if j.grupo and j.grupo != anterior:
                 doc.add_heading(_limpo(j.grupo), 2)
             anterior = j.grupo
             _conta(doc, j)
+    if any(j.info for res in resultados for j in res.itens):
+        h = doc.add_heading("Comparação · Viga sem reforço", 1)
+        h.paragraph_format.page_break_before = False
+        _par(
+            doc,
+            "Estes índices mostram como a viga responderia sem as chapas transversais. "
+            "A envoltória da ligação com enrijecedores considera os controles da configuração selecionada.",
+            junto=True,
+        )
+        for res in resultados:
+            itens = [j for j in res.itens if j.info]
+            if itens:
+                doc.add_heading(_limpo(res.caso.nome), 2)
+                for j in itens:
+                    _conta(doc, j)
 
 
 def gerar(p, resultados, imagem, detalhada=False, projeto="") -> bytes:
@@ -474,38 +601,21 @@ def gerar(p, resultados, imagem, detalhada=False, projeto="") -> bytes:
     originais = set(p.casos)
     extras = {replace(c, nome=c.nome + " · 45 kN") for c in p.casos if 0 < hypot(c.n, c.v) < 45}
     recebidos = {r.caso for r in resultados}
-    if not resultados or recebidos != originais | extras:
+    if (
+        not resultados
+        or recebidos != originais | extras
+        or len(resultados) != len(recebidos)
+        or any(r.entrada != p for r in resultados)
+    ):
         raise ValueError("Recalcule todas as combinações antes de emitir a memória.")
     doc = _documento(detalhada)
     doc.add_heading("Topo de pilar W/HP com viga soldada", 0)
     if projeto:
         _par(doc, projeto, 12, _AZUL, junto=True)
     picos = envoltoria(resultados)
-    caso, item = max(
-        (par for par in picos if not par[1].info and par[1].unidade != "mm"), key=lambda x: x[1].u
-    )
-    dim = max((j for _, j in picos if not j.info and j.unidade == "mm"), key=lambda j: j.u)
-    if fora_do_dominio(p):
-        _par(
-            doc,
-            "Geometria fora do domínio do modelo. Os índices servem apenas para diagnóstico.",
-            11,
-            _ALERTA,
-            True,
-        )
-    par = _par(doc, junto=True, depois=2)
-    _run(par, "O maior índice resistente foi de ", 12)
-    _run(par, _uso(item.u), 12, _ALERTA if item.u > 1 else _AZUL, True)
-    _run(par, f" em “{item.nome}”, na combinação “{caso}”.")
-    _par(doc, f"Maior índice dimensional — {dim.nome}, {_uso(dim.u)}.", 10)
-    if max(item.u, dim.u) > 1:
-        _par(
-            doc,
-            "Há verificações de controle acima do limite. Reveja os itens assinalados na tabela de resultados.",
-            11,
-            _ALERTA,
-            True,
-        )
+    ativos = [par for par in picos if not par[1].info]
+    comparativos = [par for par in picos if par[1].info]
+    _resumo(doc, p, resultados, ativos, comparativos)
     # Nomes longos se repetiriam em todas as linhas e fragmentariam a tabela.
     rotulos = {}
     if any(len(c.nome) > 17 for c in recebidos):
@@ -513,7 +623,7 @@ def gerar(p, resultados, imagem, detalhada=False, projeto="") -> bytes:
             rotulos[c.nome] = f"C{i}"
             rotulos[c.nome + " · 45 kN"] = f"C{i} · 45 kN"
     _dados(doc, p, imagem, bool(recebidos - originais), rotulos)
-    _picos(doc, resultados, picos, rotulos)
+    _picos(doc, resultados, ativos, rotulos)
     if detalhada:
         _detalhes(doc, p, resultados)
     saida = BytesIO()
