@@ -1,15 +1,24 @@
 """Dados em mm, MPa, kN e kN·m. Ações já combinadas à face inferior da viga."""
 
+import json
+import math
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from zipfile import ZipFile
-import json
-import math
 
 ACOS = {"ASTM A572 Gr. 50": (345.0, 450.0), "ASTM A36": (250.0, 400.0)}
 ELETRODOS = {"E70": 485.0}
 PADRAO = "W 200 x 15,0"
+
+
+def indice(u):
+    """Elimina somente ruído de ponto flutuante na igualdade Sd = Rd."""
+    return 1.0 if abs(u - 1.0) <= 8 * math.ulp(1.0) else u
+
+
+def excede(u):
+    return indice(u) > 1.0
 
 
 @dataclass(frozen=True)
@@ -83,6 +92,8 @@ class Entrada:
     eletrodo: str = "E70"
     travado: bool = False
     casos: tuple[Caso, ...] = (Caso(nv=30.0, vv=-20.0),)
+    apoio: str = "incerto"
+    zonas_confirmadas: bool = True
 
     @property
     def alfa(self):
@@ -107,7 +118,7 @@ class Item:
 
     @property
     def u(self):
-        return self.sd / self.rd
+        return indice(self.sd / self.rd)
 
 
 @dataclass

@@ -1,23 +1,37 @@
 """Formulário e atualização automática da ligação de topo soldada."""
 
+import json
+import math
 from dataclasses import replace
 from functools import partial
-import math
+
 import streamlit as st
 
 from .calculo import calcular
 from .desenho import desenhar
-from .geometria import abrir, salvar, fmt, rec, fora_do_dominio, d_borda, zona, descricao_zona
+from .geometria import (
+    abrir,
+    d_borda,
+    descricao_zona,
+    fmt,
+    fora_do_dominio,
+    rec,
+    salvar,
+    zona,
+    zonas_compativeis,
+)
 from .memoria import gerar
-from .modelo import ACOS, Caso, Entrada, envoltoria, perfis
+from .modelo import ACOS, Caso, Entrada, envoltoria, excede, indice, perfis
 
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 S = "joelho_rascunho"
 
 
-def _novo(p, projeto):
+def _novo(p, projeto, aviso=""):
     ss = st.session_state
     ss[S] = (p, projeto)
+    if aviso:
+        ss["joelho_revisar"] = aviso
     ss["joelho_versao"] = ss.get("joelho_versao", 0) + 1
     st.rerun()
 
@@ -44,11 +58,21 @@ def _projeto(projeto, K):
             help="Escolha um arquivo acima. A importação substitui as entradas desta ligação.",
         ):
             try:
-                novo = abrir(blob.getvalue())
+                dados = blob.getvalue()
+                novo = abrir(dados)
             except ValueError as e:
-                st.error(str(e))
+                st.error(
+                    f"{e} O arquivo não foi aplicado. Os resultados e downloads continuam usando os dados do formulário."
+                )
             else:
-                _novo(*novo)
+                versao = json.loads(dados)["version"]
+                aviso = ""
+                if versao < 3:
+                    aviso = (
+                        f"Arquivo R0{versao} importado. Confira o apoio, as faixas junto às extremidades e os esforços da viga. "
+                        "A confirmação de momento da viga abaixo de Mr precisa ser refeita para usar Cr = 32 E."
+                    )
+                _novo(*novo, aviso=aviso)
         lugar_json = baixar.empty()
         if restaurar.button("Restaurar exemplo W 200 × 15", key=K + "restaurar", width="stretch"):
             _novo(Entrada(), "")
@@ -104,15 +128,19 @@ def _faixas(g):
     return dict(reversed(opcoes.items()))
 
 
-def _posicao(p, K, trocou_viga):
+def _posicao(p, K, anterior):
     opcoes = _faixas(p.viga)
+    trocou_viga = anterior.viga != p.viga
+    mudou = trocou_viga or anterior.pilar != p.pilar or anterior.i != p.i
+    confirmadas = p.zonas_confirmadas
     if p.zona_e not in opcoes or p.zona_d not in opcoes:
         st.warning(
             "A faixa anterior não existe neste perfil. Adotou-se a faixa mais próxima da extremidade "
             "para a linha afetada. Confira a posição das duas forças."
         )
     with st.expander(
-        "Avançado · posição das forças em relação às extremidades", expanded=bool(p.zona_e or p.zona_d)
+        "Avançado · posição das forças em relação às extremidades",
+        expanded=bool(p.zona_e or p.zona_d or not confirmadas),
     ):
         st.caption(
             "Para a viga contínua, mantenha as duas linhas na faixa interna. Se houver uma extremidade "
@@ -133,11 +161,48 @@ def _posicao(p, K, trocou_viga):
             )
             if valores[chave]:
                 col.caption(descricao_zona(valores[chave]))
-    return replace(p, **valores)
+        # Um código de faixa pode continuar válido, mas cobrir outras distâncias.
+        if mudou and (anterior.zona_e or anterior.zona_d or any(valores.values())):
+            confirmadas = False
+        compativeis = zonas_compativeis(replace(p, **valores))
+        if not compativeis:
+            confirmadas = False
+            st.warning(
+                f"Faixas incompatíveis com o espaçamento entre as forças de {fmt(p.z)} mm. Revise as duas posições."
+            )
+        if not confirmadas:
+            confirmar = st.button(
+                "Confirmar as duas faixas", key=K + "confirmar_zonas", disabled=not compativeis
+            )
+            confirmadas = compativeis and confirmar
+            if compativeis and not confirmadas:
+                st.warning(
+                    "Confira as duas faixas para a geometria atual. Alterar perfis ou inclinação pode mudar a posição das forças em relação à ponta."
+                )
+    return replace(p, **valores, zonas_confirmadas=confirmadas)
 
 
 def _lateral(p, K):
-    st.markdown("**Flambagem lateral da alma da viga**")
+    apoios = {
+        "incerto": "Não confirmado",
+        "restrito": "Há restrição ao giro longitudinal ou ligação da alma a outra viga ou pilar",
+        "livre": "Sem restrição inicial ao giro e sem ligação da alma a outra viga ou pilar",
+    }
+    apoio = st.selectbox(
+        "Apoio da viga · giro em torno do eixo longitudinal (5.7.8)",
+        list(apoios),
+        index=list(apoios).index(p.apoio),
+        format_func=apoios.__getitem__,
+        key=K + "apoio",
+        help="Considere a restrição ao giro da seção inteira no apoio ou a ligação direta da alma a outra viga ou pilar. "
+        "A contenção lateral relativa das mesas é verificada separadamente em 5.7.5.",
+    )
+    p = replace(p, apoio=apoio)
+    st.caption(
+        "Se o giro for inicialmente livre e a alma não tiver ligação, use enrijecedores de altura total "
+        "soldados à alma e às duas mesas. O projeto deve garantir a contenção ao giro no apoio (6.1.7)."
+    )
+    st.markdown("**Flambagem lateral da alma da viga (5.7.5)**")
     travado = st.checkbox(
         "Há contenção do deslocamento lateral relativo das mesas no nó",
         value=p.travado,
@@ -183,7 +248,7 @@ def _lateral(p, K):
 
 def _geometria(p, K):
     st.subheader("1  ·  Perfis e montagem")
-    anterior = p.viga
+    anterior = p
     a, g = st.columns(2)
     p = replace(p, pilar=_peca(a, "Pilar", p.pilar, K + "pilar"), viga=_peca(g, "Viga", p.viga, K + "viga"))
     a, g = st.columns(2)
@@ -206,7 +271,7 @@ def _geometria(p, K):
     g.caption("Dois pares de chapas de altura total." if en else "Forças aplicadas diretamente à viga.")
     R = rec(p)
     a.caption(f"Ângulo de {fmt(math.degrees(p.alfa))}°  ·  estudo até ±10°.")
-    p = _posicao(p, K, anterior != p.viga)
+    p = _posicao(p, K, anterior)
     with st.expander("Materiais", expanded=False):
         st.caption("Aços em MPa. Confirme a especificação de fornecimento dos laminados e das chapas.")
         cols = st.columns(3 if en else 2)
@@ -257,20 +322,25 @@ def _geometria(p, K):
         a.caption(f"Mín. {fmt(R['tmin'])} mm (5.7.9.5).")
         b.caption(f"De {fmt(R['bmin'])} a {fmt(R['bmax'])} mm entre o mínimo e a borda da mesa.")
         c.caption(f"Raio {fmt(R['cmin'])} mm  ·  c < {fmt(R['cmax'])} mm.")
-    st.caption(
-        f"Sugestão inicial de oficina  ·  mesas {fmt(R['dm_rec'])} e alma {fmt(R['da_rec'])} mm"
-        + (
-            f"  ·  quatro chapas {fmt(R['t'])} × {fmt(R['b'])} × {fmt(p.viga.d - 2 * p.viga.tf)} mm, recorte {fmt(R['c'])} mm e filetes {fmt(R['de_rec'])} mm."
-            if en
-            else "."
+    sugerir = not en or R["sugestao_valida"]
+    if sugerir:
+        st.caption(
+            f"Sugestão inicial de oficina  ·  mesas {fmt(R['dm_rec'])} e alma {fmt(R['da_rec'])} mm"
+            + (
+                f"  ·  quatro chapas {fmt(R['t'])} × {fmt(R['b'])} × {fmt(p.viga.d - 2 * p.viga.tf)} mm, recorte {fmt(R['c'])} mm e filetes {fmt(R['de_rec'])} mm."
+                if en
+                else "."
+            )
         )
-    )
+    else:
+        st.warning("Não há sugestão de chapa compatível. " + R["motivo_sugestao"])
     sug = st.button(
         "Aplicar medidas sugeridas",
         key=K + "sugerir",
+        disabled=not sugerir,
         help="Ajusta apenas filetes e chapas ativas. Preserva perfis, inclinação, restrições e ações. Confira o resultado após aplicar.",
     )
-    return p, sug
+    return p, sugerir and sug
 
 
 def _acoes(p, K):
@@ -335,11 +405,19 @@ def _acoes(p, K):
         while f"elu {n}" in (x.nome.casefold() for x in casos):
             n += 1
         casos.append(Caso(f"ELU {n}", 0.0, 0.0, 0.0, nv=None, vv=None))
+    if any(0 < math.hypot(k.n, k.v) < 45 for k in casos):
+        st.caption(
+            "No caso adicional de 45 kN, o painel considera as duas hipóteses de redistribuição do incremento da força normal à viga. "
+            "Adota-se o maior corte em módulo e soma-se ao axial da viga o módulo do incremento tangencial."
+        )
     return replace(p, casos=tuple(casos)), adicionar or excluir is not None
 
 
 def _percentual(u):
-    if u > 1 and round(100 * u, 2) == 100:
+    u = indice(u)
+    if u < 1 and round(100 * u, 2) == 100:
+        return "< 100%"
+    if excede(u) and round(100 * u, 2) == 100:
         return "> 100%"
     return f"{100 * u:.2f}%".replace(".", ",")
 
@@ -348,9 +426,9 @@ def _tabela(picos, fora):
     linhas = []
     for nome, j in sorted(picos, key=lambda par: -par[1].u):
         if j.info:
-            situacao = "SEM REFORÇO EXCEDE" if j.u > 1 else "Comparação"
+            situacao = "SEM REFORÇO EXCEDE" if excede(j.u) else "Comparação"
         else:
-            situacao = "EXCEDE" if j.u > 1 else "Diagnóstico" if fora else "≤ 100%"
+            situacao = "EXCEDE" if excede(j.u) else "Diagnóstico" if fora else "≤ 100%"
         linhas.append(
             {
                 "Critério": j.nome,
@@ -412,7 +490,7 @@ def _resumo(p, res, picos):
             "Geometria fora do domínio do modelo. Os índices servem apenas para diagnóstico. "
             "Confira as interferências e a inclinação."
         )
-    if max(item.u, controle.u) > 1:
+    if excede(max(item.u, controle.u)):
         st.error("EXCEDE · Há critérios acima de 100% na ligação escolhida. Revise o detalhe e os esforços.")
     elif not fora and not pendencias:
         st.info(
@@ -435,12 +513,12 @@ def _resumo(p, res, picos):
         with st.container(border=True):
             st.markdown("**Comparação local · viga sem reforço**")
             caso, pior = max(comparacao, key=lambda par: par[1].u)
-            if pior.u > 1:
+            if excede(pior.u):
                 st.warning(f"SEM REFORÇO EXCEDE · {pior.nome} · {_percentual(pior.u)} · {caso}")
             st.caption(
                 "Esta tabela mostra o que aconteceria nas mesas e na alma da viga sem as chapas. "
                 "Os índices ficam fora da envoltória da ligação escolhida. Cada par e seus filetes recebem "
-                "a força integral da mesa correspondente. A flambagem lateral da alma é tratada separadamente."
+                "a força integral da mesa correspondente. A comparação pode incluir flambagem lateral com rotação impedida quando os pares substituem a verificação da alma sem reforço."
             )
             _tabela(comparacao, fora)
     with st.expander("Conferir esforços, hipóteses e contas por combinação"):
@@ -468,9 +546,13 @@ def render():
     K = "jw_" + str(ss.get("joelho_versao", 0)) + "_"
     st.title("Topo de pilar W/HP · viga soldada")
     st.caption(
-        "R02  ·  Método analítico em estudo  ·  ELU normal  ·  ABNT NBR 8800:2024 com Errata 1 de 2025"
+        "R03  ·  Método analítico em estudo  ·  ELU normal  ·  ABNT NBR 8800:2024 com Errata 1 de 2025"
     )
     projeto, lugar_json = _projeto(projeto, K)
+    aviso = ss.pop("joelho_revisar", "")
+    if aviso:
+        st.warning(aviso)
+    anterior = p
     st.write(
         "Pilar vertical sob viga contínua, com as almas no mesmo plano e espaço para executar as soldas."
     )
@@ -486,6 +568,19 @@ def render():
         p = replace(p, dm=R["dm_rec"], da=R["da_rec"])
         if p.enrijecer:
             p = replace(p, t=R["t"], b=R["b"], c=R["c"], de=R["de_rec"])
+    # A declaração vale para um conjunto específico de ações e geometria.
+    # Uma nova versão do formulário remove o valor antigo do próprio checkbox.
+    cancelar_mr = (
+        anterior.abaixo_mr
+        and p.abaixo_mr
+        and replace(p, zonas_confirmadas=anterior.zonas_confirmadas) != anterior
+    )
+    if cancelar_mr:
+        _novo(
+            replace(p, abaixo_mr=False),
+            projeto,
+            "As entradas mudaram. Confira o momento da viga em todas as combinações antes de confirmar novamente |M| < Mr. Sem confirmação, adota-se Cr = 16 E.",
+        )
     if mudar or sug:
         _novo(p, projeto)
     ss[S] = (p, projeto)

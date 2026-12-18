@@ -1,8 +1,9 @@
 """Detalhamento geométrico do nó. As recomendações de oficina são explícitas."""
 
-import math
-from dataclasses import asdict
 import json
+import math
+from dataclasses import asdict, replace
+
 from .modelo import ACOS, ELETRODOS, Caso, Entrada, perfis
 
 
@@ -18,6 +19,35 @@ def zona(g, e):
 def zonas_validas(g):
     limites = sorted({0.0, g.d / 2, g.d, 10 * g.tf})
     return {0} | {zona(g, e) for e in limites} | {zona(g, (a + b) / 2) for a, b in zip(limites, limites[1:])}
+
+
+def zonas_compativeis(p):
+    """A distância à ponta mais próxima varia no máximo z entre as duas linhas."""
+    g = p.viga
+
+    def intervalo(codigo):
+        baixo, alto = 0.0, math.inf
+        for bit, limite in ((1, g.d), (2, g.d / 2), (4, 10 * g.tf)):
+            if codigo & bit:
+                alto = min(alto, limite)
+            else:
+                baixo = max(baixo, limite)
+        return baixo, alto
+
+    esq, dire = p.zona_e, p.zona_d
+    validas = zonas_validas(g)
+    if esq not in validas or dire not in validas:
+        return False
+    # Intervalos disjuntos são possíveis quando a menor distância entre
+    # eles cabe em z. Na igualdade, as duas fronteiras devem estar incluídas.
+    for longe, perto in ((esq, dire), (dire, esq)):
+        minimo, maximo = intervalo(longe)[0], intervalo(perto)[1]
+        diferenca = minimo - maximo
+        if diferenca > p.z:
+            return False
+        if diferenca == p.z and (zona(g, minimo) != longe or zona(g, maximo) != perto):
+            return False
+    return True
 
 
 def descricao_zona(z):
@@ -36,6 +66,15 @@ def d_borda(t):
     return t if t < 6.3 else t - 1.5
 
 
+def posicao_resultante(g, b, c):
+    """Braço na mesa desde a face da alma para o equilíbrio da chapa."""
+    h = g.d - 2 * g.tf
+    return 0.60 * b * h / (h - c)
+
+
+_ESPESSURAS = (6.3, 8, 9.5, 12.7, 16, 19, 22.4, 25.4, 31.5, 38.1, 44.5, 50.8)
+
+
 def rec(p):
     """Faixas dos filetes e da chapa. Resguardo de 2 mm no recorte é construtivo."""
     a, g = p.pilar, p.viga
@@ -43,14 +82,42 @@ def rec(p):
     da = d_min(min(a.tw, g.tf))
     bmin = g.bf / 3 - g.tw / 2
     bmax = (g.bf - g.tw) / 2
-    b = math.floor(bmax / 5) * 5
     c = math.ceil(g.r + 2)
     tmin = max(g.tf / 2, p.b / 16)
-    ex = max(6.3, g.tf / 2, b / 16)
-    t = next(
-        (s for s in (6.3, 8, 9.5, 12.7, 16, 19, 22.4, 25.4, 31.5, 38.1, 44.5, 50.8) if s >= ex),
-        math.ceil(ex),
-    )
+    # O mínimo acima é normativo. Na sugestão, admitem-se também compressão
+    # e o limite de desalinhamento do modelo, seja qual for o caso ativo.
+    tf_projetada = a.tf / math.cos(p.alfa)
+    limite_bt = 0.56 * math.sqrt(200000 / ACOS[p.aco_chapa][0])
+    b = math.floor(bmax / 5) * 5
+    alcance = (a.bf - g.tw) / 2
+    motivo = ""
+    if a.bf > g.bf:
+        motivo = "A mesa do pilar ultrapassa a largura da viga."
+    elif abs(math.degrees(p.alfa)) > 10 + 1e-9:
+        motivo = "A inclinação excede o domínio do modelo."
+    elif not zonas_compativeis(p):
+        motivo = "As faixas de extremidade são incompatíveis."
+    espessura_possivel = False
+    for largura in range(b, math.ceil(bmin) - 1, -5):
+        ex = max(g.tf / 2, largura / 16, largura / limite_bt, tf_projetada / 2)
+        t = next((s for s in _ESPESSURAS if ex <= s <= 2 * tf_projetada), None)
+        if t is not None:
+            espessura_possivel = True
+            if not c < posicao_resultante(g, largura, c) <= min(largura, alcance):
+                continue
+            b = largura
+            break
+    else:
+        motivo = motivo or (
+            "Nenhuma largura da série posiciona a resultante no trecho sob a mesa do pilar."
+            if espessura_possivel
+            else "Nenhuma espessura da lista de oficina atende simultaneamente ao alinhamento das mesas, "
+            "aos mínimos geométricos e à esbeltez para compressão."
+        )
+    sugestao_valida = not motivo
+    if not sugestao_valida:
+        # Não substituir as medidas do usuário na ausência de opção de oficina.
+        t = p.t
     de = d_min(min(g.tf, p.t))
     de = max(de, d_min(min(g.tw, p.t)))
     return dict(
@@ -65,6 +132,10 @@ def rec(p):
         b=b,
         c=c,
         t=t,
+        sugestao_valida=sugestao_valida,
+        motivo_sugestao=motivo,
+        alcance=alcance,
+        sobreposicao=max(0.0, min(p.b, alcance) - p.c),
         dm_rec=max(5, dm),
         da_rec=max(5, da),
         de_rec=max(5, d_min(min(g.tf, t)), d_min(min(g.tw, t))),
@@ -80,6 +151,7 @@ def fora_do_dominio(p):
     r = rec(p)
     return (
         r["sobra"] < 0
+        or not zonas_compativeis(p)
         or abs(math.degrees(p.alfa)) > 10 + 1e-9
         or r["li"] <= p.dm + p.da
         or p.pilar.h <= 2 * p.dm
@@ -88,6 +160,7 @@ def fora_do_dominio(p):
             and (
                 p.b > r["bmax"]
                 or p.c < p.viga.r
+                or r["sobreposicao"] <= 0
                 or r["espacamento"] <= p.t + 2 * p.de
                 or abs(p.t - p.pilar.tf / math.cos(p.alfa)) > min(p.t, p.pilar.tf / math.cos(p.alfa))
             )
@@ -100,6 +173,11 @@ def alertas(p):
     a, g = p.pilar, p.viga
     r = rec(p)
     avisos = []
+    if not zonas_compativeis(p):
+        avisos.append(
+            f"Faixas de extremidade incompatíveis. A diferença entre as distâncias das linhas à ponta "
+            f"mais próxima não pode superar z = {fmt(p.z)} mm. Reveja as duas faixas."
+        )
     if r["sobra"] < 0:
         avisos.append(
             "Mesa do pilar mais larga que a viga. Parte do contorno fica sem apoio. Os índices pressupõem toda a largura ligada e não são aplicáveis a esta montagem."
@@ -121,6 +199,20 @@ def alertas(p):
             "Espaço insuficiente no encontro de filetes do pilar. Conferir sobreposição e acesso à raiz."
         )
     if p.enrijecer:
+        if r["sobreposicao"] <= 0:
+            avisos.append(
+                "Sem sobreposição transversal entre o trecho soldado do enrijecedor e a projeção da mesa "
+                "do pilar. A transferência pela mesa da viga exige verificação específica. "
+                "Reveja o recorte ou a geometria antes de considerar o reforço."
+            )
+        elif r["sobreposicao"] < p.b - p.c:
+            avisos.append(
+                f"Sobreposição parcial na mesa da viga. Por chapa, {fmt(r['sobreposicao'], 3)} mm dos "
+                f"{fmt(p.b - p.c, 3)} mm de solda ficam na projeção da mesa do pilar. O modelo considera "
+                "o trecho inteiro. Confira a distribuição da força na mesa antes de adotar essa hipótese."
+            )
+        if not r["sugestao_valida"]:
+            avisos.append(r["motivo_sugestao"] + " Confira o detalhe manualmente.")
         if p.b > r["bmax"]:
             avisos.append(
                 "A chapa ultrapassa a borda da mesa da viga. A largura adotada na resistência pressupõe encaixe integral."
@@ -163,6 +255,8 @@ def validar(p):
         raise ValueError("Aço ou eletrodo desconhecido.")
     if type(p.enrijecer) is not bool or type(p.travado) is not bool or type(p.abaixo_mr) is not bool:
         raise ValueError("Opções de montagem inválidas.")
+    if type(p.zonas_confirmadas) is not bool or p.apoio not in ("incerto", "restrito", "livre"):
+        raise ValueError("Confira as faixas de extremidade e a restrição ao giro da viga no apoio.")
 
     def num(x):
         return type(x) in (int, float) and abs(x) <= 1e7 and math.isfinite(x)
@@ -188,9 +282,7 @@ def validar(p):
             "Confira as dimensões em mm e as pernas dos filetes. Use medidas positivas dentro dos limites dos campos."
         )
     if p.enrijecer and p.c >= rec(p)["cmax"]:
-        raise ValueError(
-            "O recorte elimina o comprimento de solda. Reduza c ou aumente o espaço disponível."
-        )
+        raise ValueError("O recorte elimina o comprimento de solda. Reduza c ou aumente o espaço disponível.")
     if not p.casos:
         raise ValueError("Inclua ao menos uma combinação de cálculo.")
     nomes = set()
@@ -227,7 +319,7 @@ def salvar(p, projeto=""):
     dados = asdict(p)
     dados.update(viga=p.viga.nome, pilar=p.pilar.nome)
     return json.dumps(
-        dict(family="lro_joelho_w", version=2, projeto=projeto, inputs=dados),
+        dict(family="lro_joelho_w", version=3, projeto=projeto, inputs=dados),
         allow_nan=False,
         ensure_ascii=False,
         indent=2,
@@ -242,11 +334,13 @@ def abrir(blob):
         if (
             obj["family"] != "lro_joelho_w"
             or type(obj["version"]) is not int
-            or obj["version"] not in (1, 2)
+            or obj["version"] not in (1, 2, 3)
         ):
-            raise ValueError("Use um JSON de topo de pilar W/HP, versão 1 ou 2.")
+            raise ValueError("Use um JSON de topo de pilar W/HP, versão 1, 2 ou 3.")
         d = obj["inputs"]
         campos = set(Entrada.__dataclass_fields__)
+        if obj["version"] < 3:
+            campos -= {"apoio", "zonas_confirmadas"}
         if obj["version"] == 1:
             campos = (campos - {"zona_e", "zona_d", "lb", "rotacao", "abaixo_mr"}) | {"balanco"}
         if (
@@ -279,6 +373,10 @@ def abrir(blob):
             d.update(zona_e=zona(d["viga"], B + x), zona_d=zona(d["viga"], B - x))
         p = Entrada(**d)
         validar(p)
+        if obj["version"] == 2:
+            # A v2 conservava confirmações ao mudar perfil e acrescentar combinações.
+            # A v1 tem distância física, da qual as faixas foram recalculadas acima.
+            p = replace(p, abaixo_mr=False, zonas_confirmadas=not (p.zona_e or p.zona_d))
         projeto = obj.get("projeto", "")
         if (
             not isinstance(projeto, str)

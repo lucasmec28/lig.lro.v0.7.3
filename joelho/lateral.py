@@ -1,11 +1,62 @@
-"""Instabilidade local da alma da viga. ABNT NBR 8800:2024, 5.7.5 e 5.7.9."""
+"""Alma da viga e detalhe do apoio. ABNT NBR 8800:2024, 5.7.5, 5.7.8 e 5.7.9."""
 
 from math import pi, sqrt
-from .modelo import ACOS
+
 from .geometria import fmt, fora_do_dominio, rec
+from .modelo import ACOS, excede
+
+
+def _pares_aplicaveis(p):
+    """Elegibilidade geométrica. Os controles de resistência continuam ativos."""
+    if not p.enrijecer or fora_do_dominio(p):
+        return False
+    r = rec(p)
+    return p.b >= r["bmin"] and p.t >= r["tmin"] and p.de >= r["de"]
+
+
+def _apoio(p, pares, passo, pendencias, avisos):
+    """A exigência de detalhe no apoio independe da carga e da dispensa de 5.7.5."""
+    titulo = "Apoio da viga · 5.7.8"
+    global_apoio = (
+        "O projeto deve garantir o impedimento do giro longitudinal da viga no apoio (6.1.7). "
+        "Confira como a contenção transmite os esforços à estrutura."
+    )
+    if p.apoio == "restrito":
+        passo(
+            titulo,
+            "O projetista indicou restrição ao giro da viga em torno do eixo longitudinal ou ligação "
+            "da alma a outra viga ou pilar. A exigência específica de 5.7.8 não se aplica. " + global_apoio,
+        )
+        return
+    if pares:
+        passo(
+            titulo,
+            "Adotam-se pares de altura total, soldados à alma e a ambas as mesas, inclusive para a hipótese "
+            "de apoio inicialmente livre à torção e alma sem ligação direta. Verificar as dimensões e os "
+            "filetes. Esse detalhe não dispensa 5.7.5. " + global_apoio,
+        )
+        avisos.append(global_apoio)
+        return
+    if p.apoio == "livre":
+        detalhe = (
+            "Sem restrição ao giro longitudinal e sem ligação da alma a outra viga ou pilar, são obrigatórios "
+            "enrijecedores de altura total soldados à alma e a ambas as mesas."
+        )
+    else:
+        detalhe = (
+            "Confirme se o apoio restringe o giro longitudinal da viga ou se a alma é ligada a outra viga ou "
+            "pilar. Na ausência de ambos, são obrigatórios enrijecedores de altura total soldados à alma e a "
+            "ambas as mesas."
+        )
+    if p.enrijecer:
+        detalhe += " Reveja as interferências e os mínimos dos pares e dos filetes informados."
+    passo(titulo, detalhe + " " + global_apoio)
+    pendencias.append(titulo + " · " + detalhe)
 
 
 def verificar_lateral(p, fe, fd, add, passo, pendencias, avisos, E, ga):
+    pares = _pares_aplicaveis(p)
+    _apoio(p, pares, passo, pendencias, avisos)
     g = p.viga
     h, tw, tf = g.h, g.tw, g.tf
     forca = max(fe, 0) + max(fd, 0)
@@ -47,17 +98,9 @@ def verificar_lateral(p, fe, fd, add, passo, pendencias, avisos, E, ga):
         rd = cr * tw**3 * tf * (b + 0.37 * rho**3) / (1000 * ga * h * h)
         formula = "FRd = Cr tw³ tf (B + 0,37 ρ³)/(10³ γa1 h²)"
         conta = f"ρ ≤ {fmt(lim)}. FRd = {fmt(cr)} × {fmt(tw)}³ × {fmt(tf)} × ({fmt(b)} + 0,37 × {fmt(rho, 5)}³)/(1100 × {fmt(h)}²) = {fmt(rd, 4)} kN."
-        if not livre and p.enrijecer and forca > rd and not fora_do_dominio(p):
-            # Alternativa somente para rotação impedida. Nunca dispensa o ramo livre.
-            passo(
-                "Rotação impedida · 5.7.5.4",
-                formula
-                + ". "
-                + conta
-                + " A força supera o limite sem reforço. Verifica-se a alternativa com pares de altura total, soldados à alma e a ambas as mesas. Os filetes e as seções recortadas são verificados também para as forças integrais.",
-            )
-            _pares(p, fe, fd, add, passo, E, ga)
-            continue
+        # A escolha da alternativa independe do valor de U da alma sem reforço.
+        # No ramo livre, a alma permanece ativa mesmo com pares de altura total.
+        usar_pares = not livre and pares
         add(
             "Flambagem lateral da alma · rotação " + rot,
             forca,
@@ -66,9 +109,20 @@ def verificar_lateral(p, fe, fd, add, passo, pendencias, avisos, E, ga):
             formula,
             conta,
             "5.7.5.2 b" if livre else "5.7.5.2 a",
-            titulo,
+            "Viga sem reforço" if usar_pares else titulo,
+            info=usar_pares,
         )
-        if forca > rd:
+        if usar_pares:
+            passo(
+                "Rotação impedida · 5.7.5.4",
+                "A ligação escolhida emprega pares de altura total soldados à alma e a ambas as mesas. "
+                "Cada par com a faixa de alma é verificado para a força integral da linha comprimida, "
+                "independentemente do índice da alma sem reforço. A resistência sem chapas para rotação "
+                "impedida aparece apenas na comparação. As seções recortadas e os filetes mantêm verificações próprias.",
+            )
+            _pares(p, fe, fd, add, E, ga)
+            continue
+        if excede(forca / rd):
             avisos.append(
                 "Rotação livre · prever contenção das duas mesas conforme 4.12 e 5.7.5.5. Só os pares não eliminam esse modo."
                 if livre
@@ -76,7 +130,7 @@ def verificar_lateral(p, fe, fd, add, passo, pendencias, avisos, E, ga):
             )
 
 
-def _pares(p, fe, fd, add, passo, E, ga):
+def _pares(p, fe, fd, add, E, ga):
     g = p.viga
     tw = g.tw
     fy = min(ACOS[p.aco_chapa][0], ACOS[p.aco_viga][0])

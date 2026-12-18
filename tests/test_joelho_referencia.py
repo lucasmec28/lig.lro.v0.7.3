@@ -8,7 +8,6 @@ from dataclasses import replace
 from math import atan, cos, degrees, hypot, isfinite, pi, sqrt
 
 import pytest
-
 from joelho.calculo import beta, calcular, forcas
 from joelho.geometria import abrir, alertas, d_borda, d_min, rec, salvar, validar, zona
 from joelho.modelo import Caso, Entrada, envoltoria, perfis
@@ -220,8 +219,9 @@ def test_reducao_de_filetes_longos(L, d, b):
 
 
 def test_piso_45_preserva_a_direcao_e_a_acao_informada():
-    # Resultante de 5 kN ampliada 9 vezes. O corte aplicado na ponta da
-    # viga reduz a solicitação do painel à medida que cresce a reação.
+    # Resultante original de 5 kN e reações -14 e +11. Com o piso,
+    # a reação direita fixa daria -0,5 kN. Com a esquerda fixa,
+    # o painel recebe -(11 + 13,5) = -24,5 kN.
     k = Caso("A", 3, 4, 0, vv=-14)
     p = Entrada(i=0, enrijecer=False, casos=(k,))
     resultados = calcular(p)
@@ -233,8 +233,9 @@ def test_piso_45_preserva_a_direcao_e_a_acao_informada():
     assert j["Pilar · corte na alma"].sd == pytest.approx(36)
     envolvida = {j.nome: (caso, j) for caso, j in envoltoria([real, piso])}
     assert envolvida["Pilar · força por mesa"][0] == piso.caso.nome
-    assert envolvida["Painel · cisalhamento"][0] == real.caso.nome
-    assert envolvida["Painel · cisalhamento"][1].sd == pytest.approx(12.5)
+    assert next(i for i in real.itens if i.nome == "Painel · cisalhamento").sd == pytest.approx(12.5)
+    assert envolvida["Painel · cisalhamento"][0] == piso.caso.nome
+    assert envolvida["Painel · cisalhamento"][1].sd == pytest.approx(24.5)
 
 
 def test_momento_puro_e_acao_exatamente_no_piso():
@@ -270,14 +271,20 @@ def test_pares_com_forca_integral_sem_somar_resistencias():
     assert not any(j.nome.startswith(("Par ·", "Enrijecedores ·")) for j in sem.values())
     # Um único par suporta a força da mesa correspondente, descontando o
     # recorte no comprimento útil de cada um dos quatro cordões da interface.
-    for nome, comp in (("Par · filetes nas mesas", 32), ("Par · filetes na alma", 163.6)):
-        multiplicador = hypot(1, 27 / 176.6) if comp == 32 else 1.0
-        assert com[nome].sd == pytest.approx(59.902056130 * multiplicador)
-        assert com[nome].rd == pytest.approx(4 * comp * (5 / sqrt(2)) * (0.6 * 485 / 1.35) / 1000)
+    # Duas linhas por chapa na mesa, com fluxo normal linear.
+    F = 59.902056130
+    x = 27 * 189.6 / 176.6
+    q = hypot(500 * F * (1 + 6 * abs(x - 29) / 32), 500 * F * 27 / 176.6) / 32
+    assert com["Par · filetes nas mesas"].sd == pytest.approx(q)
+    assert com["Par · filetes nas mesas"].rd == pytest.approx(2 * (5 / sqrt(2)) * (0.6 * 485 / 1.35))
+    assert com["Par · filetes na alma"].sd == pytest.approx(F)
+    assert com["Par · filetes na alma"].rd == pytest.approx(
+        4 * 163.6 * (5 / sqrt(2)) * (0.6 * 485 / 1.35) / 1000
+    )
     assert com["Enrijecedores · tração"].rd == pytest.approx(2 * 32 * 6.3 * 400 / 1350)
-    # Na mesa conferem-se as quatro faces de fusão. Junto à alma também se
+    # Na mesa, duas faces de fusão por chapa. Junto à alma também se
     # verifica o cisalhamento longitudinal das duas seções das chapas.
-    assert com["Par · metal-base junto à mesa"].rd == pytest.approx(4 * 32 * 5 * 0.6 * 250 / 1100)
+    assert com["Par · metal-base junto à mesa"].rd == pytest.approx(2 * 5 * 0.6 * 250 / 1.1)
     assert com["Par · metal-base junto à alma"].rd == pytest.approx(2 * 163.6 * 6.3 * 0.6 * 250 / 1100)
 
 
@@ -285,7 +292,7 @@ def test_efeito_do_recorte_e_da_perna_limitada():
     p = Entrada(enrijecer=True, b=45, c=29, de=5)
     # Restam 16 mm por face. O limite L/4 reduz de 5 para 4 mm a perna de cálculo.
     j = itens(p)["Par · filetes nas mesas"]
-    assert j.rd == pytest.approx(4 * 16 * (4 / sqrt(2)) * (0.6 * 485 / 1.35) / 1000)
+    assert j.rd == pytest.approx(2 * (4 / sqrt(2)) * (0.6 * 485 / 1.35))
     assert j.u > 1
 
 

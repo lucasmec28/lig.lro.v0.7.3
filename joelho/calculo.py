@@ -4,10 +4,11 @@ Não há MEF, contato nem redução de força por apoio direto. A reação do pi
 é aplicada à face inferior da viga. Esforços externos em kN, kN·m.
 """
 
-from math import cos, sin, pi, sqrt, hypot, degrees
-from .modelo import Item, Resultado, ACOS, ELETRODOS
-from .geometria import validar, rec, alertas, fmt, descricao_zona
+from math import cos, degrees, hypot, pi, sin, sqrt
+
+from .geometria import alertas, descricao_zona, fmt, posicao_resultante, rec, validar
 from .lateral import verificar_lateral
+from .modelo import ACOS, ELETRODOS, Item, Resultado, excede
 
 E = 200000.0
 GA = 1.10
@@ -43,6 +44,55 @@ def forcas(p, k, fator=1.0):
     return P, T, P / 2 - k.m * 1000 / p.z, P / 2 + k.m * 1000 / p.z
 
 
+def fluxo_mesa(Pcp, Vcp, e, comprimento):
+    """Pico elástico por chapa, soma dos dois cordões em N/mm.
+
+    Integrais em [-L/2, L/2]: qn = P/L + 12 Pe s/L³, qt = V/L.
+    Resultantes P, V e momento Pe no centro da linha. O pico é em uma ponta.
+    """
+    return hypot(Pcp * (1 + 6 * abs(e) / comprimento), Vcp) / comprimento
+
+
+def acoes_painel(p, k, P, T, passo, pendencias):
+    """Equilíbrio na combinação real e nas duas hipóteses extremas para o incremento."""
+    P0, T0, _, fd0 = forcas(p, k)
+    v0 = k.vv + fd0
+    nv0 = k.nv or abs(T0)
+    if k.nv and 2 * k.nv < abs(T0) - 1e-8:
+        pendencias.append(
+            "Painel de alma · o maior módulo axial informado nos lados da viga é menor que |T|/2. "
+            "Confira o equilíbrio do nó. Adotou-se |T| na combinação original para diagnóstico."
+        )
+        nv0 = abs(T0)
+    passo(
+        "Painel · equilíbrio original",
+        f"Vv atua à direita, positivo na normal ascendente. À esquerda, Ve = −P₀ − Vv = {f(-P0 - k.vv)} kN. "
+        f"V₀ = Vv + Fd,₀ = {f(k.vv)} + ({f(fd0)}) = {f(v0)} kN. "
+        f"Nv,₀ = {f(nv0)} kN. A entrada Nv = 0 supõe axial nulo à direita e usa |T₀|. "
+        "Para Nv positivo informe o maior módulo axial dos dois lados, já com a transferência tangencial.",
+    )
+    dp, dt = P - P0, T - T0
+    if not (dp or dt):
+        return abs(v0), nv0
+    # Ao manter o corte à esquerda, o da direita recebe -ΔP. Na outra
+    # extremidade do intervalo ele fica fixo. O máximo de |V| ocorre nos extremos.
+    direita, esquerda = v0 + dp / 2, v0 - dp / 2
+    vsd = max(abs(direita), abs(esquerda))
+    nv = nv0 + abs(dt)
+    passo(
+        "Painel · envoltória com 45 kN",
+        f"ΔP = P − P₀ = {f(dp)} kN. Para M constante, cada mesa recebe ΔP/2. "
+        f"Com o corte direito fixo, V₀ + ΔP/2 = {f(direita)} kN. "
+        f"Com o esquerdo fixo, V₀ − ΔP/2 = {f(esquerda)} kN. "
+        f"VSd = máx dos módulos = {f(vsd)} kN. ΔT = T − T₀ = {f(dt)} kN. "
+        f"Nv = Nv,₀ + |ΔT| = {f(nv)} kN. "
+        "Envoltória analítica do projeto para repartição do incremento entre os dois lados, "
+        "de 0 a 100%. Combina-se o maior corte com o limite superior axial por segurança. "
+        "A seção 6.1.5.2 estabelece a força mínima. A repartição é hipótese da rotina.",
+    )
+    return vsd, nv
+
+
 def interacao(m, n2, v4):
     """Índice proporcional à carga. A raiz positiva é única para esforços não nulos."""
     escala = max(m, sqrt(n2), sqrt(sqrt(v4)))
@@ -61,7 +111,7 @@ def interacao(m, n2, v4):
 def _avaliar(p, k, fator):
     a, g = p.pilar, p.viga
     fy, fu = ACOS[p.aco_pilar]
-    yg, ug = ACOS[p.aco_viga]
+    yg, _ = ACOS[p.aco_viga]
     ys, us = ACOS[p.aco_chapa]
     fw = ELETRODOS[p.eletrodo]
     r = rec(p)
@@ -71,6 +121,11 @@ def _avaliar(p, k, fator):
     passos = []
     itens = []
     pendencias = []
+    if not p.zonas_confirmadas:
+        pendencias.append(
+            "Confirme as duas faixas de extremidade para os perfis e a inclinação atuais. "
+            "Os índices usam provisoriamente as faixas exibidas."
+        )
 
     def passo(titulo, conta):
         passos.append((titulo, conta))
@@ -306,12 +361,7 @@ def _avaliar(p, k, fator):
         )
     else:
         lam, lp, lr, cv, Rv = painel(g, yg)
-        nv = k.nv or abs(T)
-        if k.nv and 2 * k.nv < abs(T) - 1e-8:
-            avisos.append(
-                "O axial indicado para a viga é menor que metade da ação tangencial. Verifique o equilíbrio. Usou-se |T| no painel."
-            )
-            nv = abs(T)
+        vsd, nv = acoes_painel(p, k, P, T, passo, pendencias)
         ratio = 1000 * nv / (g.area * yg)
         if ratio >= 1.4:
             raise ValueError(
@@ -320,16 +370,15 @@ def _avaliar(p, k, fator):
         red = min(1.0, 1.4 - ratio)
         passo(
             "Alma entre as duas forças",
-            f"Modelo de ligação similar com funções trocadas. Vv é a força do trecho à direita sobre o nó, mantida no caso de força mínima e positiva na normal ascendente. "
-            f"V no painel = Vv + Fd = {f(k.vv)} + ({f(fd)}) = {f(k.vv + fd)} kN. "
+            f"Modelo de ligação similar com funções trocadas. VSd no painel = {f(vsd)} kN. "
             f"λ = hᵥ/twᵥ = {f(lam)}. kv = 5,34, sem aumento pelos pares. λp = 1,10 √(kv E/fy) = {f(lp)}. "
             f"λr = 1,37 √(kv E/fy) = {f(lr)}. Cv = 1 até λp, λp/λ até λr e 1,24 (λp/λ)² acima. Cv = {f(cv)}. "
             f"Npl = Ag fy/1000 = {f(g.area)} × {f(yg)}/1000 = {f(g.area * yg / 1000)} kN. "
-            f"Nv de cálculo = {f(nv)} kN. Nv = 0 pressupõe trecho direito livre de axial e adota |T|. Caso contrário usar o maior módulo axial ao lado do painel, já incluindo a transferência tangencial.",
+            f"Nv de cálculo = {f(nv)} kN.",
         )
         add(
             "Painel · cisalhamento",
-            k.vv + fd,
+            vsd,
             Rv * red,
             "kN",
             "VRd = 0,60 dᵥ twᵥ fy Cv mín(1, 1,4 − Nv/Npl)/(10³ γa1)",
@@ -422,7 +471,14 @@ def _avaliar(p, k, fator):
         Pcp = F * 500
         razao = 0.60 * p.b / (H - p.c)
         Vcp = Pcp * razao
-        e = 0.60 * p.b + p.c * razao - (p.c + Lf / 2)
+        x_mesa = posicao_resultante(g, p.b, p.c)
+        e = x_mesa - (p.c + Lf / 2)
+        if F and r["sobreposicao"] > 0 and x_mesa > r["alcance"]:
+            pendencias.append(
+                "Transferência transversal · a linha de ação na mesa da viga fica fora da projeção "
+                f"da mesa do pilar (x = {f(x_mesa)} mm, alcance = {f(r['alcance'])} mm desde a face da alma). "
+                "Reveja a largura da chapa ou demonstre a transferência pela flexão transversal da mesa."
+            )
         Z = p.t * Lf**2 / 4
         Acp = p.t * Lf
         fyd = ys / GA
@@ -436,7 +492,7 @@ def _avaliar(p, k, fator):
             f"Por analogia a Mashayekh e Uang (2017). Pcp = 10³ F/2 = {f(Pcp)} N. Vcp = 0,60 b Pcp/(H − c) = {f(Vcp)} N. "
             f"bn = b − c = {f(Lf)} mm. e = 0,60 b H/(H − c) − (c + bn/2) = {f(e)} mm. A = bn t = {f(Acp)} mm². Z = t bn²/4 = {f(Z)} mm³. "
             f"fyd = fy/1,10 = {f(fyd)} MPa. Na mesa, R = 2 √(Pcp² + Vcp²)/10³ = {f(R)} kN. Na alma, F = {f(F)} kN. "
-            "Adota-se a resultante média por trecho reto, sem aumento direcional. Picos nas terminações dos cordões não são resolvidos por essa hipótese.",
+            "A posição da resultante na mesa equilibra o binário Vcp H. A força e o momento são verificados também nos filetes, sem aumento direcional.",
         )
         add(
             "Chapa · interação no recorte",
@@ -455,43 +511,68 @@ def _avaliar(p, k, fator):
             "Para as linhas longitudinais, β = máx(0,6, mín(1, 1,2 − 0,002 Lw/d)) até 300 d, depois β = 180 d/Lw. "
             f"τb das chapas = {f(resistente_corte(p.aco_chapa))} MPa. Cada caminho é conferido para a força integral sem somar as duas mesas.",
         )
-        for titulo, L, betaL in (("mesas", Lf, 1.0), ("alma", Lw, beta(Lw, p.de))):
-            solicitacao = R if titulo == "mesas" else F
-            d = min(p.de, L / 4)
-            area = 4 * betaL * L * d / sqrt(2)
-            tb = min(resistente_corte(p.aco_chapa), resistente_corte(p.aco_viga))
-            add(
-                "Par · filetes nas mesas" if titulo == "mesas" else "Par · filetes na alma",
-                solicitacao,
-                area * fwrd / 1000,
-                "kN",
-                "FRd = 4 L β d* τw,Rd/(10³ √2)",
-                f"d* = mín({f(p.de)}, {f(L)}/4) = {f(d)} mm. FRd = 4 × {f(L)} × {f(betaL)} × {f(d)} × {f(fwrd)}/(1000 √2).",
-                REF_W,
-                grupo,
-            )
-            # Teste no metal de base ao longo das faces de fusão e na própria chapa,
-            # sem contar a mesma espessura duas vezes.
-            # Na face junto à mesa o esforço é normal à seção recortada
-            # (ver tração e compressão do par). Na alma há cisalhamento longitudinal.
-            qb = 4 * d * tb
-            if titulo == "alma":
-                qb = min(qb, 2 * p.t * resistente_corte(p.aco_chapa))
-            add(
-                "Par · metal-base junto à " + ("alma" if titulo == "alma" else "mesa"),
-                solicitacao,
-                qb * betaL * L / 1000,
-                "kN",
-                "FRd = β L mín(4d* τb,mín, 2t τb,chapa)/10³"
-                if titulo == "alma"
-                else "FRd = 4 L d* τb,mín/10³",
-                f"FRd = {f(betaL)} × {f(L)} × mín(4 × {f(d)} × {f(tb)}, 2 × {f(p.t)} × {f(resistente_corte(p.aco_chapa))})/1000."
-                if titulo == "alma"
-                else f"FRd = 4 × {f(L)} × {f(d)} × {f(tb)}/1000.",
-                "6.5.5 · controle adicional",
-                grupo,
-            )
-    elif any(j.grupo == "Viga receptora" and j.u > 1 for j in itens):
+        # Por chapa na mesa. Duas faces paralelas, sem contar a mesa oposta.
+        d = min(p.de, Lf / 4)
+        tb = min(resistente_corte(p.aco_chapa), resistente_corte(p.aco_viga))
+        q = fluxo_mesa(Pcp, Vcp, e, Lf)
+        passo(
+            "Mesa · fluxo elástico nos dois cordões de uma chapa",
+            f"Sobreposição projetada com a mesa do pilar = {f(r['sobreposicao'])} mm por lado. "
+            f"Do centro da solda para a borda, −Lf/2 ≤ s ≤ Lf/2. M₀ = Pcp e = {f(Pcp * e)} N·mm. "
+            f"qn(s) = Pcp/Lf + 12 M₀ s/Lf³. Extremos em s = ±Lf/2 de "
+            f"{f(Pcp / Lf * (1 - 6 * e / Lf))} e {f(Pcp / Lf * (1 + 6 * e / Lf))} N/mm. "
+            f"qt = Vcp/Lf = {f(Vcp / Lf)} N/mm. qSd = máx √(qn² + qt²) = {f(q)} N/mm. "
+            "Os dois filetes iguais dividem o fluxo. Modelo elástico de linha, sem redistribuição plástica "
+            "nem fatores locais de entalhe. A mesma envoltória é exigida em cada ligação à mesa.",
+        )
+        add(
+            "Par · filetes nas mesas",
+            q,
+            2 * d * fwrd / sqrt(2),
+            "N/mm",
+            "qSd = √{[Pcp (1 + 6 |e|/Lf)]² + Vcp²}/Lf. qRd = 2 d* τw,Rd/√2",
+            f"Por chapa, d* = mín({f(p.de)}, {f(Lf)}/4) = {f(d)} mm. "
+            f"qSd = √{{[{f(Pcp)} (1 + 6 × {f(abs(e))}/{f(Lf)})]² + {f(Vcp)}²}}/{f(Lf)} = {f(q)} N/mm. "
+            f"qRd = 2 × {f(d)} × {f(fwrd)}/√2.",
+            REF_W,
+            grupo,
+        )
+        add(
+            "Par · metal-base junto à mesa",
+            q,
+            2 * d * tb,
+            "N/mm",
+            "qSd = máx √(qn² + qt²). qRd = 2 d* τb,mín",
+            f"Por chapa, qSd = {f(q)} N/mm. qRd = 2 × {f(d)} × {f(tb)} N/mm. "
+            "Controle de fusão complementar à verificação da seção recortada.",
+            "6.5.5 · controle adicional",
+            grupo,
+        )
+        # Na alma, cisalhamento longitudinal centrado nas quatro linhas.
+        dw = min(p.de, Lw / 4)
+        betaL = beta(Lw, p.de)
+        add(
+            "Par · filetes na alma",
+            F,
+            4 * betaL * Lw * dw * fwrd / (1000 * sqrt(2)),
+            "kN",
+            "FRd = 4 Lw β d* τw,Rd/(10³ √2)",
+            f"d* = mín({f(p.de)}, {f(Lw)}/4) = {f(dw)} mm. FRd = 4 × {f(Lw)} × {f(betaL)} × {f(dw)} × {f(fwrd)}/(1000 √2).",
+            REF_W,
+            grupo,
+        )
+        qb = min(4 * dw * tb, 2 * p.t * resistente_corte(p.aco_chapa))
+        add(
+            "Par · metal-base junto à alma",
+            F,
+            qb * betaL * Lw / 1000,
+            "kN",
+            "FRd = β Lw mín(4d* τb,mín, 2t τb,chapa)/10³",
+            f"FRd = {f(betaL)} × {f(Lw)} × mín(4 × {f(dw)} × {f(tb)}, 2 × {f(p.t)} × {f(resistente_corte(p.aco_chapa))})/1000.",
+            "6.5.5 · controle adicional",
+            grupo,
+        )
+    elif any(j.grupo == "Viga receptora" and excede(j.u) for j in itens):
         avisos.append(
             "A mesa ou a alma da viga excede o limite local. Ative os enrijecedores para comparar a alternativa com chapas."
         )

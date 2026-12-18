@@ -4,15 +4,14 @@ from dataclasses import replace
 from io import BytesIO
 from zipfile import ZipFile
 
-from docx import Document
 import pytest
-from streamlit.testing.v1 import AppTest
-
+from docx import Document
 from joelho.calculo import calcular
 from joelho.desenho import desenhar
-from joelho.geometria import abrir, salvar, fora_do_dominio
+from joelho.geometria import abrir, fora_do_dominio, salvar
 from joelho.memoria import gerar
-from joelho.modelo import Entrada, Caso, envoltoria, perfis
+from joelho.modelo import Caso, Entrada, envoltoria, perfis
+from streamlit.testing.v1 import AppTest
 
 
 def _tela():
@@ -26,12 +25,12 @@ def test_mudar_perfil_sugerir_e_trocar_enrijecedores():
     t.selectbox(key="jw_0_viga").select("HP 200 x 53,0 (H)").run()
     t.button(key="jw_0_sugerir").click().run()
     p, _ = t.session_state["joelho_rascunho"]
-    assert p.viga.nome.startswith("HP") and p.b == 95
+    assert p.viga.nome.startswith("HP") and p.b == 65
     t.checkbox(key="jw_1_enrijecer").uncheck().run()
     assert not t.exception
     assert not any(w.label.startswith("Espessura") for w in t.number_input)
     t.checkbox(key="jw_1_enrijecer").check().run()
-    assert t.number_input(key="jw_1_b").value == 95
+    assert t.number_input(key="jw_1_b").value == 65
 
 
 def test_incluir_remover_e_importar():
@@ -115,7 +114,7 @@ def test_troca_de_configuracao_reclassifica_o_excesso():
     t.file_uploader[0].set_value(("sim.json", salvar(p), "application/json")).run()
     t.button(key="jw_0_importar").click().run()
     assert not t.exception and not t.error and len(t.dataframe) == 2
-    assert t.metric[0].value == "73,97%"
+    assert t.metric[0].value == "74,14%"
     assert any("SEM REFORÇO EXCEDE" in y.value for y in t.warning)
     assert t.dataframe[0].value["Uso (%)"].max() < 100
     t.checkbox(key="jw_1_enrijecer").uncheck().run()

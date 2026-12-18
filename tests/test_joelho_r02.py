@@ -1,15 +1,15 @@
 """Controle da configuração, transições da alma e referências numéricas da R02."""
 
+import json
 from dataclasses import replace
 from io import BytesIO
-import json
 
-from docx import Document
 import pytest
+from docx import Document
 from joelho.calculo import calcular, interacao
 from joelho.geometria import abrir, salvar, zonas_validas
 from joelho.memoria import gerar
-from joelho.modelo import Entrada, Caso, perfis, envoltoria
+from joelho.modelo import Caso, Entrada, envoltoria, perfis
 from joelho.tela import _faixas
 
 
@@ -21,7 +21,7 @@ def uma(p):
 def test_migracao_v1_preserva_faixa_sem_cota_e_nao_inventa_travamento():
     obj = json.loads(salvar(Entrada()))
     d = obj["inputs"]
-    for campo in ("zona_e", "zona_d", "rotacao", "lb", "abaixo_mr"):
+    for campo in ("zona_e", "zona_d", "rotacao", "lb", "abaixo_mr", "apoio", "zonas_confirmadas"):
         d.pop(campo)
     d["balanco"] = 225.0
     obj["version"] = 1
@@ -101,7 +101,7 @@ def test_par_e_faixa_de_alma_somente_com_rotacao_impedida():
     a = uma(p)
     assert a[par].sd == 55
     assert a[par].rd == pytest.approx(233.45, abs=0.01)
-    assert i not in a
+    assert a[i].info
     assert uma(replace(p, zona_d=1))[par].rd < a[par].rd
     assert uma(replace(p, enrijecer=False))[i].sd == 110
     assert uma(replace(p, rotacao="incerta"))[f].u > 1
@@ -171,29 +171,35 @@ def test_relatorio_parcial_e_criterio_ativo_excedido():
     [
         (
             Caso("A", 60, 12, 6, 30, -20),
-            (0.54421673, 0.28761815, 0.24655804, 1.69978586, 0.65579722, 0.69435333),
+            (0.54421673, 0.28761815, 0.24655804, 1.69978586, 0.65579722, 0.6959381862),
         ),
-        (Caso("B", -85, 22, -4, 90, 40), (0.57977167, 0.28363282, 0.14715850, 0.0, 0.69864198, 0.73971704)),
+        (Caso("B", -85, 22, -4, 90, 40), (0.57977167, 0.28363282, 0.14715850, 0.0, 0.69864198, 0.7414054451)),
         (
             Caso("C", 0, 0, 12, 0, 0),
-            (0.55688019, 0.33138198, 0.37875249, 1.73933841, 0.67105706, 0.71051033),
+            (0.55688019, 0.33138198, 0.37875249, 1.73933841, 0.67105706, 0.7121320695),
         ),
         (
             Caso("D", 150, 0, 0, 40, -70),
-            (0.67800163, 0.29536542, 0.02859548, 4.23528904, 0.81701197, 0.86504633),
+            (0.67800163, 0.29536542, 0.02859548, 4.23528904, 0.81701197, 0.8670207946),
         ),
         (
             Caso("E", 0, -100, 0, 140, -10),
-            (0.04520011, 0.38259538, 0.03104873, 0.28235260, 0.05446746, 0.05766976),
+            (0.04520011, 0.38259538, 0.03104873, 0.28235260, 0.05446746, 0.0578013863),
         ),
         (
             Caso("F", 90, -45, -9, 400, 30),
-            (0.84480116, 0.45249528, 0.23907040, 2.66823209, 1.01801034, 1.07786194),
+            (0.84480116, 0.45249528, 0.23907040, 2.66823209, 1.01801034, 1.0803221527),
         ),
     ],
 )
 def test_matriz_w200(caso, refs, com_chapas):
-    """Referências por equilíbrio matricial e quadratura de Gauss de oito linhas."""
+    """Referências por equilíbrio matricial e quadratura de Gauss de oito linhas.
+
+    R03. Última coluna recalculada independentemente para o fluxo linear.
+    Com L = b − c, resolver q₁ L + q₂ L = Pcp e
+    q₁ L(c + L/3) + q₂ L(c + 2L/3) = Vcp H, por filete.
+    Combinar o maior módulo com Vcp/(2L) na mesma extremidade.
+    """
     j = uma(Entrada(enrijecer=com_chapas, lb=3000, rotacao="livre", casos=(caso,)))
     lat = j.get("Flambagem lateral da alma · rotação livre")
     obs = [j[n].u for n in ("Mesa interna · garganta", "Alma · garganta", "Painel · cisalhamento")]
